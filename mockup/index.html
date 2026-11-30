@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CLB Race — Bảng xếp hạng Giải chạy kiểu UpRace</title>
+  <meta name="description" content="Hệ thống giải chạy nội bộ CLB kết nối Strava, Rule Engine kiểu UpRace và bảng xếp hạng thời gian thực trên Cloudflare Workers + D1 + Durable Objects." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Demo Role Switcher & Live Strava Webhook Bar -->
+  <div class="sim-bar" role="region" aria-label="Thanh chuyển đổi vai trò kiểm thử">
+    <div class="container sim-bar-inner">
+      <div class="sim-group">
+        <span class="sim-label">Vai trò kiểm thử:</span>
+        <button type="button" class="sim-pill active" data-role-btn="athlete">VĐV (Đã kết nối)</button>
+        <button type="button" class="sim-pill" data-role-btn="guest">Khách (Chưa login)</button>
+        <button type="button" class="sim-pill" data-role-btn="blocked">VĐV Bị chặn</button>
+        <button type="button" class="sim-pill" data-role-btn="admin">Admin BTC</button>
+      </div>
+      <div class="sim-group">
+        <button type="button" class="sim-pill" data-action="go-join-screen">
+          <span>Màn hình Tham gia giải</span>
+        </button>
+        <button type="button" class="sim-webhook-btn btn" data-action="simulate-webhook">
+          <span class="live-dot"></span>
+          <span>Mô phỏng Webhook Strava mới</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sticky Header (PC + Mobile) -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <button type="button" class="brand-logo" data-nav-target="events" aria-label="Trang chủ CLB Race">
+        <span class="brand-mark">UR</span>
+        <span>CLB Race</span>
+        <span class="brand-sub">Club Edition</span>
+      </button>
+
+      <nav class="desktop-nav" aria-label="Điều hướng chính">
+        <button type="button" class="nav-link" data-nav-target="events">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          <span>Sự kiện</span>
+        </button>
+        <button type="button" class="nav-link active" data-nav-target="leaderboard">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+          <span>Bảng xếp hạng</span>
+        </button>
+        <button type="button" class="nav-link" data-nav-target="log">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+          <span>Nhật ký hoạt động</span>
+        </button>
+        <button type="button" class="nav-link" data-nav-target="me">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
+          <span>Tiến độ của tôi</span>
+        </button>
+        <button type="button" class="nav-link" data-nav-target="manage">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          <span>Quản lý sự kiện</span>
+        </button>
+        <button type="button" class="nav-link" data-nav-target="admin">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+          <span>Quản trị BTC</span>
+          <span id="admin-nav-count" class="nav-badge">6</span>
+        </button>
+      </nav>
+
+      <div id="topbar-user-slot" class="user-actions"></div>
+    </div>
+  </header>
+
+  <!-- Dynamic Application Content -->
+  <main id="app-root" aria-live="polite"></main>
+
+  <!-- Compliance & Attribution Footer (docs/05 §7) -->
+  <footer class="container" style="margin-top:44px;padding-top:20px;border-top:1px solid var(--border-light);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;font-size:0.78rem;color:var(--ink-muted)">
+    <div>
+      <strong>CLB Race</strong> · Cloudflare Workers + D1 + Durable Objects · Chỉ lưu & hiển thị chỉ số tổng hợp nội bộ CLB theo sự đồng ý của thành viên.
+    </div>
+    <div style="display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--strava-orange)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066m-7.008-5.599l2.836 5.598h4.172L10.463 0l-7 13.828h4.169"/></svg>
+      <span>POWERED BY STRAVA</span>
+    </div>
+  </footer>
+
+  <!-- Mobile Bottom Navigation Bar (< 1024px) -->
+  <nav class="mobile-bottom-nav" aria-label="Điều hướng di động">
+    <button type="button" class="mob-nav-btn" data-nav-target="events">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      <span>Sự kiện</span>
+    </button>
+    <button type="button" class="mob-nav-btn active" data-nav-target="leaderboard">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+      <span>Bảng đấu</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-nav-target="log">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+      <span>Nhật ký</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-nav-target="me">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
+      <span>Của tôi</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-nav-target="manage">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      <span>Quản lý</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-nav-target="admin">
+      <span class="mob-dot" aria-hidden="true"></span>
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+      <span>BTC Admin</span>
+    </button>
+  </nav>
+
+  <!-- Modal & Toast Containers -->
+  <div id="modal-root"></div>
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
