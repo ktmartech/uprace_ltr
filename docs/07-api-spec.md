@@ -36,6 +36,7 @@ Base: `https://race.tenclb.vn`. JSON. Xác thực bằng cookie `sid`. Lỗi: `{
 | GET | `/api/events/:slug/teams/:id` | Thành viên đội + km. |
 | GET | `/api/events/:slug/me` | Tiến độ của tôi: km, ngày, mục tiêu, thứ hạng. |
 | GET | `/api/events/:slug/me/activities` | Hoạt động của tôi + trạng thái + lý do + link "View on Strava". |
+| POST | `/api/me/appeals` | `{ block_id, message }` — kháng nghị bản ghi chặn của chính mình (1 kháng nghị mở/bản ghi). |
 | POST | `/api/me/resync` | Đồng bộ lại 7 ngày gần nhất (giới hạn 1 lần/10 phút). |
 | GET (WS) | `/api/events/:slug/live` | WebSocket, chuyển tiếp sang DO `LeaderboardRoom`. |
 
@@ -49,10 +50,18 @@ Base: `https://race.tenclb.vn`. JSON. Xác thực bằng cookie `sid`. Lỗi: `{
   "rows": [
     { "rank": 1, "user_id": 12, "display_name": "Nguyễn A", "avatar_url": "...",
       "team": "Đội Sáng", "points_km": 182.4, "total_km": 151.2,
-      "valid_days": 18, "finished": true }
+      "valid_days": 18, "finished": true, "status": "ok" },
+    { "rank": null, "user_id": 40, "display_name": "Trần B", "avatar_url": "...",
+      "team": "Đội Tối", "points_km": null, "total_km": null,
+      "valid_days": null, "finished": false,
+      "status": "blocked", "block_public_reason": "Vi phạm thể lệ giải" }
   ]
 }
 ```
+
+- Dòng `status: "blocked"` luôn nằm cuối, `rank` và số liệu là `null`. Nếu `suspicion.public_display = "hidden"` thì không trả dòng này.
+- Không bao giờ trả `score`, `level`, `reasons`, `reason_internal` ở API công khai.
+- `GET /api/me` thêm `blocks: [{ id, event_id|null, reason_public, expires_at, appeal_status|null }]` của chính người dùng; thao tác `join`/`team` trả `403 BLOCKED` khi đang bị chặn.
 
 Không trả về: tên hoạt động, bản đồ, nhịp tim, thời gian cụ thể của người khác.
 
@@ -88,6 +97,14 @@ Client → server: `{ "type": "ping" }` (DO dùng `setWebSocketAutoResponse` đ�
 | GET | `/api/admin/events/:id/export.csv` | Xuất kết quả. |
 | GET | `/api/admin/health` | Webhook pending/failed, rate limit Strava đã dùng, user cần kết nối lại. |
 | GET | `/api/admin/audit?limit=` | Nhật ký. |
+| GET | `/api/admin/events/:id/suspects?level=suspect|watch&review_status=open` | Danh sách nghi vấn, sắp theo điểm giảm dần. Kèm `score`, `level`, `top_reasons`, đếm hoạt động. |
+| GET | `/api/admin/users/:id/risk?event_id=` | Chi tiết rủi ro: pattern, điểm từng hoạt động, chỉ số dẫn xuất, lịch sử đổi môn. Chỉ admin. |
+| POST | `/api/admin/users/:id/suspicion/review` | `{ event_id, status: "cleared"|"confirmed", clear_patterns?: [..], note }` |
+| POST | `/api/admin/users/:id/block` | `{ event_id|null, reason_code, reason_public?, reason_internal, expires_at? }` → tạo `user_blocks`, cập nhật stats, phát snapshot. 409 nếu đã có chặn active cùng phạm vi. |
+| POST | `/api/admin/blocks/:id/unblock` | `{ note }` (bắt buộc) → chấm lại. |
+| GET | `/api/admin/blocks?status=active` | Danh sách chặn. |
+| GET | `/api/admin/appeals?status=open` | Hàng chờ kháng nghị. |
+| POST | `/api/admin/appeals/:id/resolve` | `{ decision: "accepted"|"rejected", note }`. Admin xử lý phải khác `blocked_by`. |
 
 ## 6. Nội bộ Worker → DO
 

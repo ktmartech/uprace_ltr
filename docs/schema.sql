@@ -94,11 +94,47 @@ CREATE TABLE activities (
   max_speed          REAL,                  -- m/s
   splits_json        TEXT,                  -- [{d:m, t:s}] rút gọn từ splits_metric
   visibility         TEXT,                  -- everyone / followers_only / only_me
+  -- Trường chống gian lận (docs/09)
+  gear_id            TEXT,                  -- 'g...' giày, 'b...' xe đạp
+  external_id        TEXT,
+  upload_id          INTEGER,
+  flagged            INTEGER NOT NULL DEFAULT 0,   -- Strava tự gắn cờ
+  elev_gain_m        REAL,
+  avg_cadence        REAL,
+  avg_watts          REAL,
+  device_watts       INTEGER,               -- 1 nếu công suất đo từ cảm biến
+  has_heartrate      INTEGER NOT NULL DEFAULT 0,
+  avg_hr             REAL,                  -- chỉ dùng nội bộ, không hiển thị cho người khác
+  max_hr             REAL,
+  hr_coverage        REAL,                  -- % thời lượng có HR (0..1)
+  hr_speed_corr      REAL,
+  hr_warmup_rise     REAL,
+  hr_efficiency      REAL,                  -- HR / tốc độ, dùng làm baseline cá nhân
+  utc_offset         INTEGER,
+  start_lat          REAL,                  -- làm tròn ~1 km, không lưu tuyến đường
+  start_lng          REAL,
+  polyline_hash      TEXT,                  -- băm summary_polyline, KHÔNG lưu polyline
+  stream_hash        TEXT,                  -- băm luồng latlng làm tròn ~10 m
+  metrics_json       TEXT,                  -- chỉ số dẫn xuất từ streams (peak_speed_60s, cadence_zero_pct...)
+  streams_checked_at INTEGER,
   first_seen_at      INTEGER NOT NULL,      -- min(webhook event_time, lần đầu thấy)
   fetched_at         INTEGER NOT NULL,
   deleted_at         INTEGER                -- xoá trên Strava / mất quyền
 );
 CREATE INDEX idx_activities_user_start ON activities(user_id, start_at);
+CREATE INDEX idx_activities_stream_hash ON activities(stream_hash) WHERE stream_hash IS NOT NULL;
+CREATE INDEX idx_activities_polyline_hash ON activities(polyline_hash) WHERE polyline_hash IS NOT NULL;
+
+-- Lịch sử thay đổi quan trọng của hoạt động (phát hiện đổi môn Ride → Run...)
+CREATE TABLE activity_changes (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  activity_id  INTEGER NOT NULL,
+  field        TEXT NOT NULL,        -- sport_type, distance_m, private...
+  old_value    TEXT,
+  new_value    TEXT,
+  changed_at   INTEGER NOT NULL DEFAULT (unixepoch())
+);
+CREATE INDEX idx_changes_activity ON activity_changes(activity_id);
 
 -- ───────────── Kết quả chấm theo sự kiện ─────────────
 CREATE TABLE activity_results (
@@ -133,6 +169,7 @@ CREATE TABLE user_event_stats (
   valid_days        INTEGER NOT NULL DEFAULT 0,
   valid_activities  INTEGER NOT NULL DEFAULT 0,
   finished          INTEGER NOT NULL DEFAULT 0,
+  blocked           INTEGER NOT NULL DEFAULT 0, -- denormalize từ user_blocks (docs/10)
   reached_at        INTEGER,                   -- thời điểm bắt đầu hoạt động hợp lệ cuối cùng (tie-break)
   updated_at        INTEGER NOT NULL,
   PRIMARY KEY (event_id, user_id)
@@ -155,6 +192,58 @@ CREATE TABLE webhook_events (
   UNIQUE (object_type, object_id, aspect_type, event_time)
 );
 CREATE INDEX idx_webhook_status ON webhook_events(status, received_at);
+
+-- ───────────── Giám sát & chặn user (docs/10) ─────────────
+CREATE TABLE user_suspicion (
+  event_id        INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  score           REAL NOT NULL DEFAULT 0,          -- 0..100
+  level           TEXT NOT NULL DEFAULT 'ok' CHECK (level IN ('ok','watch','suspect')),
+  reasons_json    TEXT NOT NULL DEFAULT '[]',       -- [{code, points, activity_id?}] CHỈ admin xem
+  review_status   TEXT NOT NULL DEFAULT 'open' CHECK (review_status IN ('open','cleared','confirmed')),
+  cleared_patterns_json TEXT NOT NULL DEFAULT '{}', -- {pattern: cleared_until_epoch}
+  admin_note      TEXT,
+  first_flagged_at INTEGER,
+  last_level_change_at INTEGER,
+  reviewed_by     INTEGER REFERENCES users(id),
+  reviewed_at     INTEGER,
+  updated_at      INTEGER NOT NULL,
+  PRIMARY KEY (event_id, user_id)
+);
+CREATE INDEX idx_suspicion_rank ON user_suspicion(event_id, level, score DESC);
+
+CREATE TABLE user_blocks (
+  id               INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  event_id         INTEGER REFERENCES events(id) ON DELETE CASCADE, -- NULL = chặn global
+  status           TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','lifted','expired')),
+  reason_code      TEXT NOT NULL CHECK (reason_code IN
+                   ('FALSE_SPORT','COPIED_DATA','TAMPERED_DATA','SHARED_ACCOUNT','RULE_VIOLATION','OTHER')),
+  reason_public    TEXT NOT NULL,                   -- hiển thị cho mọi người
+  reason_internal  TEXT NOT NULL,                   -- chỉ admin
+  blocked_by       INTEGER NOT NULL REFERENCES users(id),
+  blocked_at       INTEGER NOT NULL DEFAULT (unixepoch()),
+  expires_at       INTEGER,
+  lifted_by        INTEGER REFERENCES users(id),
+  lifted_at        INTEGER,
+  lift_note        TEXT
+);
+CREATE INDEX idx_blocks_user ON user_blocks(user_id, status);
+CREATE INDEX idx_blocks_event ON user_blocks(event_id, status);
+
+CREATE TABLE block_appeals (
+  id               INTEGER PRIMARY KEY AUTOINCREMENT,
+  block_id         INTEGER NOT NULL REFERENCES user_blocks(id) ON DELETE CASCADE,
+  user_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  message          TEXT NOT NULL,
+  status           TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','accepted','rejected')),
+  created_at       INTEGER NOT NULL DEFAULT (unixepoch()),
+  resolved_by      INTEGER REFERENCES users(id),
+  resolved_at      INTEGER,
+  resolution_note  TEXT
+);
+-- Mỗi bản ghi chặn chỉ có tối đa 1 kháng nghị đang mở
+CREATE UNIQUE INDEX uq_appeal_open ON block_appeals(block_id) WHERE status = 'open';
 
 CREATE TABLE audit_logs (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,

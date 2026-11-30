@@ -68,6 +68,8 @@ Giá trị mặc định lấy theo UpRace mùa gần nhất (xem [01](01-nghien
 | `DAILY_CAP` | thông tin | Một phần km vượt giới hạn ngày |
 | `OVERRIDE` | thông tin | Admin đã quyết định |
 
+> Các mã chống gian lận bổ sung (`RETYPED`, `GEAR_IS_BIKE`, `POWER_METER`, `SPEED_IMPOSSIBLE`, `COPIED_ROUTE`, điểm rủi ro…) và cấu hình `anti_cheat` nằm ở [09](09-chong-gian-lan-va-truong-du-lieu.md). Trong thuật toán, chúng thêm bước B1b sau B1: luật cứng → `rejected`, điểm rủi ro ≥ ngưỡng → `review`.
+
 ## 4. Thuật toán
 
 ```

@@ -16,6 +16,9 @@ Bộ tài liệu khởi động dự án: web app login bằng Strava, tự kéo
 | 06 | [06-rule-engine.md](06-rule-engine.md) | Thuật toán chấm hợp lệ, dedupe, hệ số ngày, hoàn thành |
 | 07 | [07-api-spec.md](07-api-spec.md) | Danh sách endpoint, WebSocket message |
 | 08 | [08-ke-hoach-trien-khai.md](08-ke-hoach-trien-khai.md) | Roadmap theo sprint, cấu trúc repo, setup, kiểm thử, checklist go-live |
+| 09 | [09-chong-gian-lan-va-truong-du-lieu.md](09-chong-gian-lan-va-truong-du-lieu.md) | Trường Strava cần lấy, luật cứng/mềm chống lách luật (đạp xe, GPX giả, copy…) |
+| 10 | [10-giam-sat-va-chan-user.md](10-giam-sat-va-chan-user.md) | Điểm nghi vấn cấp VĐV, admin chặn thủ công, kháng nghị, giao diện hiển thị "Đã bị chặn" |
+| 11 | [11-thu-vien-cong-nghe.md](11-thu-vien-cong-nghe.md) | Thư viện backend, frontend, CSS, icon, công cụ JS/TS và lý do chọn |
 | — | [schema.sql](schema.sql) | Migration D1 đầu tiên, dùng được ngay |
 
 ## Tóm tắt kết luận

@@ -53,6 +53,10 @@
 | BR-14 | Admin override luôn thắng luật tự động; bắt buộc ghi lý do; lưu audit. |
 | BR-15 | Sau Finalize: không webhook nào thay đổi kết quả; chỉ admin mở khoá. |
 | BR-16 | Hoạt động `private`/"Only me": tính nếu VĐV cấp scope `activity:read_all` (mặc định CÓ, để không mất km), nhưng **không bao giờ hiển thị tên/bản đồ** của hoạt động đó cho người khác. |
+| BR-17 | Hệ thống tự tính điểm nghi vấn cho từng VĐV (docs/10). Mức `watch`/`suspect` chỉ để báo admin; **không tự chặn**. |
+| BR-18 | Chỉ admin được chặn/gỡ chặn. Chặn bắt buộc có mã lý do + ghi chú nội bộ; mọi thao tác vào `audit_logs`. |
+| BR-19 | User bị chặn: không có thứ hạng/giải, km không tính vào đội, không được tham gia/đổi đội; vẫn xem trang cá nhân và gửi kháng nghị. |
+| BR-20 | Mỗi bản ghi chặn có tối đa 1 kháng nghị mở; admin xử lý kháng nghị phải khác admin đã chặn. |
 
 ## 5. So sánh phương án
 
