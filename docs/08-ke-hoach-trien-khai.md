@@ -93,6 +93,7 @@ Webhook dev: `cloudflared tunnel --url http://localhost:8787` → đăng ký sub
 - [ ] OAuth Strava, session, mã hoá token, `/api/me`.
 - [ ] Strava client: refresh token, đọc header rate limit, retry 429/5xx.
 - **Done khi:** login được, token lưu mã hoá, refresh tự động.
+- Chi tiết task, check done, rules, skills: [17](17-roadmap-buoc-1-nen-tang.md).
 
 ### Sprint 2 (tuần 2) — Dữ liệu & luật
 - [ ] `rules/evaluate.ts` + 15 ca test ([06 §6](06-rule-engine.md#6-ca-kiểm-thử-bắt-buộc-unit-test)) — **viết test trước**.
@@ -109,7 +110,11 @@ Webhook dev: `cloudflared tunnel --url http://localhost:8787` → đăng ký sub
 - **Done khi:** 2 trình duyệt mở BXH, upload hoạt động → cả hai cập nhật không cần F5.
 
 ### Sprint 4 (tuần 4) — Admin & vận hành
-- [ ] Trang admin: tạo sự kiện + form luật, đội, hàng chờ duyệt, override, finalize, export CSV.
+- [ ] Nhật ký hoạt động + trang chi tiết hoạt động theo vai trò (API chiếu dữ liệu phía server, audit khi admin xem dữ liệu chủ-sở-hữu-only; xem [13](13-chi-tiet-hoat-dong-va-nhat-ky.md)).
+- [ ] Bảng thi đấu & đội theo sự kiện: bảng `event_boards`, `PUT /api/admin/events/:id/boards`, BXH theo `board` ([16](16-bang-thi-dau.md)).
+- [ ] Quyết định phê duyệt: hộp thoại giải thích + lý do bắt buộc, `REASON_REQUIRED` ở API, `audit_logs` cùng giao dịch, tab Nhật ký quyết định ([15](15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md)).
+- [ ] Dashboard tổng quan toàn bộ sự kiện ở trang Sự kiện (`/api/stats/overview`, cache ngắn; xem [14](14-dashboard-tong-quan.md)).
+- [ ] Trang admin: quản lý sự kiện (danh sách, trang tạo/sửa riêng kèm cấu hình luật theo từng sự kiện, xuất bản, nhân bản, khoá, kết thúc sớm, **và các tab duyệt/giám sát/chặn/chốt giải theo từng sự kiện**; xem [12](12-quan-ly-su-kien.md)) + form luật, đội, hàng chờ duyệt, override, finalize, export CSV.
 - [ ] Cron: retry webhook, đối soát 3h, tự chuyển trạng thái sự kiện, dọn dữ liệu cũ.
 - [ ] Deauthorize flow + xoá dữ liệu.
 - [ ] `/api/admin/health`.

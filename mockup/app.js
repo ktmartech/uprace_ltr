@@ -223,12 +223,12 @@
     logSearch: '',
     logStatus: 'all',
     logTeam: 'all',
+    boardsDraft: null,        // { boards[], teams[] } bản nháp của form sự kiện
     manageFormTab: 'info',    // 'info' | 'rules'
     manageFormSlug: '',       // '' = tạo mới, slug = đang sửa (page 'manage-form')
     manageSearch: '',
     manageStatus: 'all',      // 'all' | 'draft' | 'upcoming' | 'running' | 'grace' | 'ended'
 
-    adminTab: 'review',       // 'review' | 'suspects' | 'blocks'
     eventFinalized: false,
     rulesConfig: {
       // 1. Sports & Pace
@@ -291,6 +291,7 @@
     STATE.rulesConfig = sel ? getEventRules(sel) : cloneRules(DEFAULT_RULES);
     STATE.rulesDraftActive = false;
     STATE.manageDraft = null;
+    STATE.boardsDraft = null;
   }
 
   function openEventForm(slug, tab) {
@@ -298,6 +299,10 @@
     STATE.manageFormSlug = slug || '';
     STATE.manageFormTab = tab || 'info';
     STATE.manageDraft = null;
+    STATE.boardsDraft = {
+      boards: cloneData(ev ? eventBoards(ev) : defaultBoardsFor(null)),
+      teams: cloneData(ev ? eventTeams(ev) : [])
+    };
     STATE.rulesConfig = cloneRules(ev ? getEventRules(ev) : DEFAULT_RULES);
     STATE.rulesDraftActive = true;
     STATE.page = 'manage-form';
@@ -466,8 +471,8 @@
       sport: 'Chạy bộ, TrailRun',
       format: 'Cá nhân',
       sexFilter: 'M',
-      goalKm: 72,
-      goalDays: 12,
+      goalKm: '',
+      goalDays: '',
       range: '21/11/2026 - 30/11/2026',
       participants: 64
     },
@@ -477,8 +482,8 @@
       sport: 'Chạy bộ, TrailRun',
       format: 'Cá nhân',
       sexFilter: 'F',
-      goalKm: 60,
-      goalDays: 12,
+      goalKm: '',
+      goalDays: '',
       range: '21/11/2026 - 30/11/2026',
       participants: 40
     },
@@ -489,7 +494,7 @@
       format: 'Đồng đội',
       sexFilter: 'all',
       goalKm: 800,
-      goalDays: 12,
+      goalDays: '',
       range: '21/11/2026 - 30/11/2026',
       participants: 104
     },
@@ -499,8 +504,8 @@
       sport: 'Chạy bộ, TrailRun',
       format: 'Cá nhân mở rộng',
       sexFilter: 'all',
-      goalKm: 60,
-      goalDays: 12,
+      goalKm: '',
+      goalDays: '',
       range: '21/11/2026 - 30/11/2026',
       participants: 104
     }
@@ -911,7 +916,8 @@
   }
 
   function getSelectedBoard() {
-    return BOARDS.find(b => b.id === STATE.selectedBoardId) || BOARDS[0];
+    const bs = eventBoards(getSelectedEvent());
+    return bs.find(b => b.id === STATE.selectedBoardId) || bs[0];
   }
 
   function showToast(title, detail) {
@@ -958,7 +964,6 @@
       if (target === 'leaderboard' && STATE.page === 'event-detail' && STATE.eventTab !== 'me') isActive = true;
       if (target === 'me' && STATE.page === 'event-detail' && (STATE.eventTab === 'me' || STATE.eventTab === 'my-log')) isActive = true;
       if (target === 'log' && (STATE.page === 'activity-log' || STATE.page === 'activity')) isActive = true;
-      if (target === 'admin' && STATE.page === 'admin') isActive = true;
       if (target === 'manage' && (STATE.page === 'manage' || STATE.page === 'manage-form')) isActive = true;
       btn.classList.toggle('active', isActive);
     });
@@ -1041,6 +1046,81 @@
     `;
   }
 
+  /* ── 6b. Dashboard tổng quan toàn bộ sự kiện (trang Sự kiện) ───────────── */
+  function renderClubDashboard() {
+    const evs = EVENTS.filter(e => e.published !== false && e.status !== 'blocked');
+    const sum = k => evs.reduce((t, e) => t + (e[k] || 0), 0);
+    const byStatus = st => evs.filter(e => e.status === st).length;
+    const live = byStatus('running') + byStatus('grace');
+    const totalKm = sum('totalKm');
+    const totalActs = sum('activitiesCount');
+    const validCount = ACTIVITY_LOG.filter(a => a.status === 'valid').length;
+    const validRate = ACTIVITY_LOG.length ? Math.round((validCount / ACTIVITY_LOG.length) * 100) : 0;
+    const km14 = DAILY_BARS.reduce((t, b) => t + b.km, 0);
+
+    const kpi = (label, value, unit, sub) => `
+      <div class="act-stat">
+        <div class="act-stat-value">${value}${unit ? `<small>${unit}</small>` : ''}</div>
+        <div class="act-stat-label">${label}</div>
+        ${sub ? `<div class="text-xs text-muted" style="margin-top:3px">${sub}</div>` : ''}
+      </div>`;
+
+    const ranked = evs.filter(e => e.totalKm > 0).sort((a, b) => b.totalKm - a.totalKm).slice(0, 6);
+    const maxKm = Math.max(1, ...ranked.map(e => e.totalKm));
+    const statusOrder = [['running', 'Đang diễn ra', '#16a34a'], ['grace', 'Ân hạn đồng bộ', '#d97706'], ['upcoming', 'Sắp diễn ra', '#1451f5'], ['ended', 'Đã kết thúc', '#94a3b8']];
+    const maxDay = Math.max(15, ...DAILY_BARS.map(b => b.km));
+
+    return `
+      <section class="dash-section" aria-labelledby="dash-heading">
+        <div class="flex-between flex-wrap mb-3" style="gap:8px">
+          <div>
+            <h2 id="dash-heading" class="section-bar-title">Tổng quan toàn bộ sự kiện</h2>
+            <p class="text-xs text-muted" style="margin-top:4px">Số liệu tổng hợp của ${evs.length} sự kiện đang công khai. Cập nhật theo thời gian thực từ Strava.</p>
+          </div>
+          <span class="badge badge-blue"><span class="live-dot"></span> Trực tiếp</span>
+        </div>
+
+        <div class="act-stat-strip" style="--cols:6">
+          ${kpi('Sự kiện', evs.length, '', `${live} đang chạy · ${byStatus('upcoming')} sắp tới`)}
+          ${kpi('Lượt tham gia', fmtInt(sum('participants')), '', 'cộng dồn các sự kiện')}
+          ${kpi('Tổng quãng đường', fmtInt(Math.round(totalKm)), ' km', 'km thực hợp lệ')}
+          ${kpi('Hoạt động ghi nhận', fmtInt(totalActs), '', 'đã đồng bộ từ Strava')}
+          ${kpi('Tỷ lệ hợp lệ', validRate, '%', `${validCount}/${ACTIVITY_LOG.length} hoạt động gần đây`)}
+          ${kpi('14 ngày gần nhất', fmtKm(km14), ' km', 'toàn CLB')}
+        </div>
+
+        <div class="dash-grid">
+          <div class="dash-card">
+            <h3 class="dash-card-title">Quãng đường theo sự kiện</h3>
+            ${ranked.map(e => `
+              <button type="button" class="dash-bar-row" data-open-event="${e.slug}" title="${esc(e.name)}">
+                <span class="dash-bar-name">${esc(e.code)}<small>${esc(e.statusText)}</small></span>
+                <span class="dash-bar-track"><span style="width:${Math.max(3, Math.round((e.totalKm / maxKm) * 100))}%"></span></span>
+                <span class="dash-bar-val num">${fmtInt(Math.round(e.totalKm))} km</span>
+              </button>`).join('') || '<p class="text-sm text-muted">Chưa có dữ liệu.</p>'}
+          </div>
+
+          <div class="dash-card">
+            <h3 class="dash-card-title">Trạng thái sự kiện</h3>
+            <div class="dash-stack" role="img" aria-label="Phân bổ trạng thái sự kiện">
+              ${statusOrder.map(([k, , c]) => byStatus(k) ? `<span style="flex:${byStatus(k)};background:${c}"></span>` : '').join('')}
+            </div>
+            <ul class="dash-legend">
+              ${statusOrder.map(([k, label, c]) => `<li><i style="background:${c}"></i>${label}<b class="num">${byStatus(k)}</b></li>`).join('')}
+            </ul>
+            <h3 class="dash-card-title" style="margin-top:18px">Km toàn CLB 14 ngày</h3>
+            <div class="daily-chart" aria-label="Biểu đồ km theo ngày" style="height:96px">
+              ${DAILY_BARS.map(b => {
+                const h = b.km > 0 ? Math.max(8, Math.round((b.km / maxDay) * 70)) : 4;
+                return `<div class="day-bar-col" title="Ngày ${b.d}/11: ${b.km} km${b.sun ? ' (CN ×2)' : ''}"><div class="day-bar ${b.sun ? 'sunday' : ''} ${b.km === 0 ? 'empty' : ''}" style="height:${h}px"></div><span class="mono" style="font-size:0.62rem;color:var(--ink-muted)">${b.d}</span></div>`;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
   function renderEventsPage() {
     const featuredList = EVENTS.filter(e => e.featured && e.published !== false && e.status !== 'blocked');
     const orderedFeatured = [];
@@ -1079,6 +1159,8 @@
             ${featuredList.map((_, idx) => `<span class="carousel-dot ${idx === STATE.featuredOffset ? 'active' : ''}"></span>`).join('')}
           </div>
         </section>
+
+        ${renderClubDashboard()}
 
         <!-- All Events Grid (Image 4 Reference) -->
         <section class="all-events-section" aria-labelledby="all-events-heading">
@@ -1245,7 +1327,7 @@
         <h2 style="font-size:1.15rem;font-weight:700;margin-bottom:18px">Bảng thi đấu thử thách tích luỹ</h2>
         <div class="detail-split">
           <div class="boards-grid">
-            ${BOARDS.map(b => `
+            ${eventBoards(ev).map(b => `
               <button class="board-card" data-select-board="${b.id}">
                 <div class="board-card-top">
                   <span class="board-card-name">${b.name}</span>
@@ -1262,7 +1344,7 @@
                   </div>
                   <div>
                     <div class="board-meta-label">Thời gian diễn ra</div>
-                    <div class="board-meta-val tabular">${b.range}</div>
+                    <div class="board-meta-val tabular">${boardRange(ev, b)}</div>
                   </div>
                   <div>
                     <div class="board-meta-label">Tham gia</div>
@@ -1599,8 +1681,8 @@
               <h3 style="font-size:0.95rem;font-weight:700;margin-bottom:10px">Mục tiêu hoàn thành bảng đấu</h3>
               <div style="display:inline-block;min-width:220px" class="tinted-stat-card">
                 <div class="tinted-stat-value blue num">
-                  ${board.goalKm} <span style="font-size:0.95rem;font-weight:700;color:var(--ink-primary)">km</span>
-                  <span style="font-size:0.88rem;font-weight:600;color:var(--ink-secondary)"> · ${board.goalDays} ngày</span>
+                  ${boardGoalKm(board)} <span style="font-size:0.95rem;font-weight:700;color:var(--ink-primary)">km</span>
+                  <span style="font-size:0.88rem;font-weight:600;color:var(--ink-secondary)"> · ${boardGoalDays(board)} ngày</span>
                 </div>
                 <div class="tinted-stat-label">Tổng quãng đường thực & số ngày hợp lệ tối thiểu</div>
               </div>
@@ -2177,84 +2259,309 @@
     `;
   }
 
-  /* ── 8. Page 3: Admin BTC Cockpit (docs/07 §5, docs/09, docs/10 §8.3) ─── */
-  function renderAdminPage() {
-    const pendingReviews = REVIEW_QUEUE.filter(r => !r.decision);
-    const activeBlocks = ATHLETES.filter(a => a.blocked);
-    const openAppeals = APPEALS.filter(a => a.status === 'open');
-    const openSuspects = SUSPECT_USERS.filter(s => s.status === 'open');
+  /* ── 8d. Bảng thi đấu & đội (theo từng sự kiện, cấu hình trong trang tạo/sửa) ─ */
+  const BOARD_FORMATS = ['Cá nhân', 'Đồng đội', 'Cá nhân mở rộng'];
+  const SEX_OPTIONS = [['all', 'Tất cả'], ['M', 'Nam'], ['F', 'Nữ']];
+  const cloneData = x => JSON.parse(JSON.stringify(x));
 
+  function sportsLabel(keys) {
+    const map = { run: 'Chạy bộ', trail: 'TrailRun', swim: 'Bơi' };
+    return (keys && keys.length ? keys : ['run']).map(k => map[k] || k).join(', ');
+  }
+
+  function defaultBoardsFor(ev) {
+    return [{
+      id: 'open-all',
+      name: ev ? `Bảng chung · ${ev.code}` : 'Bảng chung',
+      sport: ev ? sportsLabel(ev.sports) : 'Chạy bộ',
+      format: 'Cá nhân mở rộng',
+      sexFilter: 'all',
+      goalKm: '',
+      goalDays: '',
+      participants: ev ? ev.participants : 0
+    }];
+  }
+
+  // Bảng thi đấu của sự kiện; sự kiện mẫu ĐLPC dùng dữ liệu seed BOARDS
+  function eventBoards(ev) {
+    if (!ev.boards) ev.boards = ev.slug === OPS_SLUG ? BOARDS : defaultBoardsFor(ev);
+    return ev.boards;
+  }
+
+  function eventTeams(ev) {
+    if (ev.slug === OPS_SLUG) return TEAMS;
+    if (!ev.teams) ev.teams = [];
+    return ev.teams;
+  }
+
+  // Mục tiêu để trống = theo luật hoàn thành (finish_min_km theo giới tính)
+  function boardGoalKm(b) {
+    if (b.goalKm !== '' && b.goalKm != null) return Number(b.goalKm);
+    const r = STATE.rulesConfig;
+    return b.sexFilter === 'M' ? r.finishMinKmMale : b.sexFilter === 'F' ? r.finishMinKmFemale : r.finishMinKmDefault;
+  }
+  const boardGoalDays = b => (b.goalDays !== '' && b.goalDays != null ? Number(b.goalDays) : STATE.rulesConfig.finishMinDays);
+  const isTeamBoard = b => b.format === 'Đồng đội';
+
+  function boardRange(ev, b) {
+    if (b.range) return b.range;
+    const { start, end } = parseEventRange(ev);
+    return start ? `${isoToVn(start)} - ${isoToVn(end)}` : ev.dateLabel;
+  }
+
+  function renderBoardsEditor() {
+    const d = STATE.boardsDraft || { boards: [], teams: [] };
+    const hasTeamBoard = d.boards.some(isTeamBoard);
     return `
-      <div class="container" style="padding-top:24px">
-        <div class="flex-between flex-wrap mb-4">
+      <div class="bd-editor">
+        <div class="flex-between flex-wrap mb-3" style="gap:8px">
           <div>
-            <span class="badge badge-blue mb-2">BTC Control Plane · Cloudflare Workers + D1</span>
-            <h1 style="font-family:var(--font-display);font-size:1.6rem;font-weight:800;letter-spacing:-0.02em">
-              Quản trị Giải đấu & Chống gian lận
-            </h1>
+            <h2 style="font-size:1.05rem;font-weight:800">Bảng thi đấu</h2>
+            <p class="text-xs text-muted" style="margin-top:3px">Mỗi bảng là một BXH riêng: cá nhân (theo giới tính), đồng đội hoặc bảng chung. VĐV chọn/được xếp vào bảng khi tham gia.</p>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn btn-outline" data-action="admin-reevaluate-all">
-              ${ICONS.refresh}
-              <span>Chấm lại toàn giải</span>
-            </button>
-            <button class="btn btn-outline" data-action="admin-export-csv">
-              ${ICONS.download}
-              <span>Xuất CSV</span>
-            </button>
-            <button class="btn ${STATE.eventFinalized ? 'btn-outline' : 'btn-primary'}" data-action="admin-toggle-finalize">
-              ${ICONS.lock}
-              <span>${STATE.eventFinalized ? 'Mở khoá giải (Unfinalize)' : 'Chốt giải (Finalize)'}</span>
-            </button>
-          </div>
+          <button type="button" class="btn btn-outline" data-board-add>${ICONS.plus}<span>Thêm bảng</span></button>
         </div>
 
-        <!-- Hardened System Health & Anti-Cheat Strip (No Card Overuse) -->
-        <div class="admin-kpi-strip">
-          <div class="admin-kpi-cell">
-            <div class="text-xs text-muted">Strava Rate Limit (15p / Ngày)</div>
-            <div class="num font-bold mt-2" style="font-size:1.15rem">42/200 · 680/2,000</div>
-            <div class="text-xs" style="color:var(--ok-text);margin-top:2px">An toàn (21% ngân sách)</div>
-          </div>
-          <div class="admin-kpi-cell">
-            <div class="text-xs text-muted">Webhook Queue (D1)</div>
-            <div class="num font-bold mt-2" style="font-size:1.15rem">0 lỗi · 0 tồn</div>
-            <div class="text-xs text-muted mt-2">Độ trễ p95: 1.4 giây</div>
-          </div>
-          <div class="admin-kpi-cell">
-            <div class="text-xs text-muted">Hoạt động chờ duyệt (Review)</div>
-            <div class="num font-bold mt-2" style="font-size:1.15rem;color:${pendingReviews.length ? 'var(--warn-text)' : 'var(--ink-primary)'}">${pendingReviews.length} hoạt động</div>
-            <div class="text-xs text-muted mt-2">Tín hiệu mềm / Split nhanh</div>
-          </div>
-          <div class="admin-kpi-cell">
-            <div class="text-xs text-muted">User nghi vấn (Suspect / Watch)</div>
-            <div class="num font-bold mt-2" style="font-size:1.15rem;color:${openSuspects.length ? 'var(--danger-text)' : 'var(--ink-primary)'}">${openSuspects.length} hồ sơ mở</div>
-            <div class="text-xs text-muted mt-2">Máy gợi ý · Admin quyết định</div>
-          </div>
-          <div class="admin-kpi-cell">
-            <div class="text-xs text-muted">Đang chặn / Kháng nghị mở</div>
-            <div class="num font-bold mt-2" style="font-size:1.15rem">${activeBlocks.length} chặn · ${openAppeals.length} đơn</div>
-            <div class="text-xs text-muted mt-2">Audit log bật 100%</div>
-          </div>
+        <div class="bd-list">
+          ${d.boards.map((b, i) => `
+            <section class="bd-card" data-board-idx="${i}">
+              <div class="bd-card-head">
+                <span class="bd-num">${i + 1}</span>
+                <input class="input-field no-icon bd-name" data-bd-field="name" value="${esc(b.name)}" maxlength="80" placeholder="Tên bảng thi đấu" aria-label="Tên bảng ${i + 1}" />
+                <button type="button" class="icon-btn icon-btn-danger" data-board-del="${i}" title="${d.boards.length <= 1 ? 'Cần ít nhất 1 bảng' : 'Xoá bảng'}" aria-label="Xoá bảng" ${d.boards.length <= 1 ? 'disabled' : ''}>${ICONS.ban}</button>
+              </div>
+              <div class="bd-fields">
+                <div class="field-block">
+                  <label class="field-label">Hình thức</label>
+                  <select class="select-field" data-bd-field="format">${BOARD_FORMATS.map(f => `<option ${f === b.format ? 'selected' : ''}>${f}</option>`).join('')}</select>
+                </div>
+                <div class="field-block">
+                  <label class="field-label">Giới tính</label>
+                  <select class="select-field" data-bd-field="sexFilter" ${isTeamBoard(b) ? 'disabled' : ''}>${SEX_OPTIONS.map(([k, l]) => `<option value="${k}" ${b.sexFilter === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+                </div>
+                <div class="field-block">
+                  <label class="field-label">Mục tiêu (km)</label>
+                  <input type="number" min="0" step="1" class="input-field no-icon num" data-bd-field="goalKm" value="${b.goalKm}" placeholder="${isTeamBoard(b) ? 'VD: 800' : 'Theo luật'}" />
+                </div>
+                <div class="field-block">
+                  <label class="field-label">Số ngày hoạt động</label>
+                  <input type="number" min="0" step="1" class="input-field no-icon num" data-bd-field="goalDays" value="${b.goalDays}" placeholder="Theo luật" />
+                </div>
+              </div>
+              <p class="field-help" style="margin-top:6px">${isTeamBoard(b) ? 'Bảng đồng đội: xếp theo tổng km điểm của thành viên; cần ít nhất 2 đội.' : 'Để trống mục tiêu/số ngày = dùng luật hoàn thành (finish_min_km, finish_min_days) của sự kiện.'}</p>
+            </section>`).join('')}
         </div>
 
-        <div class="underline-tabs">
-          <button class="tab-btn ${STATE.adminTab === 'review' ? 'active' : ''}" data-admin-tab="review">
-            Duyệt hoạt động (${pendingReviews.length})
-          </button>
-          <button class="tab-btn ${STATE.adminTab === 'suspects' ? 'active' : ''}" data-admin-tab="suspects">
-            Giám sát Nghi vấn (${openSuspects.length})
-          </button>
-          <button class="tab-btn ${STATE.adminTab === 'blocks' ? 'active' : ''}" data-admin-tab="blocks">
-            Đang chặn & Kháng nghị (${activeBlocks.length + openAppeals.length})
-          </button>
-        </div>
+        ${hasTeamBoard ? `
+        <div class="bd-teams">
+          <div class="flex-between flex-wrap mb-3" style="gap:8px">
+            <div>
+              <h2 style="font-size:1.05rem;font-weight:800">Đội thi đấu</h2>
+              <p class="text-xs text-muted" style="margin-top:3px">Dùng cho bảng đồng đội. VĐV chọn đội trước hạn khoá đội (BR-01).</p>
+            </div>
+            <button type="button" class="btn btn-outline" data-team-add>${ICONS.plus}<span>Thêm đội</span></button>
+          </div>
+          ${d.teams.length === 0 ? '<p class="text-sm text-muted">Chưa có đội nào. Thêm tối thiểu 2 đội cho bảng đồng đội.</p>' : `
+          <div class="bd-team-list">
+            ${d.teams.map((t, i) => `
+              <div class="bd-team-row" data-team-idx="${i}">
+                <input class="input-field no-icon" data-team-field="name" value="${esc(t.name)}" maxlength="60" placeholder="Tên đội" aria-label="Tên đội ${i + 1}" />
+                <input class="input-field no-icon" data-team-field="captain" value="${esc(t.captain || '')}" maxlength="60" placeholder="Đội trưởng" aria-label="Đội trưởng ${i + 1}" />
+                <button type="button" class="icon-btn icon-btn-danger" data-team-del="${i}" title="Xoá đội" aria-label="Xoá đội">${ICONS.ban}</button>
+              </div>`).join('')}
+          </div>`}
+        </div>` : ''}
+      </div>`;
+  }
 
-        ${STATE.adminTab === 'review' ? renderAdminReviewTab() : ''}
-        ${STATE.adminTab === 'suspects' ? renderAdminSuspectsTab() : ''}
-        ${STATE.adminTab === 'blocks' ? renderAdminBlocksTab() : ''}
-      </div>
-    `;
+  /* ── 8. Vận hành từng sự kiện (trong Quản lý sự kiện): duyệt, nghi vấn, chặn, chốt giải ─ */
+  // Dữ liệu mẫu (hàng chờ duyệt, nghi vấn, chặn, kháng nghị) thuộc sự kiện này; các sự kiện khác hiển thị trống
+  const OPS_SLUG = '50-nam-dlpc-2026';
+  const isFinalized = ev => (ev.slug === OPS_SLUG ? STATE.eventFinalized : !!ev.finalized);
+
+  function opsCounts(ev) {
+    if (ev.slug !== OPS_SLUG) return { review: 0, suspects: 0, blocks: 0, appeals: 0 };
+    return {
+      review: REVIEW_QUEUE.filter(r => !r.decision).length,
+      suspects: SUSPECT_USERS.filter(s => s.status === 'open').length,
+      blocks: ATHLETES.filter(a => a.blocked).length,
+      appeals: APPEALS.filter(a => a.status === 'open').length
+    };
+  }
+
+  function renderOpsHeaderActions(ev) {
+    const fin = isFinalized(ev);
+    return `
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-outline" data-action="admin-reevaluate-all">${ICONS.refresh}<span>Chấm lại toàn giải</span></button>
+        <button class="btn btn-outline" data-action="admin-export-csv">${ICONS.download}<span>Xuất CSV</span></button>
+        <button class="btn ${fin ? 'btn-outline' : 'btn-primary'}" data-action="admin-toggle-finalize">${ICONS.lock}<span>${fin ? 'Mở khoá giải' : 'Chốt giải'}</span></button>
+      </div>`;
+  }
+
+  function renderOpsKpis(ev) {
+    const c = opsCounts(ev);
+    const has = ev.slug === OPS_SLUG;
+    return `
+      <div class="admin-kpi-strip">
+        <div class="admin-kpi-cell">
+          <div class="text-xs text-muted">Strava Rate Limit (toàn hệ thống)</div>
+          <div class="num font-bold mt-2" style="font-size:1.15rem">42/200 · 680/2,000</div>
+          <div class="text-xs" style="color:var(--ok-text);margin-top:2px">An toàn (21% ngân sách)</div>
+        </div>
+        <div class="admin-kpi-cell">
+          <div class="text-xs text-muted">Webhook Queue (toàn hệ thống)</div>
+          <div class="num font-bold mt-2" style="font-size:1.15rem">0 lỗi · 0 tồn</div>
+          <div class="text-xs text-muted mt-2">Độ trễ p95: 1.4 giây</div>
+        </div>
+        <div class="admin-kpi-cell">
+          <div class="text-xs text-muted">Hoạt động chờ duyệt</div>
+          <div class="num font-bold mt-2" style="font-size:1.15rem;color:${c.review ? 'var(--warn-text)' : 'var(--ink-primary)'}">${c.review} hoạt động</div>
+          <div class="text-xs text-muted mt-2">Tín hiệu mềm / Split nhanh</div>
+        </div>
+        <div class="admin-kpi-cell">
+          <div class="text-xs text-muted">User nghi vấn</div>
+          <div class="num font-bold mt-2" style="font-size:1.15rem;color:${c.suspects ? 'var(--danger-text)' : 'var(--ink-primary)'}">${c.suspects} hồ sơ mở</div>
+          <div class="text-xs text-muted mt-2">Máy gợi ý · Admin quyết định</div>
+        </div>
+        <div class="admin-kpi-cell">
+          <div class="text-xs text-muted">Đang chặn / Kháng nghị mở</div>
+          <div class="num font-bold mt-2" style="font-size:1.15rem">${c.blocks} chặn · ${c.appeals} đơn</div>
+          <div class="text-xs text-muted mt-2">${has ? 'Audit log bật 100%' : 'Chưa có dữ liệu'}</div>
+        </div>
+      </div>`;
+  }
+
+  function renderOpsPanel(ev, tab) {
+    const has = ev.slug === OPS_SLUG;
+    const empty = text => `<div class="auth-gate-box"><h3 style="font-size:1rem;font-weight:700">${text}</h3><p class="text-sm text-muted mt-2">Sự kiện này chưa có dữ liệu để xử lý.</p></div>`;
+    let body;
+    if (tab === 'review') body = has ? renderAdminReviewTab() : empty('Không có hoạt động chờ duyệt');
+    else if (tab === 'suspects') body = has ? renderAdminSuspectsTab() : empty('Không có VĐV nghi vấn');
+    else if (tab === 'audit') body = renderAuditTab(ev);
+    else body = has ? renderAdminBlocksTab() : empty('Không có VĐV bị chặn hoặc kháng nghị');
+    return `
+      <div id="ops-section">
+        ${isFinalized(ev) ? `<div class="manage-notice">Sự kiện đã chốt kết quả (BR-15): webhook mới không làm thay đổi BXH. Mở khoá giải để chấm lại.</div>` : ''}
+        ${renderOpsKpis(ev)}
+        <p class="ops-hint">${ICONS.shield}<span>Mọi quyết định phê duyệt (duyệt, loại, chặn, gỡ chặn, kháng nghị, chốt giải…) <strong>bắt buộc nhập lý do</strong> và được lưu vào tab <strong>Nhật ký quyết định</strong>.</span></p>
+        ${body}
+      </div>`;
+  }
+
+  /* ── 8a. Quyết định phê duyệt: luôn kèm giải thích + lý do bắt buộc + lưu nhật ký ─ */
+  const ADMIN_ACTOR = 'Admin Bảo Ngọc';
+  const ACTION_LABELS = {
+    override_activity: 'Ghi đè hoạt động',
+    clear_suspect: 'Bỏ qua cờ nghi vấn',
+    block_user: 'Chặn VĐV',
+    unblock_user: 'Gỡ chặn VĐV',
+    resolve_appeal: 'Xử lý kháng nghị',
+    finalize_event: 'Chốt giải',
+    unfinalize_event: 'Mở khoá giải',
+    reevaluate_event: 'Chấm lại toàn giải',
+    block_event: 'Khoá sự kiện',
+    unblock_event: 'Mở khoá sự kiện',
+    end_event_early: 'Kết thúc sớm sự kiện'
+  };
+
+  const AUDIT_LOG = [
+    { id: 1, ts: '28/11/2026 21:15', actor: 'Admin Bảo Ngọc', eventSlug: OPS_SLUG, action: 'block_user', target: 'Hoàng Gia Huy', reason: 'Hoạt động #13609921 đổi môn từ Ride sang Run, tốc độ đỉnh 60s = 34.2 km/h, gắn giày xe đạp b9921.' },
+    { id: 2, ts: '27/11/2026 09:40', actor: 'Admin Minh Quân', eventSlug: OPS_SLUG, action: 'override_activity', target: '#1360552190 · Lê Anh Vũ', targetId: 1360552190, result: 'valid', reason: 'Đối chiếu Strava gốc: tuyến chạy trong công viên, nhịp tim tăng đều theo tốc độ, bỏ cờ GPS_JUMPS.' }
+  ];
+
+  const curEventSlug = () => STATE.manageFormSlug || OPS_SLUG;
+  const pad2 = n => String(n).padStart(2, '0');
+  const nowLabel = () => { const d = new Date(); return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+
+  function logDecision(action, target, reason, extra) {
+    AUDIT_LOG.unshift(Object.assign({
+      id: Date.now() + Math.random(), ts: nowLabel(), actor: ADMIN_ACTOR,
+      eventSlug: curEventSlug(), action, target, reason
+    }, extra || {}));
+  }
+
+  let pendingDecision = null;
+
+  // cfg: { title, intro, effects[], presets[], confirmLabel, danger, minLen, onConfirm(reason) }
+  function openDecisionModal(cfg) {
+    pendingDecision = cfg;
+    const min = cfg.minLen || 10;
+    openModal(`
+      <h3 style="font-size:1.15rem;font-weight:800;margin-bottom:6px">${esc(cfg.title)}</h3>
+      ${cfg.intro ? `<p class="text-sm" style="margin-bottom:10px;color:var(--ink-secondary)">${cfg.intro}</p>` : ''}
+      ${cfg.effects && cfg.effects.length ? `
+        <div class="decision-effects">
+          <div class="text-xs font-bold" style="margin-bottom:4px">Việc này sẽ xảy ra</div>
+          <ul>${cfg.effects.map(t => `<li>${t}</li>`).join('')}</ul>
+        </div>` : ''}
+      <form id="decision-form" class="form-stack" style="margin-top:12px">
+        <div class="field-block">
+          <label class="field-label" for="decision-reason">Lý do (bắt buộc, tối thiểu ${min} ký tự, được lưu vào nhật ký quyết định)</label>
+          ${cfg.presets && cfg.presets.length ? `<div class="reason-presets">${cfg.presets.map(p => `<button type="button" class="reason-chip" data-reason-preset="${esc(p)}">${esc(p)}</button>`).join('')}</div>` : ''}
+          <textarea id="decision-reason" name="reason" class="textarea-field" placeholder="Nêu căn cứ cụ thể: số liệu, đối chiếu, kết luận..."></textarea>
+          <span id="decision-error" class="field-error hidden">Vui lòng nhập lý do tối thiểu ${min} ký tự.</span>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px">
+          <button type="button" class="btn btn-outline" data-action="close-modal">Huỷ</button>
+          <button type="submit" class="btn ${cfg.danger ? 'btn-danger' : 'btn-primary'}">${esc(cfg.confirmLabel || 'Xác nhận')}</button>
+        </div>
+      </form>
+    `);
+  }
+
+  function applyActivityOverride(actId, val, reason) {
+    const act = getActivity(actId);
+    if (act) {
+      act.status = val;
+      act.overrideReason = reason;
+      if (val === 'valid') { act.countedKm = act.distanceKm; act.pointsKm = +(act.distanceKm * act.multiplier).toFixed(1); act.reasonText = 'BTC duyệt hợp lệ (ghi đè thủ công).'; }
+      else { act.countedKm = 0; act.pointsKm = 0; act.reasonText = 'BTC loại bỏ (ghi đè thủ công).'; }
+    }
+    const q = REVIEW_QUEUE.find(r => r.activityId === Number(actId));
+    if (q) { q.decision = val; q.decisionReason = reason; }
+    const ath = act ? getAthlete(act.athleteId) : null;
+    logDecision('override_activity', `#${actId}${ath ? ' · ' + ath.name : ''}`, reason, { targetId: Number(actId), result: val });
+    showToast(`Override #${actId} -> ${val === 'valid' ? 'Hợp lệ' : 'Từ chối'}`, 'Đã lưu lý do vào nhật ký quyết định và cập nhật điểm.');
+  }
+
+  function askOverrideActivity(actId, val) {
+    const act = getActivity(actId);
+    const ath = act ? getAthlete(act.athleteId) : null;
+    const valid = val === 'valid';
+    openDecisionModal({
+      title: `${valid ? 'Duyệt hợp lệ' : 'Loại bỏ'} hoạt động #${actId}`,
+      intro: act ? `${ath ? esc(ath.name) + ' · ' : ''}${fmtKm(act.distanceKm)} km · ${esc(act.pace)} · ${esc(act.dateLabel)}` : '',
+      effects: valid
+        ? ['Hoạt động được tính vào BXH cá nhân và tổng km đội.', 'Ghi đè kết quả tự động của Rule Engine (BR-14); admin quyết định cuối cùng.', 'VĐV nhìn thấy lý do này trong chi tiết hoạt động.']
+        : ['Hoạt động bị loại: km điểm về 0 và trừ khỏi tổng đội.', 'Ghi đè kết quả tự động của Rule Engine (BR-14).', 'VĐV nhìn thấy lý do này và có thể gửi giải trình.'],
+      presets: valid
+        ? ['Đã đối chiếu Strava gốc, dữ liệu hợp lệ.', 'VĐV giải trình hợp lý, chấp nhận.', 'Cờ do nhiễu GPS, không có dấu hiệu gian lận.']
+        : ['Phát hiện dấu hiệu gian lận khi đối chiếu stream.', 'Không đủ điều kiện theo thể lệ giải.', 'Trùng tuyến đường với hoạt động của người khác.'],
+      confirmLabel: valid ? 'Duyệt hợp lệ' : 'Loại bỏ hoạt động',
+      danger: !valid,
+      onConfirm: reason => applyActivityOverride(actId, val, reason)
+    });
+  }
+
+  function renderAuditTab(ev) {
+    const rows = AUDIT_LOG.filter(r => r.eventSlug === ev.slug);
+    return `
+      <div class="data-table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Hành động</th><th>Đối tượng</th><th>Lý do ghi nhận</th></tr></thead>
+          <tbody>
+            ${rows.length === 0 ? '<tr><td colspan="5" style="text-align:center;padding:32px" class="text-sm text-muted">Chưa có quyết định nào được ghi nhận cho sự kiện này.</td></tr>' : rows.map(r => `
+              <tr>
+                <td class="text-xs num" style="white-space:nowrap">${esc(r.ts)}</td>
+                <td class="text-sm">${esc(r.actor)}</td>
+                <td><span class="badge ${r.result === 'rejected' || r.action.startsWith('block') || r.action === 'end_event_early' ? 'badge-danger' : 'badge-neutral'}">${esc(ACTION_LABELS[r.action] || r.action)}</span>${r.result ? `<div class="text-xs text-muted" style="margin-top:3px">→ ${r.result === 'valid' ? 'Hợp lệ' : r.result === 'rejected' ? 'Từ chối' : esc(r.result)}</div>` : ''}</td>
+                <td class="text-sm">${esc(r.target)}</td>
+                <td class="text-sm" style="max-width:460px;line-height:1.45">${esc(r.reason)}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
   }
 
   function renderAdminReviewTab() {
@@ -2292,7 +2599,7 @@
                 </td>
                 <td style="text-align:right;white-space:nowrap">
                   ${item.decision
-                    ? `<span class="badge ${item.decision === 'valid' ? 'badge-ok' : 'badge-danger'}">Đã ghi đè: ${item.decision === 'valid' ? 'Hợp lệ' : 'Từ chối'}</span>`
+                    ? `<span class="badge ${item.decision === 'valid' ? 'badge-ok' : 'badge-danger'}">Đã ghi đè: ${item.decision === 'valid' ? 'Hợp lệ' : 'Từ chối'}</span>${item.decisionReason ? `<div class="text-xs text-muted" style="margin-top:4px;max-width:260px;white-space:normal;text-align:right">Lý do: ${esc(item.decisionReason)}</div>` : ''}`
                     : `
                       <button class="btn btn-outline" style="padding:6px 10px;color:var(--ok-text);border-color:var(--ok-border)" data-override-act="${item.activityId}" data-override-val="valid">Duyệt Hợp lệ</button>
                       <button class="btn btn-outline" style="padding:6px 10px;color:var(--danger-text);border-color:var(--danger-border);margin-left:6px" data-override-act="${item.activityId}" data-override-val="rejected">Loại bỏ</button>
@@ -2350,6 +2657,7 @@
                     <span class="badge ${isAlreadyBlocked ? 'badge-danger' : u.status === 'cleared' ? 'badge-ok' : 'badge-warn'}">
                       ${isAlreadyBlocked ? 'Đã chặn' : u.status === 'cleared' ? 'Đã bỏ qua (14d)' : 'Chưa xử lý'}
                     </span>
+                    ${u.clearReason ? `<div class="text-xs text-muted" style="margin-top:4px;max-width:200px">Lý do: ${esc(u.clearReason)}</div>` : ''}
                   </td>
                   <td style="text-align:right;white-space:nowrap">
                     <button class="btn btn-outline" style="padding:6px 10px" data-clear-suspect="${u.userId}">Bỏ qua 14d</button>
@@ -2402,7 +2710,7 @@
                       ${ap.status === 'open' ? `
                         <button class="btn btn-outline" style="padding:6px 10px;color:var(--ok-text);border-color:var(--ok-border)" data-resolve-appeal="${ap.id}" data-decision="accepted">Chấp nhận & Gỡ chặn</button>
                         <button class="btn btn-outline" style="padding:6px 10px;color:var(--danger-text);border-color:var(--danger-border);margin-left:6px" data-resolve-appeal="${ap.id}" data-decision="rejected">Từ chối</button>
-                      ` : `<span class="text-xs text-muted">Đã lưu Audit Log</span>`}
+                      ` : `<span class="text-xs text-muted">Đã lưu nhật ký quyết định${ap.resolveReason ? `<br/>Lý do: ${esc(ap.resolveReason)}` : ''}</span>`}
                     </td>
                   </tr>
                 `).join('')}
@@ -2989,7 +3297,7 @@
                   <tr>
                     <td class="manage-col-name">
                       <button type="button" class="manage-name-link" data-manage-edit="${ev.slug}">${esc(ev.name)}</button>
-                      <div class="text-xs text-muted"><span class="mono">${esc(ev.code)}</span> · ${esc(ev.category)}</div>
+                      <div class="text-xs text-muted"><span class="mono">${esc(ev.code)}</span> · ${esc(ev.category)} · ${eventBoards(ev).length} bảng</div>
                     </td>
                     <td style="white-space:nowrap">
                       <div class="text-sm num">${fmtRangeShort(ev)}</div>
@@ -3008,6 +3316,7 @@
                       <div class="manage-actions">
                         ${iconBtn('data-manage-edit', ev.slug, ICONS.edit, 'Sửa sự kiện')}
                         ${iconBtn('data-manage-rules', ev.slug, ICONS.sliders, 'Cấu hình luật')}
+                        ${ev.status !== 'draft' ? iconBtn('data-manage-ops', ev.slug, ICONS.shield, 'Duyệt hoạt động & giám sát') : ''}
                         ${!isBlocked && !isEnded ? iconBtn('data-manage-publish', ev.slug, isPub ? ICONS.eyeOff : ICONS.eye, isPub ? 'Gỡ xuất bản' : 'Xuất bản') : ''}
                         ${iconBtn('data-manage-dup', ev.slug, ICONS.copy, 'Nhân bản')}
                         ${isBlocked ? iconBtn('data-manage-unblock', ev.slug, ICONS.unlock, 'Mở khoá') : ''}
@@ -3039,7 +3348,15 @@
     }
     const locked = ev && (ev.status === 'blocked' || ev.status === 'ended');
     const meta = ev ? (STATUS_META[ev.status] || STATUS_META.ended) : STATUS_META.draft;
+    const showOps = !!ev && ev.status !== 'draft';
+    if (!showOps && !['info', 'boards', 'rules'].includes(STATE.manageFormTab)) STATE.manageFormTab = 'info';
     const tab = STATE.manageFormTab;
+    const oc = ev ? opsCounts(ev) : { review: 0, suspects: 0, blocks: 0, appeals: 0 };
+    const opsTabs = !showOps ? '' : `
+          <button type="button" role="tab" class="tab-btn ${tab === 'review' ? 'active' : ''}" data-form-tab="review">Duyệt hoạt động <span class="tab-count">${oc.review}</span></button>
+          <button type="button" role="tab" class="tab-btn ${tab === 'suspects' ? 'active' : ''}" data-form-tab="suspects">Giám sát nghi vấn <span class="tab-count">${oc.suspects}</span></button>
+          <button type="button" role="tab" class="tab-btn ${tab === 'blocks' ? 'active' : ''}" data-form-tab="blocks">Chặn & kháng nghị <span class="tab-count">${oc.blocks + oc.appeals}</span></button>
+          <button type="button" role="tab" class="tab-btn ${tab === 'audit' ? 'active' : ''}" data-form-tab="audit">Nhật ký quyết định <span class="tab-count">${AUDIT_LOG.filter(r => r.eventSlug === ev.slug).length}</span></button>`;
     const days = range.start && range.end && range.end >= range.start
       ? Math.round((new Date(range.end) - new Date(range.start)) / 86400000) + 1 : null;
 
@@ -3049,15 +3366,20 @@
         <div class="manage-head" style="margin-top:8px">
           <div>
             <h1 class="manage-title">${ev ? esc(ev.name) : 'Tạo sự kiện mới'}</h1>
-            <p class="text-sm text-muted">${ev ? `<span class="mono">${esc(ev.code)}</span> · ` : ''}Thông tin sự kiện và luật chấm điểm được lưu cùng nhau.</p>
+            <p class="text-sm text-muted">${ev ? `<span class="mono">${esc(ev.code)}</span> · ` : ''}Thông tin, bảng thi đấu và luật chấm điểm được lưu cùng nhau.</p>
           </div>
-          <span class="badge ${meta.cls}">${meta.text}</span>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span class="badge ${meta.cls}">${meta.text}</span>
+            ${showOps ? renderOpsHeaderActions(ev) : ''}
+          </div>
         </div>
         ${locked ? `<div class="manage-notice">Sự kiện ${ev.status === 'blocked' ? 'đang bị khoá' : 'đã kết thúc'}: không thể xuất bản lại hoặc đổi trạng thái từ form này.</div>` : ''}
 
         <div class="underline-tabs" role="tablist">
           <button type="button" role="tab" class="tab-btn ${tab === 'info' ? 'active' : ''}" data-form-tab="info">Thông tin sự kiện</button>
+          <button type="button" role="tab" class="tab-btn ${tab === 'boards' ? 'active' : ''}" data-form-tab="boards">Bảng thi đấu <span class="tab-count">${(STATE.boardsDraft ? STATE.boardsDraft.boards : []).length}</span></button>
           <button type="button" role="tab" class="tab-btn ${tab === 'rules' ? 'active' : ''}" data-form-tab="rules">Cấu hình luật <span class="tab-count">rules_json</span></button>
+          ${opsTabs}
         </div>
 
         <form id="event-form" data-slug="${esc(slug || '')}" class="${tab === 'info' ? '' : 'hidden'}" novalidate>
@@ -3150,17 +3472,24 @@
           </div>
         </form>
 
+        <div id="boards-section" class="${tab === 'boards' ? '' : 'hidden'}">
+          ${renderBoardsEditor()}
+        </div>
+
         <div id="rules-section" class="${tab === 'rules' ? '' : 'hidden'}">
           ${renderAdminRulesTab()}
         </div>
 
+        ${['review', 'suspects', 'blocks', 'audit'].includes(tab) ? renderOpsPanel(ev, tab) : ''}
+
+        ${tab === 'info' || tab === 'boards' || tab === 'rules' ? `
         <div class="action-bar">
           <span id="ef-error" class="field-error hidden" style="margin:0"></span>
           <div class="action-bar-btns">
             <button type="button" class="btn btn-outline" data-action="manage-back">Huỷ</button>
-            <button type="submit" form="event-form" class="btn btn-primary">${ICONS.check}<span>${ev ? 'Lưu sự kiện & luật' : 'Tạo sự kiện'}</span></button>
+            <button type="submit" form="event-form" class="btn btn-primary">${ICONS.check}<span>${ev ? 'Lưu sự kiện, bảng & luật' : 'Tạo sự kiện'}</span></button>
           </div>
-        </div>
+        </div>` : ''}
       </div>
     `;
   }
@@ -3188,14 +3517,24 @@
   function openExpireEventModal(slug) {
     const ev = EVENTS.find(x => x.slug === slug);
     if (!ev) return;
-    openModal(`
-      <h3 style="font-size:1.15rem;font-weight:800;margin-bottom:6px">Kết thúc sớm ${esc(ev.code)}?</h3>
-      <p class="text-xs text-muted mb-4">Sự kiện chuyển sang "Đã kết thúc" ngay hôm nay (${isoToVn(MOCK_TODAY)}), ngừng nhận hoạt động mới. Thao tác không thể hoàn tác; muốn chạy tiếp hãy nhân bản sự kiện.</p>
-      <div style="display:flex;justify-content:flex-end;gap:8px">
-        <button type="button" class="btn btn-outline" data-action="close-modal">Huỷ</button>
-        <button type="button" class="btn btn-danger" data-confirm-expire="${ev.slug}">Xác nhận kết thúc</button>
-      </div>
-    `);
+    openDecisionModal({
+      title: `Kết thúc sớm ${ev.code}?`,
+      intro: `Sự kiện chuyển sang "Đã kết thúc" ngay hôm nay (${isoToVn(MOCK_TODAY)}).`,
+      effects: ['Ngừng nhận hoạt động mới.', 'Không thể hoàn tác; muốn chạy tiếp hãy nhân bản sự kiện.', 'Thông báo tới VĐV đã tham gia.'],
+      presets: ['Sự cố kỹ thuật, không thể tiếp tục.', 'Quyết định của BTC theo kế hoạch điều chỉnh.'],
+      confirmLabel: 'Kết thúc sự kiện',
+      danger: true,
+      onConfirm: reason => {
+        const { start } = parseEventRange(ev);
+        ev.fullRange = `${isoToVn(start)} - 00:00 đến ${isoToVn(MOCK_TODAY)} - 23:59`;
+        ev.dateLabel = `${isoToVn(start)} - ${isoToVn(MOCK_TODAY)}`;
+        ev.status = 'ended';
+        ev.statusText = STATUS_META.ended.text;
+        ev.expiredEarly = true;
+        logDecision('end_event_early', ev.code, reason, { eventSlug: ev.slug });
+        showToast('Đã kết thúc sớm sự kiện', `${ev.code} ngừng nhận hoạt động mới; lý do đã lưu vào nhật ký.`);
+      }
+    });
   }
 
   function serializeEventForm(form) {
@@ -3212,9 +3551,9 @@
   }
 
   function saveEventForm(form) {
-    const fail = msg => {
+    const fail = (msg, tab) => {
       STATE.manageDraft = serializeEventForm(form);
-      STATE.manageFormTab = 'info';
+      STATE.manageFormTab = tab || 'info';
       renderAll();
       const el = document.getElementById('ef-error');
       el.textContent = msg;
@@ -3235,6 +3574,25 @@
     if (!start || !end) return fail('Vui lòng chọn ngày bắt đầu và kết thúc.');
     if (end < start) return fail('Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.');
     if (sports.length === 0) return fail('Chọn ít nhất một bộ môn hợp lệ.');
+    const bdv = STATE.boardsDraft;
+    if (bdv) {
+      if (bdv.boards.length === 0) return fail('Cần ít nhất một bảng thi đấu.', 'boards');
+      const bad = bdv.boards.findIndex(b => String(b.name || '').trim().length < 3);
+      if (bad >= 0) return fail(`Bảng ${bad + 1}: tên cần ít nhất 3 ký tự.`, 'boards');
+      const names = bdv.boards.map(b => b.name.trim().toLowerCase());
+      if (new Set(names).size !== names.length) return fail('Tên các bảng thi đấu không được trùng nhau.', 'boards');
+      const badGoal = bdv.boards.findIndex(b => (b.goalKm !== '' && Number(b.goalKm) < 0) || (b.goalDays !== '' && Number(b.goalDays) < 0));
+      if (badGoal >= 0) return fail(`Bảng ${badGoal + 1}: mục tiêu km/số ngày không được âm.`, 'boards');
+      const hasTeam = bdv.boards.some(isTeamBoard);
+      if (hasTeam) {
+        const named = bdv.teams.filter(t => String(t.name || '').trim());
+        if (named.length < 2) return fail('Bảng đồng đội cần ít nhất 2 đội có tên.', 'boards');
+        if (named.length !== bdv.teams.length) return fail('Có đội chưa nhập tên.', 'boards');
+        if (new Set(named.map(t => t.name.trim().toLowerCase())).size !== named.length) return fail('Tên các đội không được trùng nhau.', 'boards');
+        const noGoal = bdv.boards.findIndex(b => isTeamBoard(b) && (b.goalKm === '' || b.goalKm == null));
+        if (noGoal >= 0) return fail(`Bảng ${noGoal + 1} (đồng đội): cần nhập mục tiêu km của đội.`, 'boards');
+      }
+    }
 
     const keepStatus = form.elements.publish.value === 'keep';
     const publish = keepStatus ? (ev.published !== false) : form.elements.publish.checked;
@@ -3269,10 +3627,13 @@
 
     const target = ev || EVENTS[0];
     target.rules = cloneRules(STATE.rulesConfig);
-    if (target.slug === STATE.selectedEventSlug) {
-      const r = target.rules;
-      BOARDS[0].goalKm = r.finishMinKmMale; BOARDS[0].goalDays = r.finishMinDays;
-      BOARDS[1].goalKm = r.finishMinKmFemale; BOARDS[1].goalDays = r.finishMinDays;
+    // Bảng thi đấu & đội (đã kiểm tra hợp lệ ở trên) lưu cùng sự kiện
+    const bd = STATE.boardsDraft;
+    if (bd) {
+      const label = sportsLabel(target.sports);
+      target.boards = bd.boards.map(b => Object.assign({}, b, { sport: label, participants: b.participants || 0 }));
+      if (target.slug === OPS_SLUG) TEAMS.splice(0, TEAMS.length, ...bd.teams.map(t => ({ id: t.id, name: t.name.trim(), captain: (t.captain || '').trim() })));
+      else target.teams = bd.teams.map(t => ({ id: t.id, name: t.name.trim(), captain: (t.captain || '').trim() }));
     }
     STATE.page = 'manage';
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3569,7 +3930,8 @@
         ${tier === 'member'
           ? `<p class="text-xs text-muted" style="margin-top:10px">${a.status === 'valid' ? 'Hoạt động hợp lệ và đã được tính vào bảng xếp hạng.' : a.status === 'rejected' ? 'Hoạt động không được tính vào bảng xếp hạng.' : 'Hoạt động đang chờ BTC kiểm tra.'}</p>`
           : `<ul class="act-reasons">${reasonList || '<li><span class="text-xs text-muted">Không có cờ. Đủ GPS, nhịp tim và pace trong ngưỡng.</span></li>'}</ul>
-             <p class="text-xs text-muted" style="margin-top:8px">${esc(a.reasonText || '')}</p>`}
+             <p class="text-xs text-muted" style="margin-top:8px">${esc(a.reasonText || '')}</p>
+             ${a.overrideReason ? `<p class="act-override-note"><strong>Lý do của BTC:</strong> ${esc(a.overrideReason)}</p>` : ''}`}
       </section>`;
 
     const eventRules = STATE.rulesConfig;
@@ -3599,6 +3961,7 @@
           <li><b>Webhook nhận</b><span>activity.create · ${esc(a.dateLabel)} +1 phút</span></li>
           <li><b>Lấy chi tiết & streams</b><span>GET /activities/${a.id}</span></li>
           <li><b>Rule Engine</b><span>${a.status === 'valid' ? 'Hợp lệ' : a.status === 'review' ? 'Chuyển hàng chờ duyệt' : a.status === 'duplicate' ? 'Loại do trùng lặp' : 'Loại'}${a.riskScore ? ' · rủi ro ' + a.riskScore : ''}</span></li>
+          ${AUDIT_LOG.filter(r => r.targetId === a.id).map(r => `<li><b>${esc(ACTION_LABELS[r.action] || r.action)}${r.result ? ' → ' + (r.result === 'valid' ? 'Hợp lệ' : 'Từ chối') : ''}</b><span>${esc(r.actor)} · ${esc(r.ts)}<br/>Lý do: ${esc(r.reason)}</span></li>`).join('')}
           <li><b>BXH</b><span>${a.pointsKm > 0 ? 'Cập nhật +' + fmtKm(a.pointsKm) + ' km điểm' : 'Không thay đổi'} · phát WebSocket</span></li>
         </ol>
       </section>`;
@@ -3795,7 +4158,7 @@
         <div class="field-block">
           <label class="field-label" for="blk-scope">Phạm vi chặn</label>
           <select id="blk-scope" name="scope" class="select-field">
-            <option value="event">Chỉ sự kiện hiện tại (50 năm ĐLPC)</option>
+            <option value="event">Chỉ sự kiện này (${esc((EVENTS.find(e => e.slug === STATE.manageFormSlug) || getSelectedEvent()).name)})</option>
             <option value="global">Mọi sự kiện hiện tại & tương lai (Global)</option>
           </select>
         </div>
@@ -4268,8 +4631,6 @@
       app.innerHTML = renderEventsPage();
     } else if (STATE.page === 'join') {
       app.innerHTML = renderJoinEventPage();
-    } else if (STATE.page === 'admin') {
-      app.innerHTML = renderAdminPage();
     } else if (STATE.page === 'manage') {
       app.innerHTML = renderManageEventsPage();
     } else if (STATE.page === 'manage-form') {
@@ -4388,6 +4749,31 @@
     if (logStatus) logStatus.addEventListener('change', e => { STATE.logStatus = e.target.value; renderAll(); });
     const logTeam = document.getElementById('log-team-select');
     if (logTeam) logTeam.addEventListener('change', e => { STATE.logTeam = e.target.value; renderAll(); });
+
+    const boardsSec = document.getElementById('boards-section');
+    if (boardsSec && STATE.boardsDraft) {
+      const onEdit = e => {
+        const el = e.target;
+        const bf = el.getAttribute && el.getAttribute('data-bd-field');
+        const tf = el.getAttribute && el.getAttribute('data-team-field');
+        if (bf) {
+          const idx = Number(el.closest('[data-board-idx]').getAttribute('data-board-idx'));
+          const b = STATE.boardsDraft.boards[idx];
+          if (!b) return;
+          b[bf] = (bf === 'goalKm' || bf === 'goalDays') ? (el.value === '' ? '' : Number(el.value)) : el.value;
+          if (bf === 'format') {
+            if (isTeamBoard(b)) { b.sexFilter = 'all'; if (b.goalKm === '') b.goalKm = 800; }
+            renderAll();
+          }
+        } else if (tf) {
+          const idx = Number(el.closest('[data-team-idx]').getAttribute('data-team-idx'));
+          const t = STATE.boardsDraft.teams[idx];
+          if (t) t[tf] = el.value;
+        }
+      };
+      boardsSec.addEventListener('input', onEdit);
+      boardsSec.addEventListener('change', onEdit);
+    }
 
     const mgSearch = document.getElementById('manage-search-input');
     if (mgSearch) {
@@ -4547,8 +4933,8 @@
       const nextRole = roleBtn.getAttribute('data-role-btn');
       STATE.role = nextRole;
       if (nextRole === 'admin') {
-        STATE.page = 'admin';
-      } else if (STATE.page === 'admin' || STATE.page === 'manage' || STATE.page === 'manage-form') {
+        STATE.page = 'manage';
+      } else if (STATE.page === 'manage' || STATE.page === 'manage-form') {
         STATE.page = 'event-detail';
       }
       renderAll();
@@ -4567,9 +4953,6 @@
       } else if (dest === 'me') {
         STATE.page = 'event-detail';
         STATE.eventTab = 'me';
-      } else if (dest === 'admin') {
-        STATE.role = 'admin';
-        STATE.page = 'admin';
       } else if (dest === 'log') {
         STATE.page = 'activity-log';
       } else if (dest === 'manage') {
@@ -4624,12 +5007,21 @@
     if (manageUnblock) {
       const ev = EVENTS.find(x => x.slug === manageUnblock.getAttribute('data-manage-unblock'));
       if (ev) {
-        ev.status = ev.statusBeforeBlock || 'running';
-        ev.statusText = STATUS_META[ev.status].text;
-        ev.blockedReason = '';
-        ev.statusBeforeBlock = '';
-        showToast('Đã mở khoá sự kiện', `${ev.code} nhận webhook trở lại và hiển thị công khai.`);
-        renderAll();
+        openDecisionModal({
+          title: `Mở khoá sự kiện ${ev.code}`,
+          intro: ev.blockedReason ? `Lý do khoá trước đó: "${esc(ev.blockedReason)}"` : '',
+          effects: ['Sự kiện hiển thị công khai trở lại.', 'Nhận webhook Strava và chấm bù các hoạt động tồn đọng.', 'BXH được cập nhật và phát snapshot mới.'],
+          presets: ['Đã rà soát xong, không có vi phạm.', 'Đã sửa thể lệ/luật, tiếp tục sự kiện.'],
+          confirmLabel: 'Mở khoá sự kiện',
+          onConfirm: reason => {
+            logDecision('unblock_event', ev.code, reason, { eventSlug: ev.slug });
+            ev.status = ev.statusBeforeBlock || 'running';
+            ev.statusText = STATUS_META[ev.status].text;
+            ev.blockedReason = '';
+            ev.statusBeforeBlock = '';
+            showToast('Đã mở khoá sự kiện', `${ev.code} nhận webhook trở lại; lý do đã lưu vào nhật ký.`);
+          }
+        });
       }
       return;
     }
@@ -4637,25 +5029,38 @@
     const manageExpire = target.closest('[data-manage-expire]');
     if (manageExpire) { openExpireEventModal(manageExpire.getAttribute('data-manage-expire')); return; }
 
-    const confirmExpire = target.closest('[data-confirm-expire]');
-    if (confirmExpire) {
-      const ev = EVENTS.find(x => x.slug === confirmExpire.getAttribute('data-confirm-expire'));
-      if (ev) {
-        const { start } = parseEventRange(ev);
-        ev.fullRange = `${isoToVn(start)} - 00:00 đến ${isoToVn(MOCK_TODAY)} - 23:59`;
-        ev.dateLabel = `${isoToVn(start)} - ${isoToVn(MOCK_TODAY)}`;
-        ev.status = 'ended';
-        ev.statusText = STATUS_META.ended.text;
-        ev.expiredEarly = true;
-        closeModal();
-        showToast('Đã kết thúc sớm sự kiện', `${ev.code} ngừng nhận hoạt động mới và ghi audit_logs.`);
-        renderAll();
-      }
+    const manageRules = target.closest('[data-manage-rules]');
+    if (manageRules) { openEventForm(manageRules.getAttribute('data-manage-rules'), 'rules'); return; }
+
+    if (target.closest('[data-board-add]') && STATE.boardsDraft) {
+      const n = STATE.boardsDraft.boards.length + 1;
+      let id = `bang-${n}`;
+      while (STATE.boardsDraft.boards.some(b => b.id === id)) id += 'x';
+      STATE.boardsDraft.boards.push({ id, name: `Bảng thi đấu ${n}`, sport: '', format: 'Cá nhân', sexFilter: 'all', goalKm: '', goalDays: '', participants: 0 });
+      renderAll();
+      return;
+    }
+    const boardDel = target.closest('[data-board-del]');
+    if (boardDel && STATE.boardsDraft) {
+      if (STATE.boardsDraft.boards.length > 1) STATE.boardsDraft.boards.splice(Number(boardDel.getAttribute('data-board-del')), 1);
+      renderAll();
+      return;
+    }
+    if (target.closest('[data-team-add]') && STATE.boardsDraft) {
+      const n = STATE.boardsDraft.teams.length + 1;
+      STATE.boardsDraft.teams.push({ id: `t${Date.now() % 100000}${n}`, name: '', captain: '' });
+      renderAll();
+      return;
+    }
+    const teamDel = target.closest('[data-team-del]');
+    if (teamDel && STATE.boardsDraft) {
+      STATE.boardsDraft.teams.splice(Number(teamDel.getAttribute('data-team-del')), 1);
+      renderAll();
       return;
     }
 
-    const manageRules = target.closest('[data-manage-rules]');
-    if (manageRules) { openEventForm(manageRules.getAttribute('data-manage-rules'), 'rules'); return; }
+    const manageOps = target.closest('[data-manage-ops]');
+    if (manageOps) { openEventForm(manageOps.getAttribute('data-manage-ops'), 'review'); return; }
 
     const manageFilter = target.closest('[data-manage-filter]');
     if (manageFilter) {
@@ -4674,7 +5079,7 @@
 
     const openAct = target.closest('[data-open-activity]');
     if (openAct) {
-      const label = STATE.page === 'admin' ? 'Quản trị BTC' : STATE.page === 'activity-log' ? 'Nhật ký hoạt động' : 'Nhật ký của tôi';
+      const label = STATE.page === 'manage-form' ? 'Quản lý sự kiện' : STATE.page === 'activity-log' ? 'Nhật ký hoạt động' : 'Nhật ký của tôi';
       STATE.activityReturn = { page: STATE.page, tab: STATE.eventTab, label };
       STATE.activityId = Number(openAct.getAttribute('data-open-activity'));
       STATE.page = 'activity';
@@ -4683,19 +5088,16 @@
       return;
     }
 
+    const presetChip = target.closest('[data-reason-preset]');
+    if (presetChip) {
+      const ta = document.getElementById('decision-reason');
+      if (ta) { ta.value = presetChip.getAttribute('data-reason-preset'); ta.focus(); document.getElementById('decision-error').classList.add('hidden'); }
+      return;
+    }
+
     const actOverride = target.closest('[data-act-override]');
     if (actOverride) {
-      const act = getActivity(actOverride.getAttribute('data-act-override'));
-      const val = actOverride.getAttribute('data-act-val');
-      if (act) {
-        act.status = val;
-        if (val === 'valid') { act.countedKm = act.distanceKm; act.pointsKm = +(act.distanceKm * act.multiplier).toFixed(1); act.reasonText = 'BTC duyệt hợp lệ (ghi đè thủ công).'; }
-        else { act.countedKm = 0; act.pointsKm = 0; act.reasonText = 'BTC loại bỏ (ghi đè thủ công).'; }
-        const q = REVIEW_QUEUE.find(r => r.activityId === act.id);
-        if (q) q.decision = val;
-        showToast(`Override #${act.id} -> ${val === 'valid' ? 'Hợp lệ' : 'Từ chối'}`, 'Đã lưu audit_logs và cập nhật điểm.');
-        renderAll();
-      }
+      askOverrideActivity(actOverride.getAttribute('data-act-override'), actOverride.getAttribute('data-act-val'));
       return;
     }
 
@@ -4727,7 +5129,8 @@
       const bId = boardCard.getAttribute('data-select-board');
       STATE.selectedBoardId = bId;
       STATE.boardView = 'detail';
-      STATE.bxhMode = bId === 'club-teams' ? 'team' : 'individual';
+      const pickedBoard = eventBoards(getSelectedEvent()).find(x => x.id === bId);
+      STATE.bxhMode = pickedBoard && isTeamBoard(pickedBoard) ? 'team' : 'individual';
       renderAll();
       return;
     }
@@ -4784,37 +5187,34 @@
       return;
     }
 
-    const adminTabBtn = target.closest('[data-admin-tab]');
-    if (adminTabBtn) {
-      STATE.adminTab = adminTabBtn.getAttribute('data-admin-tab');
-      renderAll();
-      return;
-    }
-
     const overrideBtn = target.closest('[data-override-act]');
     if (overrideBtn) {
-      const actId = Number(overrideBtn.getAttribute('data-override-act'));
-      const val = overrideBtn.getAttribute('data-override-val');
-      const row = REVIEW_QUEUE.find(r => r.activityId === actId);
-      if (row) {
-        row.decision = val;
-        showToast(
-          `Override #${actId} -> ${val === 'valid' ? 'Hợp lệ' : 'Từ chối'}`,
-          `Đã lưu audit_logs và cập nhật điểm cho ${row.athleteName}.`
-        );
-        renderAll();
-      }
+      askOverrideActivity(overrideBtn.getAttribute('data-override-act'), overrideBtn.getAttribute('data-override-val'));
       return;
     }
 
     const clearSuspectBtn = target.closest('[data-clear-suspect]');
     if (clearSuspectBtn) {
       const uid = Number(clearSuspectBtn.getAttribute('data-clear-suspect'));
-      const s = SUSPECT_USERS.find(x => x.userId === uid);
-      if (s) {
-        s.status = 'cleared';
-        showToast(`Đã bỏ qua cờ nghi vấn cho ${s.name}`, 'Các pattern hiện tại được miễn cộng lại trong 14 ngày.');
-        renderAll();
+      const sus = SUSPECT_USERS.find(x => x.userId === uid);
+      if (sus) {
+        openDecisionModal({
+          title: `Bỏ qua cờ nghi vấn của ${sus.name}`,
+          intro: `Điểm nghi vấn hiện tại: <strong>${sus.score}/100</strong> (${sus.level.toUpperCase()}).`,
+          effects: [
+            `Các pattern đang có (${sus.patterns.map(p => esc(p.split(' ')[0])).join(', ')}) được đánh dấu "đã xem, bình thường": <strong>không cộng điểm lại trong 14 ngày</strong>, tránh cờ đi cờ lại cùng một lý do.`,
+            'Hồ sơ chuyển sang "Đã bỏ qua" và rời hàng chờ. VĐV không bị chặn; hoạt động đang "Cần duyệt" vẫn phải duyệt riêng.',
+            'Pattern khác hoặc mới vượt ngưỡng trong 14 ngày vẫn cộng điểm và mở lại hồ sơ. Hết 14 ngày, pattern đã bỏ qua được tính lại bình thường.'
+          ],
+          presets: ['Đã xem xét, tín hiệu do thiết bị/GPS, không có gian lận.', 'VĐV đã giải trình, chấp nhận.', 'Điểm nghi vấn chỉ do một sự kiện đơn lẻ, theo dõi thêm.'],
+          confirmLabel: 'Bỏ qua 14 ngày',
+          onConfirm: reason => {
+            sus.status = 'cleared';
+            sus.clearReason = reason;
+            logDecision('clear_suspect', sus.name, reason);
+            showToast(`Đã bỏ qua cờ nghi vấn cho ${sus.name}`, 'Đã lưu lý do vào nhật ký quyết định; miễn cộng điểm 14 ngày.');
+          }
+        });
       }
       return;
     }
@@ -4830,9 +5230,19 @@
       const uid = Number(unblockBtn.getAttribute('data-unblock-user'));
       const u = ATHLETES.find(x => x.id === uid);
       if (u) {
-        u.blocked = false;
-        showToast(`Đã gỡ chặn ${u.name}`, 'Hệ thống đã chấm lại và phục hồi thứ hạng BXH + km đội.');
-        renderAll();
+        openDecisionModal({
+          title: `Gỡ chặn ${u.name}`,
+          intro: `Km đang bị loại: <strong>${fmtKm(u.pointsKm)} km</strong>.`,
+          effects: ['Hệ thống chấm lại hoạt động và phục hồi thứ hạng BXH, km đội.', 'VĐV được tham gia/đổi đội trở lại.', 'Bản ghi chặn được giữ lại trong nhật ký.'],
+          presets: ['Đã xác minh, chặn nhầm.', 'VĐV đã khắc phục, cho phép quay lại.', 'Hết thời hạn xử lý theo thể lệ.'],
+          confirmLabel: 'Gỡ chặn & chấm lại',
+          onConfirm: reason => {
+            u.blocked = false;
+            u.unblockReason = reason;
+            logDecision('unblock_user', u.name, reason);
+            showToast(`Đã gỡ chặn ${u.name}`, 'Đã chấm lại, phục hồi BXH + km đội và lưu lý do.');
+          }
+        });
       }
       return;
     }
@@ -4843,16 +5253,30 @@
       const decision = resolveAppealBtn.getAttribute('data-decision');
       const ap = APPEALS.find(x => x.id === apId);
       if (ap) {
-        ap.status = decision;
-        if (decision === 'accepted') {
-          const u = ATHLETES.find(x => x.id === ap.userId);
-          if (u) u.blocked = false;
-          STATE.myAppealStatus = null;
-          showToast('Đã chấp nhận kháng nghị & Gỡ chặn', `${ap.athleteName} đã được khôi phục trên BXH.`);
-        } else {
-          showToast('Đã từ chối kháng nghị', 'Quyết định chặn được giữ nguyên và ghi vào audit_logs.');
-        }
-        renderAll();
+        const accept = decision === 'accepted';
+        openDecisionModal({
+          title: `${accept ? 'Chấp nhận' : 'Từ chối'} kháng nghị của ${ap.athleteName}`,
+          intro: `"${esc(ap.message)}"`,
+          effects: accept
+            ? ['Gỡ chặn VĐV và chấm lại, phục hồi BXH.', 'Kháng nghị đóng lại (BR-20: admin xử lý phải khác admin đã chặn).', 'VĐV nhận thông báo kèm lý do của BTC.']
+            : ['Giữ nguyên quyết định chặn.', 'Kháng nghị đóng lại; VĐV nhận thông báo kèm lý do của BTC.'],
+          presets: accept
+            ? ['Bằng chứng giải trình hợp lý, đã đối chiếu Strava.', 'Chặn ban đầu thiếu căn cứ.']
+            : ['Giải trình không khớp dữ liệu stream.', 'Vi phạm thể lệ đã được xác minh, giữ nguyên.'],
+          confirmLabel: accept ? 'Chấp nhận & gỡ chặn' : 'Từ chối kháng nghị',
+          danger: !accept,
+          onConfirm: reason => {
+            ap.status = decision;
+            ap.resolveReason = reason;
+            if (accept) {
+              const u = ATHLETES.find(x => x.id === ap.userId);
+              if (u) u.blocked = false;
+              STATE.myAppealStatus = null;
+            }
+            logDecision('resolve_appeal', ap.athleteName, reason, { result: decision });
+            showToast(accept ? 'Đã chấp nhận kháng nghị & Gỡ chặn' : 'Đã từ chối kháng nghị', 'Đã lưu lý do vào nhật ký quyết định.');
+          }
+        });
       }
       return;
     }
@@ -5021,22 +5445,53 @@
       case 'contact-organizer':
         showToast('Liên hệ Ban Tổ Chức CLB', 'Kênh hỗ trợ nội bộ CLB: Nhóm Zalo/Telegram BTC Chuyên môn.');
         break;
-      case 'admin-reevaluate-all':
-        showToast('Đã chấm lại toàn bộ 104 VĐV', 'Thời gian xử lý CPU trên Worker: 14.2 ms · D1 batch thành công.');
+      case 'admin-reevaluate-all': {
+        const cur = EVENTS.find(x => x.slug === STATE.manageFormSlug);
+        if (!cur) break;
+        openDecisionModal({
+          title: `Chấm lại toàn giải ${cur.code}`,
+          intro: `Áp dụng lại luật hiện tại cho ${cur.participants} VĐV.`,
+          effects: ['Rule Engine chạy lại hàm evaluate() cho mọi hoạt động.', 'BXH có thể thay đổi; override thủ công của admin vẫn được giữ.', 'Ghi nhật ký kèm số hoạt động thay đổi.'],
+          presets: ['Vừa chỉnh luật (pace/hệ số), cần áp dụng lại.', 'Đồng bộ lại sau sự cố webhook.'],
+          confirmLabel: 'Chấm lại toàn giải',
+          onConfirm: reason => {
+            logDecision('reevaluate_event', cur.code, reason, { eventSlug: cur.slug });
+            showToast(`Đã chấm lại toàn bộ ${cur.participants} VĐV`, 'CPU Worker 14.2 ms · D1 batch thành công · lý do đã lưu.');
+          }
+        });
         break;
-      case 'admin-export-csv':
-        showToast('Đã xuất kết quả CSV', 'Tệp 50-nam-dlpc-2026-standings.csv đã sẵn sàng tải xuống.');
+      }
+      case 'admin-export-csv': {
+        const cur = EVENTS.find(x => x.slug === STATE.manageFormSlug);
+        showToast('Đã xuất kết quả CSV', `Tệp ${cur ? cur.slug : 'su-kien'}-standings.csv đã sẵn sàng tải xuống.`);
         break;
-      case 'admin-toggle-finalize':
-        STATE.eventFinalized = !STATE.eventFinalized;
-        showToast(
-          STATE.eventFinalized ? 'Đã khoá & Chốt kết quả giải (Finalized)' : 'Đã mở khoá giải đấu',
-          STATE.eventFinalized ? 'BXH đã đóng băng, sẵn sàng công bố giải thưởng.' : 'Hệ thống tiếp tục nhận cập nhật từ Webhook Strava.'
-        );
-        renderAll();
+      }
+      case 'admin-toggle-finalize': {
+        const cur = EVENTS.find(x => x.slug === STATE.manageFormSlug);
+        if (!cur) break;
+        const fin = isFinalized(cur);
+        openDecisionModal({
+          title: fin ? `Mở khoá giải ${cur.code}` : `Chốt kết quả giải ${cur.code}`,
+          intro: fin ? 'Giải đang được chốt (Finalized).' : 'Khoá kết quả và đóng băng BXH.',
+          effects: fin
+            ? ['Webhook Strava tiếp tục cập nhật BXH.', 'Kết quả đã công bố có thể thay đổi; cần thông báo VĐV.', 'Bắt buộc ghi lý do mở khoá (BR-15).']
+            : ['BXH đóng băng; webhook mới không thay đổi kết quả (BR-15).', 'Sẵn sàng xuất CSV và công bố giải thưởng.', 'Chỉ admin mới mở khoá lại, kèm lý do.'],
+          presets: fin
+            ? ['Phát hiện sai sót cần chấm lại.', 'Xử lý kháng nghị sau khi chốt.']
+            : ['Đã đối soát xong hoạt động và kháng nghị.', 'Hết hạn ân hạn đồng bộ, chốt kết quả theo kế hoạch.'],
+          confirmLabel: fin ? 'Mở khoá giải' : 'Chốt giải',
+          danger: fin,
+          onConfirm: reason => {
+            if (cur.slug === OPS_SLUG) STATE.eventFinalized = !fin; else cur.finalized = !fin;
+            logDecision(fin ? 'unfinalize_event' : 'finalize_event', cur.code, reason, { eventSlug: cur.slug });
+            showToast(fin ? 'Đã mở khoá giải đấu' : 'Đã khoá & Chốt kết quả giải (Finalized)', 'Đã lưu lý do vào nhật ký quyết định.');
+          }
+        });
         break;
+      }
       case 'activity-back': {
         const r = STATE.activityReturn || { page: 'activity-log', tab: STATE.eventTab };
+        if (r.page === 'manage-form') { openEventForm(STATE.manageFormSlug, STATE.manageFormTab); break; }
         STATE.page = r.page; STATE.eventTab = r.tab;
         window.scrollTo({ top: 0, behavior: 'smooth' });
         renderAll();
@@ -5148,7 +5603,7 @@
       e.preventDefault();
       const form = e.target;
       const uid = Number(form.getAttribute('data-target-uid'));
-      const internal = form.reasonInternal.value.trim();
+      const internal = form.elements.reasonInternal.value.trim();
       const errEl = document.getElementById('blk-error');
       if (internal.length < 10) {
         if (errEl) errEl.classList.remove('hidden');
@@ -5157,10 +5612,11 @@
       const u = ATHLETES.find(x => x.id === uid);
       if (u) {
         u.blocked = true;
-        u.blockScope = form.scope.value;
-        u.blockReasonCode = form.reasonCode.value;
-        u.blockPublicReason = form.reasonPublic.value.trim() || 'Tài khoản bị loại khỏi xếp hạng do vi phạm thể lệ giải.';
+        u.blockScope = form.elements.scope.value;
+        u.blockReasonCode = form.elements.reasonCode.value;
+        u.blockPublicReason = form.elements.reasonPublic.value.trim() || 'Tài khoản bị loại khỏi xếp hạng do vi phạm thể lệ giải.';
         u.blockInternalReason = internal;
+        logDecision('block_user', u.name, internal, { publicReason: u.blockPublicReason });
       }
       closeModal();
       renderAll();
@@ -5193,6 +5649,22 @@
       showToast('Đã cập nhật đội thi đấu', `Bạn hiện thuộc ${getTeamName(sel)}.`);
     }
 
+    if (e.target.id === 'decision-form') {
+      e.preventDefault();
+      const reason = e.target.elements.reason.value.trim();
+      const min = (pendingDecision && pendingDecision.minLen) || 10;
+      if (reason.length < min) {
+        document.getElementById('decision-error').classList.remove('hidden');
+        return;
+      }
+      const cfg = pendingDecision;
+      pendingDecision = null;
+      closeModal();
+      if (cfg) cfg.onConfirm(reason);
+      renderAll();
+      return;
+    }
+
     if (e.target.id === 'block-event-form') {
       e.preventDefault();
       const reason = e.target.elements.reason.value.trim();
@@ -5206,6 +5678,7 @@
         ev.status = 'blocked';
         ev.statusText = STATUS_META.blocked.text;
         ev.blockedReason = reason;
+        logDecision('block_event', ev.code, reason, { eventSlug: ev.slug });
         closeModal();
         renderAll();
         showToast('Đã khoá sự kiện', `${ev.code} bị ẩn khỏi trang công khai, ngừng nhận webhook.`);

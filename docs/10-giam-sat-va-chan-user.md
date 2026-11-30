@@ -5,10 +5,11 @@ Bổ sung cho [09](09-chong-gian-lan-va-truong-du-lieu.md) (chống gian lận t
 ## 1. Nguyên tắc
 
 1. **Máy gợi ý, người quyết định.** Hệ thống tự gắn cờ `watch`/`suspect` và báo admin, nhưng **không bao giờ tự chặn vĩnh viễn**. Lý do: tín hiệu chống gian lận có thể sai (xem giới hạn ở [09 §9](09-chong-gian-lan-va-truong-du-lieu.md)), chặn nhầm gây thiệt hại thật cho VĐV.
-2. **Chặn là hành động thủ công, có lý do, có nhật ký, có thể gỡ.** Mọi thao tác ghi `audit_logs`.
+2. **Chặn là hành động thủ công, có lý do, có nhật ký, có thể gỡ.** Mọi thao tác (chặn, gỡ chặn, bỏ qua nghi vấn, xử lý kháng nghị) hiển thị hệ quả trong hộp thoại xác nhận, **bắt buộc lý do** và ghi `audit_logs` ([15](15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md)).
 3. **Công bằng thủ tục:** VĐV bị chặn được thấy lý do công khai, có đường kháng nghị, và biết thể lệ từ trước.
 4. **Hiển thị tối thiểu cho người khác:** BXH chỉ thấy huy hiệu "Đã bị chặn" + lý do chung chung. Điểm nghi vấn, tín hiệu cụ thể, ghi chú nội bộ chỉ admin thấy (tránh bêu riếu, và tránh dạy người khác cách né).
-5. **Dữ liệu không mất khi chặn:** vẫn đồng bộ, vẫn giữ làm bằng chứng; gỡ chặn là chấm lại và mọi thứ trở lại.
+5. **Hiển thị trong nhật ký hoạt động công khai** ([13](13-chi-tiet-hoat-dong-va-nhat-ky.md)): hoạt động của VĐV bị chặn chỉ hiện "Bị loại", không lộ mã lý do nội bộ.
+6. **Dữ liệu không mất khi chặn:** vẫn đồng bộ, vẫn giữ làm bằng chứng; gỡ chặn là chấm lại và mọi thứ trở lại.
 
 ## 2. Điểm nghi vấn cấp VĐV (tự động)
 
@@ -33,6 +34,13 @@ risk_i       = điểm rủi ro của hoạt động i (09 §6); hoạt động 
 | `DUPLICATE_SELF` ≥ 2 hoạt động của chính họ trùng stream | +20 |
 
 Admin "Bỏ qua" (clear) một pattern → pattern đó không cộng lại trong 14 ngày (tránh cờ đi cờ lại).
+
+**"Bỏ qua 14 ngày" nghĩa là gì:** admin xem hồ sơ và kết luận các pattern đang hiện là vô hại (vd `GPS_JUMPS` do nhà cao tầng, đồng hồ Apple Watch thật). Hệ thống đặt `review_status = cleared` và **miễn cộng điểm cho đúng các pattern đó trong 14 ngày**, để cùng một lý do không làm điểm tăng lại sau mỗi bài chạy. Không có nghĩa là:
+- xoá điểm hay xoá lịch sử (bản ghi và lý do vẫn nằm trong `audit_logs`);
+- bỏ qua mọi tín hiệu: pattern **khác hoặc mới** vẫn cộng điểm và có thể mở lại hồ sơ;
+- gỡ chặn hay duyệt hoạt động: hoạt động `review` vẫn phải duyệt riêng, chặn (nếu có) là quyết định khác;
+- vĩnh viễn: sau 14 ngày pattern đã bỏ qua được tính lại bình thường.
+Hành động này bắt buộc nhập lý do và hộp thoại nêu rõ hệ quả ([15](15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md)).
 
 ### Mức độ
 
@@ -64,7 +72,7 @@ Admin "Bỏ qua" (clear) một pattern → pattern đó không cộng lại tron
 ### Thông báo admin
 
 - Khi user vượt `suspect` lần đầu (hoặc leo từ `watch`): ghi `audit_logs(action='auto_flag')`, tăng bộ đếm trên dashboard admin.
-- Tuỳ chọn: gọi webhook Telegram/Discord của BTC (cấu hình `ADMIN_WEBHOOK_URL`). Chỉ gửi tên hiển thị + mức + link vào trang admin, không gửi số liệu chi tiết.
+- Tuỳ chọn: gọi webhook Telegram/Discord của BTC (cấu hình `ADMIN_WEBHOOK_URL`). Chỉ gửi tên hiển thị + mức + link vào trang sự kiện tương ứng trong Quản lý sự kiện, không gửi số liệu chi tiết.
 
 ## 3. Trạng thái & vòng đời
 

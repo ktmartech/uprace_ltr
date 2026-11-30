@@ -6,7 +6,7 @@ Mục tiêu: loại hoặc gắn cờ các kiểu gian lận phổ biến (đạ
 
 1. **Luật cứng → loại; tín hiệu mềm → cộng điểm rủi ro → vượt ngưỡng thì `review`.** Một tín hiệu mềm đơn lẻ không bao giờ loại hoạt động.
 2. **Ít gọi API nhất có thể.** Một lần `GET /activities/{id}` đã có phần lớn tín hiệu. Chỉ gọi thêm `streams` khi hoạt động qua được luật cứng (xem §4).
-3. **Chỉ lưu số liệu dẫn xuất**, không lưu polyline đầy đủ hay stream thô (giảm rủi ro dữ liệu cá nhân và điều khoản Strava, xem [05 §7](05-tich-hop-strava.md)).
+3. **Chỉ lưu số liệu dẫn xuất** (bản đồ/HR theo km ở trang chi tiết hoạt động được gọi trực tiếp từ Strava lúc xem, xem [13 §6](13-chi-tiet-hoat-dong-va-nhat-ky.md)), không lưu polyline đầy đủ hay stream thô (giảm rủi ro dữ liệu cá nhân và điều khoản Strava, xem [05 §7](05-tich-hop-strava.md)).
 4. **Ngưỡng nằm trong `rules_json.anti_cheat`**, hiệu chỉnh sau pilot. Các số bên dưới là điểm khởi đầu, chưa kiểm chứng trên dữ liệu thật của CLB.
 5. **Mọi quyết định giải thích được**: mỗi lý do có mã, VĐV thấy được vì sao, admin thấy số liệu gốc.
 

@@ -142,7 +142,8 @@ Và bài hỗ trợ của Strava (11/2024): app bên thứ ba **chỉ được h
 1. Nộp app review **ngay tuần 1**, mô tả trung thực: CLB ~100 người, đăng nhập bắt buộc, mỗi người đồng ý tham gia BXH, chỉ hiển thị tổng km/số ngày, không bản đồ/tên hoạt động/ảnh, không công khai ra internet. Hỏi rõ use case này có được chấp thuận.
 2. Thiết kế giảm thiểu dù được duyệt: BXH sau đăng nhập; chỉ số tổng hợp; consent checkbox; xoá dữ liệu khi revoke; không dùng dữ liệu cho mục đích khác (kể cả huấn luyện AI — điều khoản cấm).
 3. Phương án B nếu bị từ chối: interface `ActivitySource` cho phép thêm nguồn khác (Garmin Connect Developer Program, upload file GPX/FIT, hoặc chuyển sang công cụ sự kiện UpRace).
-4. Kiểm tra lại toàn văn https://www.strava.com/legal/api_policy và https://www.strava.com/api-agreement về: thời hạn xoá dữ liệu sau khi revoke, giới hạn lưu đệm (cache) dữ liệu, yêu cầu hiển thị "Powered by Strava" và link "View on Strava".
+4. **Nhật ký hoạt động công khai trong CLB** ([13](13-chi-tiet-hoat-dong-va-nhat-ky.md)) nhạy cảm hơn BXH: hỏi riêng trong hồ sơ app review; mặc định `activity_log.visibility = summary`, tắt (`off`) nếu Strava từ chối.
+5. Kiểm tra lại toàn văn https://www.strava.com/legal/api_policy và https://www.strava.com/api-agreement về: thời hạn xoá dữ liệu sau khi revoke, giới hạn lưu đệm (cache) dữ liệu, yêu cầu hiển thị "Powered by Strava" và link "View on Strava".
 
 ## Nguồn
 

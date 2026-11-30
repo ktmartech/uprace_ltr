@@ -3204,3 +3204,45 @@ textarea:focus-visible {
 .act-fullwidth .act-table td, .act-fullwidth .act-table th { padding-inline: 18px; }
 .act-stat-strip[style*="--cols"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 720px) { .act-stat-strip[style*="--cols"] { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); } }
+
+/* Dashboard tổng quan toàn bộ sự kiện */
+.dash-section { margin: 32px 0 8px; }
+.dash-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+@media (min-width: 900px) { .dash-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+.dash-card { padding: 18px 20px; background: var(--bg-surface); border: 1px solid var(--border-light); border-radius: var(--radius-lg); }
+.dash-card-title { margin-bottom: 12px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-muted); }
+.dash-bar-row { display: grid; grid-template-columns: 120px minmax(0, 1fr) 78px; align-items: center; gap: 12px; width: 100%; padding: 7px 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.dash-bar-row:hover .dash-bar-name { color: #1451f5; }
+.dash-bar-name { display: flex; flex-direction: column; font-size: 0.82rem; font-weight: 700; line-height: 1.2; }
+.dash-bar-name small { font-size: 0.68rem; font-weight: 500; color: var(--ink-muted); }
+.dash-bar-track { height: 10px; background: var(--bg-subtle); border-radius: 999px; overflow: hidden; }
+.dash-bar-track span { display: block; height: 100%; background: #1451f5; border-radius: 999px; }
+.dash-bar-val { text-align: right; font-size: 0.82rem; font-weight: 700; }
+.dash-stack { display: flex; height: 12px; border-radius: 999px; overflow: hidden; gap: 2px; }
+.dash-legend { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; font-size: 0.8rem; color: var(--ink-secondary); }
+.dash-legend li { display: flex; align-items: center; gap: 6px; }
+.dash-legend i { width: 9px; height: 9px; border-radius: 3px; flex: none; }
+.dash-legend b { margin-left: auto; color: var(--ink-primary); }
+
+/* Hộp thoại quyết định phê duyệt (lý do bắt buộc) */
+.decision-effects { padding: 10px 14px; border: 1px solid var(--border-light); border-radius: var(--radius-md); background: var(--bg-subtle); }
+.decision-effects ul { margin: 0; padding-left: 18px; font-size: 0.8rem; color: var(--ink-secondary); line-height: 1.55; }
+.reason-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.reason-chip { padding: 5px 10px; border: 1px solid var(--border-light); border-radius: 999px; background: var(--bg-surface); font: inherit; font-size: 0.74rem; color: var(--ink-secondary); cursor: pointer; text-align: left; }
+.reason-chip:hover { border-color: #1451f5; color: #1451f5; background: #eef4ff; }
+.ops-hint { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--border-light); border-radius: var(--radius-md); background: var(--bg-subtle); font-size: 0.8rem; color: var(--ink-secondary); }
+.ops-hint svg { flex: none; margin-top: 2px; color: #1451f5; }
+.act-override-note { margin-top: 8px; padding: 8px 10px; border-left: 3px solid #1451f5; background: var(--bg-subtle); font-size: 0.78rem; color: var(--ink-secondary); }
+
+/* Bảng thi đấu & đội (trang tạo/sửa sự kiện) */
+.bd-list { display: flex; flex-direction: column; gap: 14px; }
+.bd-card { padding: 16px 18px; background: var(--bg-surface); border: 1px solid var(--border-light); border-radius: var(--radius-lg); }
+.bd-card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.bd-num { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: #eef4ff; color: #1451f5; font-size: 0.78rem; font-weight: 800; }
+.bd-name { flex: 1; font-weight: 700; }
+.bd-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 820px) { .bd-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.bd-teams { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--border-light); }
+.bd-team-list { display: flex; flex-direction: column; gap: 8px; max-width: 720px; }
+.bd-team-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.icon-btn[disabled] { opacity: 0.4; cursor: not-allowed; }

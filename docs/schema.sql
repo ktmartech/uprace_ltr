@@ -43,6 +43,8 @@ CREATE TABLE events (
   slug                  TEXT NOT NULL UNIQUE,
   name                  TEXT NOT NULL,
   description           TEXT,
+  category              TEXT NOT NULL DEFAULT 'challenge'
+                        CHECK (category IN ('challenge','team_battle','distance')),
   timezone              TEXT NOT NULL DEFAULT 'Asia/Ho_Chi_Minh',
   registration_open_at  INTEGER NOT NULL,
   start_at              INTEGER NOT NULL,   -- 00:00 ngày đầu theo TZ sự kiện, quy về UTC
@@ -53,8 +55,29 @@ CREATE TABLE events (
   status                TEXT NOT NULL DEFAULT 'draft'
                         CHECK (status IN ('draft','upcoming','running','grace','awaiting_finalize','finalized')),
   rules_json            TEXT NOT NULL,      -- xem docs/06-rule-engine.md
+  published             INTEGER NOT NULL DEFAULT 0,  -- 0 = ẩn, chỉ admin thấy; 1 = công khai (docs/12)
+  featured              INTEGER NOT NULL DEFAULT 0,  -- hiện ở mục "Sự kiện nổi bật"
+  blocked_at            INTEGER,            -- khác NULL = đang khoá (docs/12 §3)
+  blocked_reason        TEXT,               -- bắt buộc khi khoá, tối thiểu 10 ký tự
+  blocked_by            INTEGER REFERENCES users(id),
+  ended_early_at        INTEGER,            -- kết thúc sớm (docs/12 §4); end_at đã đặt = thời điểm này
   finalized_at          INTEGER,
   created_at            INTEGER NOT NULL DEFAULT (unixepoch())
+);
+
+-- Bảng thi đấu của sự kiện (docs/16)
+CREATE TABLE event_boards (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id    INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  slug        TEXT NOT NULL,
+  name        TEXT NOT NULL,
+  format      TEXT NOT NULL CHECK (format IN ('individual','team','open')),
+  sex_filter  TEXT NOT NULL DEFAULT 'all' CHECK (sex_filter IN ('all','M','F')),
+  goal_km     REAL,              -- NULL = theo rules_json.finish.min_km
+  goal_days   INTEGER,           -- NULL = theo rules_json.finish.min_days
+  sort_order  INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (event_id, slug),
+  UNIQUE (event_id, name)
 );
 
 CREATE TABLE teams (
@@ -247,10 +270,16 @@ CREATE UNIQUE INDEX uq_appeal_open ON block_appeals(block_id) WHERE status = 'op
 
 CREATE TABLE audit_logs (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id       INTEGER REFERENCES events(id),   -- sự kiện liên quan; NULL = toàn hệ thống (docs/15)
   actor_user_id  INTEGER REFERENCES users(id),
-  action         TEXT NOT NULL,     -- override_activity, change_team, finalize_event, update_rules...
-  target_type    TEXT,
+  actor_role     TEXT,              -- vai trò lúc thực hiện
+  action         TEXT NOT NULL,     -- override_activity, clear_suspect, block_user, unblock_user, resolve_appeal,
+                                    -- finalize_event, unfinalize_event, reevaluate_event, block_event, unblock_event,
+                                    -- end_event_early, update_event, change_team...
+  target_type    TEXT,              -- activity / user / appeal / event
   target_id      TEXT,
-  payload_json   TEXT,
+  reason         TEXT,              -- lý do admin nhập; NOT NULL bắt buộc ở tầng API với các hành động phê duyệt (docs/15)
+  result         TEXT,              -- valid / rejected / accepted / cleared ...
+  payload_json   TEXT,              -- trạng thái trước/sau, lý do công khai, mã lý do
   created_at     INTEGER NOT NULL DEFAULT (unixepoch())
 );

@@ -26,15 +26,21 @@ Base: `https://race.tenclb.vn`. JSON. Xác thực bằng cookie `sid`. Lỗi: `{
 | Method | Path | Mô tả |
 |--------|------|-------|
 | GET | `/api/events` | Danh sách sự kiện + trạng thái + đã tham gia chưa. |
+| GET | `/api/stats/overview` | Số liệu tổng hợp toàn bộ sự kiện công khai cho dashboard ([14](14-dashboard-tong-quan.md)). Không có dữ liệu từng VĐV. |
 | GET | `/api/events/:slug` | Chi tiết + luật dạng đọc được + tổng km toàn giải. |
 | POST | `/api/events/:slug/join` | Body `{ team_id? }`. Tạo participant, kích hoạt chấm. |
 | POST | `/api/events/:slug/leave` | Trước khi giải bắt đầu. |
 | PUT | `/api/events/:slug/team` | Đổi đội (trước `team_lock_at`). |
-| GET | `/api/events/:slug/leaderboard?type=individual&sex=M|F&team=&q=` | BXH cá nhân. |
+| GET | `/api/events/:slug/boards` | Các bảng thi đấu của sự kiện ([16](16-bang-thi-dau.md)). |
+| GET | `/api/events/:slug/leaderboard?board=<slug>&team=&q=` | BXH theo bảng (bảng đồng đội trả BXH đội). |
+| GET | `/api/events/:slug/leaderboard?type=individual&sex=M|F&team=&q=` | BXH cá nhân (tham số cũ, ánh xạ sang bảng tương ứng). |
 | GET | `/api/events/:slug/leaderboard?type=team&sort=total|avg` | BXH đội. |
 | GET | `/api/events/:slug/leaderboard?type=daily&date=YYYY-MM-DD` | BXH ngày. |
 | GET | `/api/events/:slug/teams/:id` | Thành viên đội + km. |
 | GET | `/api/events/:slug/me` | Tiến độ của tôi: km, ngày, mục tiêu, thứ hạng. |
+| GET | `/api/events/:slug/activities?athlete=&team=&status=&q=&cursor=` | Nhật ký hoạt động của cả CLB, chiếu theo `activity_log.visibility` và vai trò ([13](13-chi-tiet-hoat-dong-va-nhat-ky.md)). |
+| GET | `/api/activities/:id` | Chi tiết hoạt động, chiếu theo người xem (`tier = admin|owner|member`). |
+| GET | `/api/activities/:id/streams` | Bản đồ + HR/độ cao theo km, lấy trực tiếp từ Strava, chỉ chủ/admin (admin xem thì ghi audit). |
 | GET | `/api/events/:slug/me/activities` | Hoạt động của tôi + trạng thái + lý do + link "View on Strava". |
 | POST | `/api/me/appeals` | `{ block_id, message }` — kháng nghị bản ghi chặn của chính mình (1 kháng nghị mở/bản ghi). |
 | POST | `/api/me/resync` | Đồng bộ lại 7 ngày gần nhất (giới hạn 1 lần/10 phút). |
@@ -82,13 +88,25 @@ Client → server: `{ "type": "ping" }` (DO dùng `setWebSocketAutoResponse` đ�
 
 ## 5. Admin (`role = admin`)
 
+> **Quy tắc chung:** mọi endpoint phê duyệt (override, chặn/gỡ chặn, kháng nghị, bỏ qua nghi vấn, chốt/mở khoá/chấm lại, khoá/mở khoá/kết thúc sớm sự kiện) **bắt buộc có `reason`** (hoặc `note`) tối thiểu 10 ký tự. Thiếu → `400 { "error": "REASON_REQUIRED", "min_length": 10 }`. Thay đổi trạng thái và ghi `audit_logs` cùng một giao dịch. Chi tiết: [15](15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md).
+
+> Không có `DELETE /api/admin/events/:id`: sự kiện không bao giờ bị xoá (BR-21).
+
 | Method | Path | Mô tả |
 |--------|------|-------|
-| POST | `/api/admin/events` | Tạo sự kiện (validate `rules_json` bằng zod). |
-| PATCH | `/api/admin/events/:id` | Sửa thông tin/luật (ghi audit). |
-| POST | `/api/admin/events/:id/reevaluate` | Chấm lại toàn giải. |
-| POST | `/api/admin/events/:id/finalize` | Chốt kết quả. |
-| POST | `/api/admin/events/:id/unfinalize` | Mở khoá (bắt buộc lý do). |
+| POST | `/api/admin/events` | Tạo sự kiện kèm `rules_json` (validate bằng zod) trong cùng một request, từ trang tạo sự kiện. |
+| PATCH | `/api/admin/events/:id` | Sửa thông tin **và** `rules_json` của sự kiện (luật riêng từng sự kiện, ghi audit). Sự kiện khoá/đã kết thúc không đổi được `published`. |
+| PUT | `/api/admin/events/:id/boards` | `{ boards:[{slug,name,format,sex_filter,goal_km?,goal_days?}], teams:[{name,captain_user_id?}] }`: thay toàn bộ bảng + đội trong một giao dịch; validate theo BR-33..36, ghi `audit_logs` (`update_boards`). |
+| POST | `/api/admin/events/:id/publish` | Xuất bản (`published = 1`). `409` nếu đang khoá hoặc đã kết thúc. |
+| POST | `/api/admin/events/:id/unpublish` | Gỡ về bản nháp (`published = 0`). |
+| POST | `/api/admin/events/:id/duplicate` | Nhân bản kèm `rules_json`, kết quả là bản nháp; không sao chép VĐV/hoạt động. |
+| POST | `/api/admin/events/:id/block` | `{ reason }` (≥ 10 ký tự). Khoá sự kiện, ghi audit. |
+| POST | `/api/admin/events/:id/unblock` | `{ reason }`. Mở khoá, chấm bù webhook tồn đọng. |
+| POST | `/api/admin/events/:id/end-now` | `{ reason }`. Kết thúc sớm: `end_at = now`, `ended_early_at = now`. Một chiều. |
+| GET | `/api/admin/events/:id/audit-log?action=&actor=&target=&cursor=` | Nhật ký quyết định của một sự kiện (mới nhất trước), kèm lý do. |
+| POST | `/api/admin/events/:id/reevaluate` | `{ reason }`. Chấm lại toàn giải. |
+| POST | `/api/admin/events/:id/finalize` | `{ reason }`. Chốt kết quả. |
+| POST | `/api/admin/events/:id/unfinalize` | `{ reason }` (bắt buộc). Mở khoá. |
 | CRUD | `/api/admin/events/:id/teams` | Quản lý đội, đội trưởng. |
 | PUT | `/api/admin/events/:id/participants/:userId` | Đổi đội, xoá khỏi giải. |
 | GET | `/api/admin/events/:id/review-queue` | Hoạt động cần duyệt. |

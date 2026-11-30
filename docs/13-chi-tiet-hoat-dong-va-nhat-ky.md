@@ -49,7 +49,8 @@ Quy tắc cứng, **không cấu hình được** (với mọi mức): bản đ�
 | **Mã lý do / cờ nghi vấn** (`SPLIT_TOO_FAST`…) | — | **Ẩn** (chỉ hiện "Hợp lệ / Chờ duyệt / Bị loại") | ✓ (kèm giải thích) | ✓ |
 | Điểm rủi ro, chỉ số stream, hash, gear | — | Ẩn | Ẩn | ✓ |
 | Dòng xử lý (webhook → chấm → BXH) | — | Ẩn | ✓ | ✓ |
-| Nút Duyệt/Loại/Chặn VĐV | — | — | — | ✓ |
+| Nút Duyệt/Loại/Chặn VĐV (mở hộp thoại giải thích + lý do bắt buộc, [15](15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md)) | — | — | — | ✓ |
+| Lý do BTC ghi đè hoạt động này | — | Ẩn | ✓ | ✓ |
 
 Lý do các hàng đáng chú ý:
 - **Ẩn giờ chạy với người khác:** lịch chạy đều đặn tiết lộ thói quen sinh hoạt, tăng rủi ro bị theo dõi.
@@ -68,7 +69,7 @@ Bố cục từ trên xuống:
    - **Cột bên:** thẻ **Kết quả chấm điểm** (cự ly tính điểm, hệ số ngày, km điểm, danh sách mã lý do kèm giải thích) → thẻ **Phân tích chống gian lận** (admin: điểm rủi ro, cờ, chỉ số stream, thời gian dừng, gear, `polyline_hash`, `stream_hash`, nút Duyệt/Loại/Chặn VĐV) → **Dòng xử lý** → ghi nhận "Powered by Strava".
 4. Thành viên khác thấy bản đồ/nhịp tim bằng thẻ khoá giải thích lý do ("theo điều khoản Strava…") thay vì ô trống.
 
-Điểm vào trang: menu Nhật ký hoạt động (mọi người), "Nhật ký của tôi" (bấm ngày), hàng chờ duyệt của admin (bấm mã `#id`). Nút Quay lại về đúng nơi đã mở.
+Điểm vào trang: menu Nhật ký hoạt động (mọi người), "Nhật ký của tôi" (bấm ngày), hàng chờ duyệt trong tab *Duyệt hoạt động* của trang sự kiện ([12 §0](12-quan-ly-su-kien.md)). Nút Quay lại về đúng nơi đã mở.
 
 ## 5. Nhật ký hoạt động (trang riêng)
 

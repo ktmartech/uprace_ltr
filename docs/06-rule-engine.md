@@ -43,7 +43,14 @@
     "min_km": { "M": 60, "F": 60, "default": 60 },
     "km_basis": "total_km"              // hoặc "points_km" (có nhân hệ số)
   },
-  "wearable_required_above_km": null    // vd 500: vượt ngưỡng thì hoạt động không phải đồng hồ → review
+  "wearable_required_above_km": null,    // vd 500: vượt ngưỡng thì hoạt động không phải đồng hồ → review
+  "count_before_join": true,             // VĐV đăng ký muộn vẫn tính hoạt động từ đầu sự kiện
+  "activity_log": {
+    "visibility": "summary",             // off | summary | full (xem docs/13)
+    "map_hr_cadence": "owner_and_admin"
+  },
+  "anti_cheat": { /* xem docs/09-chong-gian-lan.md §10 */ },
+  "suspicion": { /* xem docs/10-giam-sat.md §2 */ }
 }
 ```
 

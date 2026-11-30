@@ -19,6 +19,12 @@ Bộ tài liệu khởi động dự án: web app login bằng Strava, tự kéo
 | 09 | [09-chong-gian-lan-va-truong-du-lieu.md](09-chong-gian-lan-va-truong-du-lieu.md) | Trường Strava cần lấy, luật cứng/mềm chống lách luật (đạp xe, GPX giả, copy…) |
 | 10 | [10-giam-sat-va-chan-user.md](10-giam-sat-va-chan-user.md) | Điểm nghi vấn cấp VĐV, admin chặn thủ công, kháng nghị, giao diện hiển thị "Đã bị chặn" |
 | 11 | [11-thu-vien-cong-nghe.md](11-thu-vien-cong-nghe.md) | Thư viện backend, frontend, CSS, icon, công cụ JS/TS và lý do chọn |
+| 12 | [12-quan-ly-su-kien.md](12-quan-ly-su-kien.md) | Màn hình quản lý sự kiện: vòng đời, trang tạo/sửa, xuất bản, khoá, kết thúc sớm (không xoá) |
+| 13 | [13-chi-tiet-hoat-dong-va-nhat-ky.md](13-chi-tiet-hoat-dong-va-nhat-ky.md) | Trang chi tiết hoạt động kiểu Strava, nhật ký hoạt động cho mọi thành viên, ma trận quyền xem, rủi ro điều khoản Strava |
+| 14 | [14-dashboard-tong-quan.md](14-dashboard-tong-quan.md) | Dashboard số liệu tổng hợp toàn bộ sự kiện cho mọi thành viên: chỉ số, biểu đồ, API, riêng tư |
+| 15 | [15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md](15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md) | Mọi nút phê duyệt có giải thích hệ quả, lý do bắt buộc, nhật ký quyết định bất biến |
+| 16 | [16-bang-thi-dau.md](16-bang-thi-dau.md) | Bảng thi đấu và đội theo từng sự kiện: thuộc tính, mục tiêu, validate, API, giao diện tạo/sửa |
+| 17 | [17-roadmap-buoc-1-nen-tang.md](17-roadmap-buoc-1-nen-tang.md) | Roadmap chi tiết Bước 1 (Sprint 1 — Nền tảng): task, check done, rules, skills, nghiệm thu, rủi ro |
 | — | [schema.sql](schema.sql) | Migration D1 đầu tiên, dùng được ngay |
 
 ## Tóm tắt kết luận

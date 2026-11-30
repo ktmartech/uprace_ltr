@@ -17,7 +17,7 @@
 
 | Vai trò | Quyền |
 |---------|-------|
-| Khách (chưa login) | Xem trang giới thiệu. **Không xem BXH** (xem §6 – điều khoản Strava). |
+| Khách (chưa login) | Xem trang giới thiệu, xem dashboard tổng quan toàn bộ sự kiện ([14](14-dashboard-tong-quan.md)). **Không xem BXH, nhật ký hoạt động** (xem §6 – điều khoản Strava). |
 | VĐV | Login, đăng ký sự kiện, chọn đội, xem BXH, xem hoạt động của mình + lý do, yêu cầu đồng bộ lại. |
 | Đội trưởng | Như VĐV + xem chi tiết thành viên đội, duyệt thành viên vào đội (tuỳ chọn). |
 | Admin (BTC) | Tạo/sửa sự kiện & luật, quản lý đội, duyệt hoạt động bị gắn cờ, ghi đè hợp lệ, đồng bộ lại, khoá/chốt kết quả, xuất CSV. |
@@ -32,13 +32,17 @@
 6. **UC-06 Khiếu nại/duyệt:** hoạt động bị `review`/`rejected` → VĐV xem lý do → admin ghi đè kèm ghi chú (audit log).
 7. **UC-07 Chốt giải:** hết hạn sự kiện + 72h ân hạn → admin "Finalize" → khoá dữ liệu, BXH đóng băng, xuất kết quả.
 8. **UC-08 Huỷ kết nối:** VĐV revoke trên Strava → webhook deauthorize → xoá token & dữ liệu Strava của người đó.
+9. **UC-09 Quản lý vòng đời sự kiện:** admin tạo/sửa sự kiện ở trang riêng, xuất bản/gỡ xuất bản, nhân bản, **khoá** hoặc **kết thúc sớm**. Không có thao tác xoá (xem [12](12-quan-ly-su-kien.md)).
+10. **UC-10 Xem nhật ký & chi tiết hoạt động:** mọi thành viên đăng nhập xem nhật ký hoạt động của cả CLB; bấm vào một hoạt động để xem chi tiết kiểu Strava. Mức chi tiết phụ thuộc người xem (khách / thành viên khác / chủ hoạt động / admin) và cấu hình `activity_log.visibility` (xem [13](13-chi-tiet-hoat-dong-va-nhat-ky.md)).
+11. **UC-11 Xem dashboard tổng quan:** ở trang Sự kiện, mọi người (kể cả khách) xem số liệu tổng hợp của toàn bộ sự kiện đang công khai: số sự kiện, lượt tham gia, tổng km, hoạt động, tỷ lệ hợp lệ, km 14 ngày (xem [14](14-dashboard-tong-quan.md)).
+12. **UC-12 Cấu hình bảng thi đấu:** khi tạo/sửa sự kiện, admin định nghĩa các bảng (cá nhân theo giới tính, đồng đội, bảng chung), mục tiêu hoàn thành từng bảng và danh sách đội (xem [16](16-bang-thi-dau.md)).
 
 ## 4. Quy tắc nghiệp vụ (Business Rules)
 
 | Mã | Quy tắc |
 |----|---------|
 | BR-01 | Một VĐV thuộc tối đa **1 đội / sự kiện**. Được đổi đội trước `team_lock_at`; sau đó chỉ admin đổi. |
-| BR-02 | Hoạt động thuộc sự kiện nếu `start_date` (quy đổi về TZ sự kiện) nằm trong `[start_at, end_at]` và VĐV đã đăng ký sự kiện. Đăng ký muộn vẫn tính các hoạt động từ đầu sự kiện (cấu hình `count_before_join`). |
+| BR-02 | Hoạt động thuộc sự kiện nếu `start_date` (quy đổi về TZ sự kiện) nằm trong `[start_at, end_at]` và VĐV đã đăng ký sự kiện. Đăng ký muộn vẫn tính các hoạt động từ đầu sự kiện (cấu hình `rules_json.count_before_join`, mặc định `true`). |
 | BR-03 | Môn hợp lệ theo danh sách `sport_types` của sự kiện (Run, TrailRun, Walk…). |
 | BR-04 | Pace trung bình (moving time / distance) trong `[pace_min, pace_max]` theo từng môn. |
 | BR-05 | Cự ly ≥ `min_distance_km`. |
@@ -57,6 +61,22 @@
 | BR-18 | Chỉ admin được chặn/gỡ chặn. Chặn bắt buộc có mã lý do + ghi chú nội bộ; mọi thao tác vào `audit_logs`. |
 | BR-19 | User bị chặn: không có thứ hạng/giải, km không tính vào đội, không được tham gia/đổi đội; vẫn xem trang cá nhân và gửi kháng nghị. |
 | BR-20 | Mỗi bản ghi chặn có tối đa 1 kháng nghị mở; admin xử lý kháng nghị phải khác admin đã chặn. |
+| BR-21 | **Không xoá sự kiện** (kể cả bản nháp chưa có VĐV): chỉ khoá, kết thúc sớm hoặc gỡ xuất bản. Dữ liệu và `audit_logs` luôn được giữ. |
+| BR-22 | **Khoá sự kiện** bắt buộc có lý do (≥ 10 ký tự), ghi `audit_logs`; sự kiện bị ẩn khỏi trang công khai, webhook vẫn lưu nhưng không chấm/không đẩy BXH; mở khoá thì chấm bù. |
+| BR-23 | **Kết thúc sớm** là một chiều: đặt `end_at = now`, sự kiện đi tiếp theo vòng đời thường (ân hạn → chốt). Muốn chạy tiếp phải nhân bản. |
+| BR-24 | Sự kiện đã khoá hoặc đã kết thúc không thể xuất bản lại, khoá hay kết thúc lần nữa; vẫn sửa được mô tả và xem luật. |
+| BR-25 | Nhật ký hoạt động chỉ dành cho người đã đăng nhập và đồng ý chia sẻ. Thành viên khác **không bao giờ** thấy bản đồ, nhịp tim, cadence, tên hoạt động, giờ chạy; chỉ chủ hoạt động và admin thấy. |
+| BR-26 | Mã lý do/cờ nghi vấn và điểm rủi ro không hiển thị cho thành viên khác (chỉ trạng thái). Chủ hoạt động thấy mã kèm giải thích; điểm rủi ro, hash, chỉ số stream chỉ admin thấy. |
+| BR-27 | Việc che dữ liệu thực hiện ở **server** (API chiếu theo vai trò), không chỉ ở giao diện. Admin xem dữ liệu chủ-sở-hữu-only của người khác phải ghi `audit_logs`. |
+| BR-28 | `activity_log.visibility` cấu hình theo sự kiện (`off | summary | full`, mặc định `summary`). Nếu Strava không chấp thuận, chuyển `off`. |
+| BR-29 | **Mọi hành động phê duyệt phải kèm giải thích và lý do bắt buộc** (≥ 10 ký tự): duyệt/loại hoạt động, bỏ qua cờ nghi vấn, chặn/gỡ chặn VĐV, xử lý kháng nghị, chốt/mở khoá giải, chấm lại, khoá/mở khoá/kết thúc sớm sự kiện (xem [15](15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md)). |
+| BR-30 | Mỗi quyết định ghi `audit_logs` (ai, lúc nào, làm gì, đối tượng, lý do, kết quả) trong cùng giao dịch với thay đổi trạng thái; nhật ký chỉ thêm, không sửa/xoá. |
+| BR-31 | Hộp thoại xác nhận phải nêu rõ hệ quả của hành động trước khi admin nhập lý do. |
+| BR-32 | Chủ hoạt động thấy lý do BTC ghi đè hoạt động của mình; thành viên khác không thấy lý do. Ghi chú nội bộ khi chặn chỉ admin thấy. |
+| BR-33 | Mỗi sự kiện có ≥ 1 bảng thi đấu; tên bảng không trùng trong sự kiện. Sự kiện mới tự có 1 bảng chung. |
+| BR-34 | Bảng đồng đội bắt buộc có ≥ 2 đội có tên (không trùng) và mục tiêu km của đội. |
+| BR-35 | Mục tiêu bảng cá nhân để trống = lấy `finish_min_km` / `finish_min_days` của luật; đặt giá trị = ghi đè luật chỉ cho bảng đó. |
+| BR-36 | Sự kiện đã bắt đầu: không xoá bảng đã có VĐV, không đổi hình thức/giới tính của bảng đó. |
 
 ## 5. So sánh phương án
 

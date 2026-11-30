@@ -1,0 +1,40 @@
+# 14 — Dashboard tổng quan toàn bộ sự kiện
+
+Bổ sung cho [02](02-phan-tich-nghiep-vu.md) (UC-11) và [07](07-api-spec.md). Mockup: khối **Tổng quan toàn bộ sự kiện** ở trang **Sự kiện**, nằm giữa mục "Sự kiện nổi bật" và "Tất cả sự kiện".
+
+## 1. Mục đích
+
+Cho **mọi thành viên** (kể cả khách chưa đăng nhập, vì chỉ là số tổng hợp) thấy nhanh sức khoẻ của cả CLB: đang có bao nhiêu sự kiện, bao nhiêu người chạy, tổng km, tỷ lệ hợp lệ. Giúp người mới biết CLB đang hoạt động và chọn sự kiện để tham gia.
+
+## 2. Chỉ số
+
+Tính trên các sự kiện **đang công khai** (`published = 1`, không bị khoá, [12](12-quan-ly-su-kien.md)). Bản nháp và sự kiện khoá không được tính.
+
+| Chỉ số | Cách tính | Ghi chú |
+|--------|-----------|---------|
+| Sự kiện | Số sự kiện công khai; phụ: đang chạy (running + ân hạn), sắp tới | |
+| Lượt tham gia | Σ `event_participants` của các sự kiện | Là **lượt**, không phải số người duy nhất: một VĐV tham gia 3 sự kiện tính 3. Có thể thêm "VĐV duy nhất" bằng `COUNT(DISTINCT user_id)` |
+| Tổng quãng đường | Σ km thực của hoạt động hợp lệ (`distance_km`, không nhân hệ số) | Không dùng km điểm để tránh phóng đại bởi hệ số Chủ nhật |
+| Hoạt động ghi nhận | Số bản ghi `activity_results` | |
+| Tỷ lệ hợp lệ | `valid / tổng hoạt động` (cửa sổ gần đây) | Hiển thị kèm tử số/mẫu số. Hoạt động `review` chưa tính vào tử số |
+| 14 ngày gần nhất | Σ km hợp lệ theo ngày địa phương | Có biểu đồ cột; Chủ nhật tô đậm (×2) |
+
+Hai biểu đồ:
+- **Quãng đường theo sự kiện:** thanh ngang, 6 sự kiện nhiều km nhất; bấm vào để mở sự kiện.
+- **Trạng thái sự kiện:** thanh xếp chồng + chú giải (đang diễn ra / ân hạn / sắp diễn ra / đã kết thúc), kèm biểu đồ km 14 ngày.
+
+## 3. Quyền riêng tư
+
+- Chỉ **số tổng hợp cấp CLB và cấp sự kiện**, không có dữ liệu từng VĐV, nên rủi ro điều khoản Strava ([05 §7](05-tich-hop-strava.md)) thấp hơn BXH hay nhật ký hoạt động.
+- Khách chưa đăng nhập xem được dashboard; bảng xếp hạng và nhật ký vẫn yêu cầu đăng nhập.
+- Cân nhắc làm tròn số (km làm tròn đơn vị) và không hiển thị chỉ số cho nhóm < 5 người nếu sau này có chia theo đội/giới tính.
+
+## 4. API và hiệu năng
+
+| Method | Path | Mô tả |
+|--------|------|-------|
+| GET | `/api/stats/overview` | `{ events: {total, live, upcoming, ended, by_status}, participations, total_km, activities, valid_rate, km_14d: [{date, km, sunday}], top_events: [{slug, code, status, total_km}] }` |
+
+- Không truy vấn thẳng bảng lớn mỗi lần mở trang. Dùng bảng tổng hợp theo sự kiện (`user_event_stats` đã có, [04](04-thiet-ke-du-lieu.md)) cộng với đếm theo ngày; kết quả cache ngắn (30–60 giây) ở Worker. Quy mô ~100 VĐV thì rất nhẹ.
+- Cập nhật trực tiếp: khi có thay đổi BXH, DO đã phát snapshot; client có thể tải lại `overview` mỗi vài phút hoặc theo sự kiện WebSocket `snapshot`.
+- Dữ liệu mockup là số mẫu cộng từ danh sách sự kiện và hoạt động mẫu, chưa phải số thật.
