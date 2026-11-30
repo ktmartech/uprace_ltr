@@ -1,0 +1,124 @@
+# 03 — Kiến trúc kỹ thuật (Cloudflare)
+
+## 1. Tổng quan
+
+```mermaid
+flowchart LR
+  U[Trình duyệt VĐV] -- HTTPS --> W[Worker: Hono API + Static Assets]
+  U -- WebSocket --> W --> DO[(Durable Object<br/>LeaderboardRoom / sự kiện)]
+  S[Strava] -- Webhook POST --> W
+  W -- REST /api/v3 --> S
+  W <--> D1[(D1: SQLite)]
+  C[Cron Trigger] --> W
+  W -- notify --> DO
+  DO -- broadcast --> U
+```
+
+| Thành phần | Vai trò |
+|-----------|---------|
+| **Worker** (một Worker duy nhất) | API REST (Hono), OAuth Strava, nhận webhook, phục vụ frontend qua *Workers Static Assets*, cron handler. |
+| **D1** | Nguồn dữ liệu chính: user, token (mã hoá), sự kiện, luật, đội, hoạt động, kết quả chấm, audit. |
+| **Durable Object `LeaderboardRoom`** | 1 instance/sự kiện (`idFromName(eventId)`). Giữ kết nối WebSocket (Hibernation API, không tốn phí khi nhàn rỗi), cache snapshot BXH, broadcast khi có thay đổi. Gói Free hỗ trợ DO loại SQLite. |
+| **Durable Object `StravaGate`** (tuỳ chọn) | 1 instance toàn cục: đếm rate limit từ header Strava, tuần tự hoá refresh token để tránh 2 request cùng refresh. Có thể bỏ ở MVP. |
+| **Cron Trigger** | Đối soát định kỳ, refresh snapshot, tự chuyển trạng thái sự kiện. |
+| **Secrets** | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_VERIFY_TOKEN`, `SESSION_SECRET`, `TOKEN_ENC_KEY`. |
+
+Frontend: React + Vite (SPA) build vào `public/`, Worker serve tĩnh. Có thể thay bằng Hono JSX SSR nếu muốn tối giản.
+
+## 2. Luồng chính
+
+### 2.1 Đăng nhập Strava
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant W as Worker
+  participant S as Strava
+  B->>W: GET /auth/strava
+  W->>B: 302 strava.com/oauth/authorize (state lưu cookie)
+  B->>S: Đồng ý quyền read,activity:read_all
+  S->>B: 302 /auth/strava/callback?code&state&scope
+  B->>W: callback
+  W->>S: POST /oauth/token (code)
+  S->>W: access_token, refresh_token, expires_at, athlete
+  W->>W: Upsert user + token (AES-GCM), tạo session
+  W-->>W: waitUntil(backfill các sự kiện đang chạy)
+  W->>B: 302 / (Set-Cookie session)
+```
+
+Kiểm tra `scope` trả về: nếu thiếu `activity:read` → báo người dùng cấp lại.
+
+### 2.2 Webhook hoạt động (đường nóng)
+
+```mermaid
+sequenceDiagram
+  participant S as Strava
+  participant W as Worker
+  participant D as D1
+  participant R as LeaderboardRoom DO
+  S->>W: POST /webhooks/strava {object_type, aspect_type, object_id, owner_id, event_time}
+  W->>D: INSERT webhook_events (dedupe theo khoá)
+  W->>S: 200 OK (< 2 giây)
+  Note over W: ctx.waitUntil(process)
+  W->>D: lấy token user, refresh nếu sắp hết hạn
+  W->>S: GET /activities/{id}
+  W->>D: upsert activities
+  W->>W: evaluateUser(eventId, userId) - chấm lại toàn bộ
+  W->>D: ghi activity_results + user_event_stats
+  W->>R: POST /changed {userId}
+  R->>D: đọc BXH mới
+  R-->>Browsers: broadcast
+```
+
+- Strava yêu cầu trả 200 trong **2 giây**, không thì retry (tối đa 3 lần). → luôn ghi `webhook_events` rồi trả về ngay, xử lý trong `ctx.waitUntil`.
+- Nếu xử lý lỗi: bản ghi `webhook_events.status='failed'`, cron lần sau xử lý lại. Đây là "hàng đợi" bằng D1, **không phụ thuộc Cloudflare Queues** (đỡ lo về gói). Khi cần bền hơn có thể chuyển sang Queues.
+- `aspect_type=delete` → không gọi Strava, chỉ đánh dấu xoá rồi chấm lại.
+- `object_type=athlete` + `updates.authorized="false"` → huỷ kết nối (UC-08).
+
+### 2.3 Đối soát (Cron)
+
+| Lịch | Việc |
+|------|------|
+| `*/5 * * * *` | Xử lý lại `webhook_events` lỗi/tồn; chuyển trạng thái sự kiện (upcoming→running→grace→awaiting_finalize). |
+| `0 */3 * * *` | Với mỗi VĐV có sự kiện đang chạy: `GET /athlete/activities?after=<now-72h>&per_page=50` → phát hiện hoạt động bị lỡ webhook. |
+| `0 17 * * *` (00:00 VN) | Chấm lại toàn bộ sự kiện đang chạy (an toàn, rẻ). |
+
+Workers Free cho phép 5 cron trigger/tài khoản — đủ.
+
+## 3. Real-time
+
+- Client: tải `GET /api/events/:id/leaderboard` (snapshot), rồi mở `wss://…/api/events/:id/live`.
+- DO dùng **WebSocket Hibernation** (`state.acceptWebSocket`) → 100 kết nối nhàn rỗi không tính duration.
+- Khi Worker báo `changed`, DO **debounce 2 giây** (gom nhiều hoạt động cùng lúc), đọc lại BXH từ D1, gửi `{"type":"leaderboard","version":n,"rows":[…]}` (100 dòng ~10 KB – gửi nguyên snapshot, không cần diff).
+- Fallback: nếu WebSocket rớt, client poll 30 giây/lần.
+- Lưu ý kỳ vọng: độ trễ thực = thời gian đồng hồ sync lên Strava + Strava gửi webhook (thường vài giây – vài phút) + < 3 giây phía mình.
+
+## 4. Bảo mật
+
+- Session: cookie `HttpOnly; Secure; SameSite=Lax` chứa id phiên ngẫu nhiên, bảng `sessions` trong D1 (dễ thu hồi). Hết hạn 30 ngày.
+- Token Strava: mã hoá AES-GCM (Web Crypto) bằng `TOKEN_ENC_KEY` trước khi ghi D1.
+- OAuth `state` chống CSRF.
+- Webhook: Strava không ký payload → **không tin payload**; chỉ dùng `object_id/owner_id` để gọi lại API Strava bằng token của chính owner. Kiểm tra `subscription_id` khớp.
+- Endpoint admin: kiểm tra `users.role='admin'`.
+- Ẩn dữ liệu riêng tư: API công khai chỉ trả tên hiển thị, avatar, km, số ngày, đội.
+
+## 5. Ngân sách quota
+
+Giả định: 100 VĐV, 1,5 hoạt động/người/ngày, 2 người xem/phút giờ cao điểm.
+
+| Tài nguyên | Ước tính/ngày | Giới hạn Free | Ghi chú |
+|-----------|--------------|---------------|---------|
+| Strava API | 150 (chi tiết) + 800 (đối soát 3h × 100) + ~50 refresh = ~1.000 | 2.000/ngày, 200/15 phút | Đối soát chia lô 25 user/phút để không vượt 200/15'. Nếu sát ngưỡng: đối soát 6h/lần. |
+| Worker requests | < 10.000 | 100.000/ngày | |
+| D1 rows read | BXH 100 dòng × vài nghìn lượt ≈ < 1 triệu | 5 triệu/ngày | Snapshot cache trong DO làm giảm mạnh. |
+| D1 rows written | < 5.000 | 100.000/ngày | |
+| DO requests | < 20.000 | 100.000/ngày | |
+| CPU | Mỗi request vài ms | 10 ms/request (Free) | Chấm luật cho 1 user (≤100 hoạt động) < 2 ms. Nếu vượt → gói Paid. |
+
+Dữ liệu một mùa giải: ~4.500 hoạt động → vài MB. Không cần lưu polyline đầy đủ (chỉ cờ `has_gps`).
+
+## 6. Môi trường
+
+- `dev`: `wrangler dev` + D1 local; Strava webhook test bằng `cloudflared tunnel` hoặc deploy preview.
+- `prod`: 1 Worker, 1 D1, domain riêng (vd `race.tenclb.vn`).
+- Strava chỉ cho **1 webhook subscription/app** → dùng 2 app Strava riêng cho dev và prod.

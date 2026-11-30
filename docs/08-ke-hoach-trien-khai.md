@@ -1,0 +1,150 @@
+# 08 — Kế hoạch triển khai
+
+## 1. Stack
+
+| Lớp | Lựa chọn | Lý do |
+|-----|---------|-------|
+| Runtime | Cloudflare Workers (TypeScript) | Serverless, free tier rộng |
+| Router | Hono | Nhẹ, chuẩn cho Workers |
+| DB | D1 + migrations của wrangler | SQL quen thuộc |
+| Truy vấn | SQL thuần qua `env.DB.prepare` (hoặc Drizzle nếu thích) | Ít phụ thuộc |
+| Validate | zod | Luật sự kiện, body API |
+| Real-time | Durable Object + WebSocket Hibernation | |
+| Frontend | React + Vite + TanStack Query + Tailwind, serve bằng Workers Static Assets | |
+| Test | Vitest + `@cloudflare/vitest-pool-workers` | Chạy test trong runtime Workers, có D1 thật cục bộ |
+
+## 2. Cấu trúc repo đề xuất
+
+```
+TOOL_UPRACE/
+├─ docs/                      # bộ tài liệu này
+├─ migrations/0001_init.sql   # copy từ docs/schema.sql
+├─ src/
+│  ├─ index.ts                # Hono app + export default { fetch, scheduled } + export DO
+│  ├─ env.ts                  # kiểu Env (DB, LEADERBOARD, secrets)
+│  ├─ auth/                   # oauth.ts, session.ts, crypto.ts (AES-GCM)
+│  ├─ strava/                 # client.ts (fetch + refresh + rate header), mapper.ts, webhook.ts
+│  ├─ rules/                  # schema.ts (zod), evaluate.ts (hàm thuần), reasons.ts
+│  ├─ services/               # sync.ts (fetch+upsert), scoring.ts (evaluateUser → D1 batch), leaderboard.ts
+│  ├─ do/LeaderboardRoom.ts
+│  ├─ routes/                 # me.ts, events.ts, admin.ts, webhooks.ts
+│  └─ cron.ts
+├─ web/                       # React app (vite build → public/)
+├─ test/                      # rules.test.ts, webhook.test.ts, ...
+├─ wrangler.jsonc
+└─ package.json
+```
+
+## 3. `wrangler.jsonc` mẫu
+
+```jsonc
+{
+  "name": "clb-race",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./public", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*", "/auth/*", "/webhooks/*"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "clb-race", "database_id": "<điền sau khi tạo>", "migrations_dir": "migrations" }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "LEADERBOARD", "class_name": "LeaderboardRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LeaderboardRoom"] }],
+  "triggers": { "crons": ["*/5 * * * *", "0 */3 * * *", "0 17 * * *"] },
+  "vars": { "APP_URL": "https://race.tenclb.vn", "DEFAULT_TZ": "Asia/Ho_Chi_Minh" }
+}
+```
+
+## 4. Lệnh khởi tạo
+
+```bash
+npm create cloudflare@latest clb-race -- --type=hello-world --lang=ts
+npm i hono zod
+npm i -D vitest @cloudflare/vitest-pool-workers wrangler
+
+npx wrangler d1 create clb-race                      # chép database_id vào wrangler.jsonc
+npx wrangler d1 migrations apply clb-race --local
+npx wrangler d1 migrations apply clb-race --remote
+
+npx wrangler secret put STRAVA_CLIENT_ID
+npx wrangler secret put STRAVA_CLIENT_SECRET
+npx wrangler secret put STRAVA_VERIFY_TOKEN
+npx wrangler secret put SESSION_SECRET
+npx wrangler secret put TOKEN_ENC_KEY                # 32 byte base64: openssl rand -base64 32
+
+npx wrangler dev                                     # local; dùng .dev.vars cho secrets
+npx wrangler deploy
+```
+
+Webhook dev: `cloudflared tunnel --url http://localhost:8787` → đăng ký subscription của app **dev** vào URL tunnel.
+
+## 5. Roadmap
+
+### Tuần 0 — Việc không phải code (làm ngay)
+- [ ] Tạo app Strava dev + prod; nâng lên capacity 10.
+- [ ] **Soạn & gửi Strava app review** (mô tả ở [05 §7](05-tich-hop-strava.md#7-tuân-thủ-điều-khoản-strava--quan-trọng)). Có kết quả mới cam kết go-live 100 người.
+- [ ] BTC chốt thể lệ giải đầu tiên theo bảng [01 §2](01-nghien-cuu-uprace.md#2-luật-hoạt-động-hợp-lệ-tổng-hợp-nhiều-mùa).
+- [ ] Viết Privacy Policy + điều khoản tham gia (đồng ý chia sẻ số liệu tổng hợp trong CLB).
+- [ ] Liên hệ UpRace hỏi về công cụ sự kiện (phương án dự phòng).
+
+### Sprint 1 (tuần 1) — Nền tảng
+- [ ] Khung repo, wrangler, D1 migration, CI deploy (GitHub Actions + `wrangler deploy`).
+- [ ] OAuth Strava, session, mã hoá token, `/api/me`.
+- [ ] Strava client: refresh token, đọc header rate limit, retry 429/5xx.
+- **Done khi:** login được, token lưu mã hoá, refresh tự động.
+
+### Sprint 2 (tuần 2) — Dữ liệu & luật
+- [ ] `rules/evaluate.ts` + 15 ca test ([06 §6](06-rule-engine.md#6-ca-kiểm-thử-bắt-buộc-unit-test)) — **viết test trước**.
+- [ ] Webhook GET/POST, `webhook_events`, xử lý `waitUntil`.
+- [ ] `sync.ts`: fetch chi tiết, map, upsert; backfill.
+- [ ] `scoring.ts`: `evaluateUser` → D1 batch.
+- **Done khi:** chạy thật trên Strava → hoạt động xuất hiện kèm trạng thái đúng trong D1 < 1 phút.
+
+### Sprint 3 (tuần 3) — BXH & real-time
+- [ ] Sự kiện/đội/tham gia API.
+- [ ] Leaderboard API (cá nhân, đội, ngày, giới tính).
+- [ ] `LeaderboardRoom` DO: snapshot, debounce, broadcast; client WebSocket + fallback poll.
+- [ ] Frontend: trang chủ, BXH, đội, trang cá nhân (tiến độ + hoạt động + lý do).
+- **Done khi:** 2 trình duyệt mở BXH, upload hoạt động → cả hai cập nhật không cần F5.
+
+### Sprint 4 (tuần 4) — Admin & vận hành
+- [ ] Trang admin: tạo sự kiện + form luật, đội, hàng chờ duyệt, override, finalize, export CSV.
+- [ ] Cron: retry webhook, đối soát 3h, tự chuyển trạng thái sự kiện, dọn dữ liệu cũ.
+- [ ] Deauthorize flow + xoá dữ liệu.
+- [ ] `/api/admin/health`.
+
+### Sprint 5 (tuần 5) — Pilot
+- [ ] Chạy giải thử 1 tuần với ≤ 10 người (giới hạn Strava trước khi duyệt).
+- [ ] So sánh km với số liệu Strava từng người; sửa luật/biên.
+- [ ] Sau khi Strava duyệt: mở cho toàn CLB, kêu gọi kết nối **trước** ngày khai mạc.
+
+### Giai đoạn sau
+Huy hiệu/mốc, thông báo Telegram/Zalo bot, biểu đồ tiến độ, BXH tuần, mục tiêu gây quỹ, nguồn dữ liệu thứ 2 (Garmin/GPX).
+
+## 6. Kiểm thử
+
+| Loại | Nội dung |
+|------|----------|
+| Unit | Rule engine (15 ca), mapper Strava, mã hoá token, tính `local_date`. |
+| Integration (vitest-pool-workers) | Webhook → D1 → stats với Strava API được mock (`fetchMock`); refresh token khi hết hạn; 429. |
+| E2E thủ công | Checklist: tạo/sửa môn/đổi riêng tư/xoá trên Strava; revoke quyền; 2 thiết bị cùng ghi; chạy qua nửa đêm. |
+| Tải | Không cần — 100 người. Chỉ kiểm tra 100 WebSocket mở đồng thời. |
+
+## 7. Checklist go-live
+
+- [ ] Strava đã duyệt capacity ≥ 100 và (lý tưởng) xác nhận use case BXH.
+- [ ] Webhook prod đăng ký đúng URL, verify thành công.
+- [ ] Secrets prod đã đặt; `TOKEN_ENC_KEY` được sao lưu an toàn (mất key = mọi người phải login lại).
+- [ ] Logo "Powered by Strava", nút "Connect with Strava" chuẩn brand, link "View on Strava".
+- [ ] Privacy Policy + consent.
+- [ ] Thể lệ hiển thị trong app khớp `rules_json`.
+- [ ] Admin ≥ 2 người.
+- [ ] Bật Workers Paid ($5) trong mùa giải (tuỳ chọn, khuyến nghị).
+- [ ] Export D1 định kỳ: `wrangler d1 export clb-race --remote --output backup.sql` (D1 có Time Travel 7–30 ngày, vẫn nên có bản ngoài).
+
+## 8. Vận hành trong mùa giải
+
+- Hằng ngày: xem hàng chờ duyệt, `/api/admin/health`.
+- Hết giải: chờ hết `grace_hours` (72h) → kiểm tra review queue rỗng → Finalize → export → công bố.
+- Sự cố webhook: bấm "Chấm lại toàn giải" + "Đồng bộ lại" user bị thiếu.

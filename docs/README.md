@@ -1,0 +1,29 @@
+# CLB Race — Bảng xếp hạng kiểu UpRace cho câu lạc bộ
+
+Bộ tài liệu khởi động dự án: web app login bằng Strava, tự kéo hoạt động, chấm hợp lệ theo luật kiểu UpRace, BXH cá nhân/đội gần real-time. Chạy trên Cloudflare Workers + D1 + Durable Objects.
+
+> Ghi chú: Cloudflare không có sản phẩm "D2". Tài liệu hiểu là **D1** (SQL) + **Durable Objects** (real-time/WebSocket). R2 (object storage) không cần ở giai đoạn đầu.
+
+## Mục lục
+
+| # | Tài liệu | Nội dung |
+|---|----------|----------|
+| 01 | [01-nghien-cuu-uprace.md](01-nghien-cuu-uprace.md) | UpRace vận hành thế nào, luật hợp lệ, cách xếp hạng |
+| 02 | [02-phan-tich-nghiep-vu.md](02-phan-tich-nghiep-vu.md) | Vai trò, use case, quy tắc nghiệp vụ, ưu/nhược, tính khả thi, rủi ro |
+| 03 | [03-kien-truc-ky-thuat.md](03-kien-truc-ky-thuat.md) | Kiến trúc Cloudflare, luồng dữ liệu, real-time, ngân sách quota |
+| 04 | [04-thiet-ke-du-lieu.md](04-thiet-ke-du-lieu.md) | Schema D1, chỉ mục, truy vấn BXH |
+| 05 | [05-tich-hop-strava.md](05-tich-hop-strava.md) | OAuth, webhook, token, rate limit, điều khoản API |
+| 06 | [06-rule-engine.md](06-rule-engine.md) | Thuật toán chấm hợp lệ, dedupe, hệ số ngày, hoàn thành |
+| 07 | [07-api-spec.md](07-api-spec.md) | Danh sách endpoint, WebSocket message |
+| 08 | [08-ke-hoach-trien-khai.md](08-ke-hoach-trien-khai.md) | Roadmap theo sprint, cấu trúc repo, setup, kiểm thử, checklist go-live |
+| — | [schema.sql](schema.sql) | Migration D1 đầu tiên, dùng được ngay |
+
+## Tóm tắt kết luận
+
+1. **Kỹ thuật: khả thi cao, chi phí ~0đ.** 100 người × ~1–2 hoạt động/ngày là tải rất nhỏ. Gói Free của Workers/D1/Durable Objects đủ dùng; khuyến nghị gói Workers Paid ($5/tháng) khi chạy giải thật để có biên an toàn CPU/quota.
+2. **Rủi ro lớn nhất không nằm ở kỹ thuật mà ở Strava:**
+   - App mới chỉ cho **10 VĐV kết nối**; muốn 100 người phải **nộp app cho Strava duyệt**.
+   - Điều khoản API (cập nhật từ 11/2024, bản hiện hành 06/2026) **cấm hiển thị dữ liệu Strava của người này cho người khác**, kể cả dữ liệu public. BXH chính là việc đó. Phải xử lý trước khi viết code (xem [02 §6](02-phan-tich-nghiep-vu.md#6-rủi-ro) và [05 §7](05-tich-hop-strava.md#7-tuân-thủ-điều-khoản-strava--quan-trọng)).
+3. **Real-time thực tế = "vài giây đến vài phút sau khi VĐV upload lên Strava"**, do Strava đẩy webhook. Phía web dùng WebSocket qua Durable Object để đẩy BXH ngay khi có thay đổi.
+4. **Luật UpRace thay đổi theo từng mùa/giải** → toàn bộ luật được thiết kế thành **cấu hình theo sự kiện** (pace min/max, km tối thiểu, hệ số Chủ nhật, hạn sync 72h, điều kiện hoàn thành…), không hard-code.
+5. Nguyên tắc thiết kế cốt lõi: **mỗi khi một hoạt động của VĐV thay đổi, chấm lại toàn bộ hoạt động của VĐV đó trong sự kiện** (≤ ~100 bản ghi). Cách này đơn giản, idempotent, xử lý đúng dedupe/xóa/sửa mà không cần logic tăng dần phức tạp.
