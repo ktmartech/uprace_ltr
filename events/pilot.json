@@ -1,0 +1,130 @@
+{
+	"slug": "pilot-dec-2026",
+	"name": "Giải Chạy Pilot CLB 12/2026",
+	"description": "Sự kiện pilot kiểm thử đồng bộ Strava và chấm điểm tự động.",
+	"category": "challenge",
+	"timezone": "Asia/Ho_Chi_Minh",
+	"registration_open_at": "2026-11-30T00:00:00+07:00",
+	"start_at": "2026-12-01T00:00:00+07:00",
+	"end_at": "2026-12-31T23:59:59+07:00",
+	"team_lock_at": "2026-12-08T00:00:00+07:00",
+	"grace_hours": 72,
+	"has_teams": true,
+	"status": "running",
+	"published": true,
+	"featured": true,
+	"teams": ["Đội Tia Chớp", "Đội Bền Bỉ"],
+	"rules": {
+		"sports": {
+			"run": {
+				"sport_types": ["Run", "TrailRun"],
+				"enabled": true,
+				"pace_min_s": 210,
+				"pace_max_s": 900,
+				"min_distance_km": 1
+			},
+			"walk": {
+				"sport_types": ["Walk", "Hike"],
+				"enabled": false,
+				"pace_min_s": 360,
+				"pace_max_s": 1200,
+				"min_distance_km": 1
+			}
+		},
+		"pace_basis": "moving_time",
+		"reject_manual": true,
+		"require_gps": true,
+		"allow_trainer": false,
+		"sync_deadline_hours": 72,
+		"dedupe": {
+			"enabled": true,
+			"overlap_ratio": 0.5,
+			"device_priority": [
+				"garmin",
+				"coros",
+				"suunto",
+				"polar",
+				"apple watch",
+				"amazfit",
+				"wahoo",
+				"huawei"
+			]
+		},
+		"split_check": {
+			"enabled": true,
+			"fastest_split_pace_s": 180,
+			"max_speed_kmh": 25,
+			"min_split_distance_m": 500
+		},
+		"review_counts": false,
+		"multipliers": {
+			"weekday": {
+				"0": 2
+			},
+			"dates": {}
+		},
+		"daily_cap_km": null,
+		"finish": {
+			"min_days": 12,
+			"min_km": {
+				"M": 60,
+				"F": 60,
+				"default": 60
+			},
+			"km_basis": "total_km"
+		},
+		"wearable_required_above_km": null,
+		"count_before_join": true,
+		"activity_log": {
+			"visibility": "summary",
+			"map_hr_cadence": "owner_and_admin"
+		},
+		"anti_cheat": {
+			"enabled": true,
+			"fetch_streams": "off",
+			"hard": {
+				"reject_gear_prefix": ["b"],
+				"reject_device_watts": true,
+				"max_peak_speed_60s_ms": 8,
+				"max_speed_ms": 12,
+				"copied_route_min_gap_s": 300,
+				"reject_retyped_from": [
+					"Ride",
+					"EBikeRide",
+					"VirtualRide",
+					"Handcycle",
+					"Velomobile"
+				]
+			},
+			"soft": {
+				"speed_share_threshold_ms": 6,
+				"speed_share_pct": 0.1,
+				"cadence_zero_pct": 0.3,
+				"uniform_speed_cv": 0.05,
+				"uniform_speed_min_km": 3,
+				"gps_jump_speed_ms": 12,
+				"gps_jump_count": 3,
+				"min_moving_ratio": 0.6,
+				"hr_floor_bpm": 100,
+				"hr_floor_pace_s": 300
+			},
+			"hr_policy": {
+				"mode": "top_n",
+				"top_n": 10,
+				"min_hr_coverage": 0.7,
+				"threshold_km_per_day": 15,
+				"baseline_min_activities": 3,
+				"baseline_deviation_pct": 0.25,
+				"min_hr_speed_corr": 0.2,
+				"min_warmup_rise_bpm": 15
+			},
+			"risk_review_threshold": 25,
+			"risk_priority_threshold": 50,
+			"home_area": {
+				"lat": 10.78,
+				"lng": 106.7,
+				"radius_km": 80
+			}
+		}
+	}
+}

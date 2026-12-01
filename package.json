@@ -21,6 +21,8 @@
 		"check": "pnpm run check:schema && pnpm run check:secrets && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build",
 		"db:migrate:local": "wrangler d1 migrations apply clb-race --local",
 		"db:seed:local": "wrangler d1 execute clb-race --local --file=seed/dev.sql",
+		"event:create": "node --experimental-strip-types --no-warnings scripts/event-create.mjs",
+		"event:join": "node --experimental-strip-types --no-warnings scripts/event-join.mjs",
 		"typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json && tsc --noEmit -p web/tsconfig.json",
 		"pretest": "pnpm run ensure:public",
 		"test": "vitest run && pnpm run test:web",
