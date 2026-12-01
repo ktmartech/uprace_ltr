@@ -8,9 +8,18 @@ export default defineConfig({
 			wrangler: {
 				configPath: "./wrangler.jsonc",
 			},
-			// @cloudflare/vitest-pool-workers@0.23.0 đóng gói workerd hỗ trợ tối đa 2026-08-22
+			// @cloudflare/vitest-pool-workers@0.23.0 đóng gói workerd hỗ trợ tối đa 2026-08-22.
+			// Khai báo bindings giả lập cố định để test chạy độc lập trên CI (không phụ thuộc .dev.vars).
 			miniflare: {
 				compatibilityDate: "2026-08-22",
+				bindings: {
+					STRAVA_CLIENT_ID: "test-strava-client-id",
+					STRAVA_CLIENT_SECRET: "test-strava-client-secret",
+					STRAVA_VERIFY_TOKEN: "test-strava-verify-token",
+					SESSION_SECRET: "test-session-secret-for-vitest",
+					// 32 byte 0x00 ở dạng base64 chuẩn
+					TOKEN_ENC_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+				},
 			},
 		}),
 	],
