@@ -1,0 +1,48 @@
+import { type HealthResponse, healthResponseSchema } from "@shared/health";
+import { Hono } from "hono";
+import { type Env, envConfigMiddleware } from "./env";
+import {
+	type AppEnvConfig,
+	appCsrf,
+	appEtag,
+	appRequestId,
+	appSecureHeaders,
+	createSafeLogger,
+	handleAppError,
+	handleNotFound,
+} from "./middleware/common";
+
+export function createApp() {
+	const instance = new Hono<AppEnvConfig>();
+
+	// 1. Header bảo mật (CSP, X-Content-Type-Options...), Request ID & Safe Logger bọc ngoài cùng
+	instance.use("*", appSecureHeaders);
+	instance.use("*", appRequestId);
+	instance.use("*", createSafeLogger());
+
+	// 2. Kiểm tra cấu hình/secrets một lần mỗi isolate trước khi chạy logic nghiệp vụ (T1.2)
+	instance.use("*", envConfigMiddleware);
+
+	// 3. Chống CSRF cho phương thức ghi trên các route trình duyệt (loại trừ /webhooks/*)
+	instance.use("/api/*", appCsrf);
+	instance.use("/auth/*", appCsrf);
+
+	// 4. ETag cho phản hồi GET trên /api/*
+	instance.use("/api/*", appEtag);
+
+	instance.notFound(handleNotFound);
+	instance.onError(handleAppError);
+
+	instance.get("/api/health", (c) => {
+		const payload: HealthResponse = healthResponseSchema.parse({ ok: true });
+		return c.json(payload);
+	});
+
+	return instance;
+}
+
+export const app = createApp();
+
+export default {
+	fetch: app.fetch,
+} satisfies ExportedHandler<Env>;

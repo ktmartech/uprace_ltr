@@ -1,0 +1,90 @@
+import { z } from "zod";
+
+export const ERROR_CODES = [
+	"UNAUTHENTICATED",
+	"FORBIDDEN",
+	"VALIDATION_ERROR",
+	"NOT_FOUND",
+	"CONFIG_ERROR",
+	"RATE_LIMITED",
+	"INTERNAL",
+] as const;
+
+export type ErrorCode = (typeof ERROR_CODES)[number];
+
+export type ErrorHttpStatus =
+	| 400
+	| 401
+	| 403
+	| 404
+	| 409
+	| 422
+	| 429
+	| 500
+	| 501
+	| 502
+	| 503;
+
+export const errorResponseSchema = z.object({
+	error: z.object({
+		code: z.enum(ERROR_CODES),
+		message: z.string().min(1),
+	}),
+});
+
+export type ErrorResponse = z.infer<typeof errorResponseSchema>;
+
+export function createErrorBody(
+	code: ErrorCode,
+	message: string,
+): ErrorResponse {
+	return {
+		error: {
+			code,
+			message,
+		},
+	};
+}
+
+export class AppError extends Error {
+	readonly code: ErrorCode;
+	readonly status: ErrorHttpStatus;
+
+	constructor(
+		code: ErrorCode,
+		status: ErrorHttpStatus,
+		message: string,
+		options?: ErrorOptions,
+	) {
+		super(message, options);
+		this.name = "AppError";
+		this.code = code;
+		this.status = status;
+	}
+
+	toJSON(): ErrorResponse {
+		return createErrorBody(this.code, this.message);
+	}
+}
+
+export interface ZodIssueLike {
+	readonly path: ReadonlyArray<PropertyKey>;
+	readonly message: string;
+}
+
+export function formatZodErrorMessage(error: {
+	readonly issues: ReadonlyArray<ZodIssueLike>;
+}): string {
+	if (error.issues.length === 0) {
+		return "Invalid request payload";
+	}
+	return error.issues
+		.map((issue) => {
+			const field =
+				issue.path.length > 0
+					? `${issue.path.map((p) => String(p)).join(".")}: `
+					: "";
+			return `${field}${issue.message}`;
+		})
+		.join("; ");
+}

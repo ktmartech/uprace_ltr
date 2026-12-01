@@ -1,0 +1,22 @@
+# Sao chép file này thành .dev.vars khi chạy cục bộ (wrangler dev).
+# KHÔNG commit .dev.vars hoặc điền giá trị thật vào .dev.vars.example.
+
+# App Strava dev (https://www.strava.com/settings/api, callback domain: localhost)
+STRAVA_CLIENT_ID=
+STRAVA_CLIENT_SECRET=
+
+# Chuỗi ngẫu nhiên xác thực Strava Webhook subscription
+STRAVA_VERIFY_TOKEN=
+
+# Khoá phiên ngẫu nhiên (sinh bằng: openssl rand -base64 32)
+SESSION_SECRET=
+
+# Khoá mã hoá token AES-GCM — BẮT BUỘC base64 giải mã đúng 32 byte
+# Sinh bằng: openssl rand -base64 32
+# Hoặc Node: node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+TOKEN_ENC_KEY=
+
+# Tuỳ chọn ghi đè khi chạy cục bộ:
+# APP_URL=http://localhost:8787
+# COOKIE_SECURE=false
+# ADMIN_ATHLETE_IDS=123456,789012

@@ -117,62 +117,62 @@ flowchart LR
 
 ### T1.0 — Chuẩn bị tài khoản, app Strava, secrets (0,5 ngày)
 
-- [ ] Tạo app Strava **dev**: Authorization Callback Domain = `localhost` (hoặc domain tunnel); ghi `client_id`, `client_secret`.
+- [x] Tạo app Strava **dev**: Authorization Callback Domain = `localhost` (hoặc domain tunnel); ghi `client_id`, `client_secret`.
 - [ ] Tạo app Strava **prod**: callback domain = domain thật (hoặc workers.dev tạm).
-- [ ] Sinh `SESSION_SECRET` (`openssl rand -base64 32`), `TOKEN_ENC_KEY` (32 byte base64), `STRAVA_VERIFY_TOKEN` (chuỗi ngẫu nhiên).
-- [ ] Tạo API token Cloudflare (quyền Workers Scripts + D1 + Account Settings read); lưu vào GitHub secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
+- [x] Sinh `SESSION_SECRET` (`openssl rand -base64 32`), `TOKEN_ENC_KEY` (32 byte base64), `STRAVA_VERIFY_TOKEN` (chuỗi ngẫu nhiên).
+- [x] Tạo API token Cloudflare (quyền Workers Scripts + D1 + Account Settings read); lưu vào GitHub secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
 - **Rules:** 02, 07 · **Skills:** `security-and-hardening`
 - **Done khi:** có đủ 5 secrets của Worker ([03 §Secrets](03-kien-truc-ky-thuat.md)) ở nơi lưu an toàn (trình quản lý mật khẩu), 2 app Strava, 2 GitHub secrets; **không** secret nào nằm trong repo.
 
 ### T1.1 — Khung repo (0,5 ngày)
 
-- [ ] `pnpm create cloudflare` (hello-world, TypeScript) → chỉnh theo cấu trúc [08 §2](08-ke-hoach-trien-khai.md) / rule 01: `src/`, `shared/`, `test/`, `migrations/`, `web/`.
-- [ ] Cài `hono zod @hono/zod-validator`; dev: `vitest @cloudflare/vitest-pool-workers wrangler @biomejs/biome typescript`.
-- [ ] `tsconfig.json` strict, path alias `@shared/*`; `biome.json`; scripts `dev`, `build`, `lint`, `typecheck`, `test`, `deploy`.
-- [ ] `wrangler.jsonc` theo [08 §3](08-ke-hoach-trien-khai.md) (assets, `run_worker_first` cho `/api/*`, `/auth/*`, `/webhooks/*`; D1 binding; vars `APP_URL`, `DEFAULT_TZ`). Chưa khai báo Durable Object/cron (sprint sau); chỉ để chú thích.
-- [ ] `src/index.ts`: Hono app, `GET /api/health` → `{ ok: true }`.
+- [x] `pnpm create cloudflare` (hello-world, TypeScript) → chỉnh theo cấu trúc [08 §2](08-ke-hoach-trien-khai.md) / rule 01: `src/`, `shared/`, `test/`, `migrations/`, `web/`.
+- [x] Cài `hono zod @hono/zod-validator`; dev: `vitest @cloudflare/vitest-pool-workers wrangler @biomejs/biome typescript`.
+- [x] `tsconfig.json` strict, path alias `@shared/*`; `biome.json`; scripts `dev`, `build`, `lint`, `typecheck`, `test`, `deploy`.
+- [x] `wrangler.jsonc` theo [08 §3](08-ke-hoach-trien-khai.md) (assets, `run_worker_first` cho `/api/*`, `/auth/*`, `/webhooks/*`; D1 binding; vars `APP_URL`, `DEFAULT_TZ`). Chưa khai báo Durable Object/cron (sprint sau); chỉ để chú thích.
+- [x] `src/index.ts`: Hono app, `GET /api/health` → `{ ok: true }`.
 - **Rules:** 01, 02 · **Skills:** `cloudflare-workers`, `hono`, `typescript-expert`, `github-actions-templates`
 - **Done khi:** `pnpm dev` chạy; `curl localhost:8787/api/health` → `{"ok":true}`; `pnpm lint && pnpm typecheck && pnpm test` chạy xanh (kể cả khi mới có 1 test mẫu).
 
 ### T1.2 — Kiểu `Env` và kiểm tra cấu hình khi khởi động (0,25 ngày)
 
-- [ ] `src/env.ts`: kiểu `Env` (DB, secrets, vars); `shared/` zod schema `envSchema` kiểm tra secrets tồn tại, `TOKEN_ENC_KEY` giải mã base64 đúng 32 byte.
-- [ ] Middleware đầu tiên parse `env` một lần mỗi isolate; thiếu/lỗi → `500` với mã `CONFIG_ERROR` (không lộ giá trị).
-- [ ] `.dev.vars.example` liệt kê đủ khoá (không giá trị thật); README mục "Chạy cục bộ".
+- [x] `src/env.ts`: kiểu `Env` (DB, secrets, vars); `shared/` zod schema `envSchema` kiểm tra secrets tồn tại, `TOKEN_ENC_KEY` giải mã base64 đúng 32 byte.
+- [x] Middleware đầu tiên parse `env` một lần mỗi isolate; thiếu/lỗi → `500` với mã `CONFIG_ERROR` (không lộ giá trị).
+- [x] `.dev.vars.example` liệt kê đủ khoá (không giá trị thật); README mục "Chạy cục bộ".
 - **Rules:** 02, 07 · **Skills:** `zod-validation-expert`, `error-handling-patterns`
 - **Done khi:** bỏ một secret trong `.dev.vars` → request trả `CONFIG_ERROR` rõ ràng; đủ secrets → chạy bình thường; test cho `envSchema` (đủ/thiếu/key sai độ dài).
 
 ### T1.3 — Migration D1 (0,5 ngày)
 
-- [ ] `migrations/0001_init.sql` = `docs/schema.sql` (không sửa tay một bên). Thêm script kiểm `pnpm check:schema` so sánh hai file (hoặc ghi chú rõ nguồn).
-- [ ] `wrangler d1 create clb-race`, điền `database_id`; `wrangler d1 migrations apply clb-race --local`.
-- [ ] Seed phát triển `migrations/dev-seed.sql` (không chạy ở prod): 1 admin giả, 1 sự kiện mẫu. Đặt ngoài thư mục `migrations/` để wrangler không áp dụng ở prod (vd `seed/dev.sql`).
-- [ ] Kiểm tra ràng buộc quan trọng: `users.role`, `sessions` FK, `audit_logs` (chỉ INSERT — trigger chặn UPDATE/DELETE nếu đã đưa vào schema).
+- [x] `migrations/0001_init.sql` = `docs/schema.sql` (không sửa tay một bên). Thêm script kiểm `pnpm check:schema` so sánh hai file (hoặc ghi chú rõ nguồn).
+- [x] `wrangler d1 create clb-race`, điền `database_id`; `wrangler d1 migrations apply clb-race --local` *(D1 local đã áp dụng sạch; tạo DB remote & điền `database_id` prod thực hiện cùng bước đăng nhập Cloudflare ở T1.12)*.
+- [x] Seed phát triển `migrations/dev-seed.sql` (không chạy ở prod): 1 admin giả, 1 sự kiện mẫu. Đặt ngoài thư mục `migrations/` để wrangler không áp dụng ở prod (`seed/dev.sql`).
+- [x] Kiểm tra ràng buộc quan trọng: `users.role`, `sessions` FK, `audit_logs` (chỉ INSERT — trigger chặn UPDATE/DELETE đã đưa vào `docs/schema.sql` & `migrations/0001_init.sql`).
 - **Rules:** 02, 03 · **Skills:** `database-design`, `database-migration`
 - **Done khi:** migration áp dụng sạch trên D1 local từ DB rỗng; `wrangler d1 execute --local --command "select name from sqlite_master where type='table'"` liệt kê đủ bảng của schema; test mở D1 qua pool-workers và insert/select `users` thành công; chạy migration lần hai không lỗi (idempotent theo cơ chế wrangler).
 
 ### T1.4 — Middleware chung & định dạng lỗi (0,5 ngày)
 
-- [ ] Middleware: `secureHeaders`, `requestId`, `logger` (không log header Cookie/Authorization), `csrf` cho phương thức ghi, `etag` cho GET.
-- [ ] `shared/errors.ts`: lớp `AppError(code, status, message)`; handler `app.onError` trả `{ "error": { "code", "message" } }` ([06 rule](../.agents/rules/06-api-rules.md)); `app.notFound` cùng định dạng.
-- [ ] Mã lỗi khởi đầu: `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`, `NOT_FOUND`, `CONFIG_ERROR`, `RATE_LIMITED`, `INTERNAL`.
+- [x] Middleware: `secureHeaders`, `requestId`, `logger` (không log header Cookie/Authorization), `csrf` cho phương thức ghi, `etag` cho GET.
+- [x] `shared/errors.ts`: lớp `AppError(code, status, message)`; handler `app.onError` trả `{ "error": { "code", "message" } }` ([06 rule](../.agents/rules/06-api-rules.md)); `app.notFound` cùng định dạng.
+- [x] Mã lỗi khởi đầu: `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`, `NOT_FOUND`, `CONFIG_ERROR`, `RATE_LIMITED`, `INTERNAL`.
 - **Rules:** 06, 07 · **Skills:** `hono`, `api-design-principles`, `error-handling-patterns`, `backend-security-coder`
 - **Done khi:** route không tồn tại, lỗi validate, lỗi ném ra đều trả đúng định dạng và status; response có header bảo mật (CSP/`X-Content-Type-Options`…); test cho 4 trường hợp lỗi; lỗi 500 không lộ stack ra client.
 
 ### T1.5 — Mã hoá token AES-GCM (0,5 ngày)
 
-- [ ] `src/auth/crypto.ts`: `encrypt(plain, keyB64) → base64(iv||ciphertext)`, `decrypt(...)`; IV 12 byte ngẫu nhiên mỗi lần (`crypto.getRandomValues`); khoá import qua `crypto.subtle.importKey`.
-- [ ] Không thư viện ngoài ([11 §Mã hoá token](11-thu-vien-cong-nghe.md)).
-- [ ] Hàm `randomId(bytes)` base64url cho session id/state.
+- [x] `src/auth/crypto.ts`: `encrypt(plain, keyB64) → base64(iv||ciphertext)`, `decrypt(...)`; IV 12 byte ngẫu nhiên mỗi lần (`crypto.getRandomValues`); khoá import qua `crypto.subtle.importKey`.
+- [x] Không thư viện ngoài ([11 §Mã hoá token](11-thu-vien-cong-nghe.md)).
+- [x] Hàm `randomId(bytes)` base64url cho session id/state.
 - **Rules:** 01, 07 · **Skills:** `backend-security-coder`, `vitest-skill`, `derive-tests`
 - **Done khi** test xanh cho: round-trip; hai lần mã hoá cùng plaintext cho ciphertext **khác nhau**; sai khoá → lỗi; ciphertext bị sửa 1 byte → lỗi (GCM xác thực); chuỗi rỗng/Unicode; khoá sai độ dài bị từ chối.
 
 ### T1.6 — Session & phân quyền (0,5 ngày)
 
-- [ ] `src/auth/session.ts`: `createSession(userId)` (id 32 byte base64url, hết hạn 30 ngày, ghi bảng `sessions`); `getSession`; `destroySession`.
-- [ ] Cookie `sid`: `HttpOnly; Secure; SameSite=Lax; Path=/`; `Secure` bỏ khi chạy `localhost` HTTP (dev) bằng cờ cấu hình.
-- [ ] Middleware `requireAuth` (nạp user, kiểm `status='active'`), `requireAdmin` (`role='admin'`), `optionalAuth` (khách).
-- [ ] Dọn session hết hạn: chuẩn bị hàm cho cron (sprint 4), tạm thời bỏ qua session hết hạn khi đọc.
+- [x] `src/auth/session.ts`: `createSession(userId)` (id 32 byte base64url, hết hạn 30 ngày, ghi bảng `sessions`); `getSession`; `destroySession`.
+- [x] Cookie `sid`: `HttpOnly; Secure; SameSite=Lax; Path=/`; `Secure` bỏ khi chạy `localhost` HTTP (dev) bằng cờ cấu hình (`COOKIE_SECURE` hoặc tự suy từ `APP_URL` localhost HTTP).
+- [x] Middleware `requireAuth` (nạp user, kiểm `status='active'`), `requireAdmin` (`role='admin'`), `optionalAuth` (khách).
+- [x] Dọn session hết hạn: chuẩn bị hàm cho cron (`purgeExpiredSessions`, sprint 4), tạm thời bỏ qua session hết hạn khi đọc.
 - **Rules:** 07, 12 · **Skills:** `auth-implementation-patterns`, `backend-security-coder`, `testing-patterns`
 - **Done khi** test xanh: tạo → đọc được; hết hạn → bị từ chối; sau logout cookie vô hiệu; user `revoked/banned` bị từ chối; `requireAdmin` chặn `member` (403 `FORBIDDEN`); cookie có đủ cờ HttpOnly/SameSite/(Secure ở prod).
 
@@ -282,13 +282,14 @@ flowchart LR
 
 ## 8. Điểm lệch/quyết định cần chốt (trước hoặc trong sprint)
 
-1. **Package manager:** [08 §4](08-ke-hoach-trien-khai.md) dùng `npm`, rule 01 yêu cầu `pnpm` → làm theo rule (pnpm) và sửa lệnh trong 08.
+1. **Package manager:** [08 §4](08-ke-hoach-trien-khai.md) dùng `npm`, rule 01 yêu cầu `pnpm` → **đã chốt theo rule (`pnpm`) và cập nhật [08 §4](08-ke-hoach-trien-khai.md) ở T1.1**.
 2. **Font:** rule 01/11 ghi Be Vietnam Pro self-host, nhưng mockup đã đổi sang Inter theo yêu cầu gần đây → chốt font chính thức (và cập nhật rule hoặc mockup) trước T1.10.
 3. **Admin đầu tiên:** đề xuất biến `ADMIN_ATHLETE_IDS`; chưa có trong docs → bổ sung vào [03 §Secrets/Env](03-kien-truc-ky-thuat.md) và [05](05-tich-hop-strava.md) nếu chấp thuận.
 4. **Cờ "cần kết nối lại":** `strava_tokens`/`users` hiện chưa có cột chuyên dụng (`reauth_required`); chọn thêm cột trong migration 0001 hoặc dùng trạng thái hiện có; cập nhật `schema.sql` nếu thêm.
 5. **CAS hay DO `StravaGate`:** Sprint 1 dùng CAS (đơn giản); chuyển DO khi bắt đầu đồng bộ hàng loạt (Sprint 2–3) nếu thấy tranh chấp.
 6. **Domain:** dùng domain thật hay `workers.dev` tạm cho giai đoạn pilot — ảnh hưởng callback domain Strava và cookie.
 7. **Phạm vi UI sprint 1:** mức tối thiểu (nút + consent + `/me`) hay tái dùng mockup toàn bộ; đề xuất tối thiểu, UI đầy đủ từ Sprint 3.
+8. **Vitest pool-workers:** `@cloudflare/vitest-pool-workers@0.23.0` yêu cầu `vitest@^4.1.0` và đóng gói `workerd` tối đa `2026-08-22` (gói đã được Cloudflare đổi tên sang `@cloudflare/vitest-plugin`). T1.1 giữ `@cloudflare/vitest-pool-workers` theo rule 01/13 và đặt `miniflare.compatibilityDate = "2026-08-22"` trong `vitest.config.ts` (giữ `wrangler.jsonc` ở `2026-11-01`).
 
 ## 9. Bàn giao sang Sprint 2
 

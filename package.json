@@ -1,0 +1,39 @@
+{
+	"name": "clb-race",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"engines": {
+		"node": ">=20.0.0"
+	},
+	"scripts": {
+		"ensure:public": "node -e \"const fs=require('node:fs');fs.mkdirSync('public',{recursive:true});if(!fs.existsSync('public/index.html'))fs.writeFileSync('public/index.html','<!doctype html><html lang=vi><head><meta charset=utf-8><title>CLB Race</title></head><body><div id=root></div></body></html>');\"",
+		"predev": "pnpm run ensure:public",
+		"dev": "wrangler dev",
+		"build": "pnpm run ensure:public && wrangler deploy --dry-run --outdir dist",
+		"lint": "biome check .",
+		"lint:fix": "biome check --write .",
+		"check:schema": "node scripts/check-schema.mjs",
+		"db:migrate:local": "wrangler d1 migrations apply clb-race --local",
+		"db:seed:local": "wrangler d1 execute clb-race --local --file=seed/dev.sql",
+		"typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json",
+		"pretest": "pnpm run ensure:public",
+		"test": "vitest run",
+		"test:unit": "pnpm run ensure:public && vitest run test/unit",
+		"test:watch": "vitest",
+		"deploy": "pnpm run ensure:public && wrangler deploy"
+	},
+	"dependencies": {
+		"@hono/zod-validator": "^0.9.1",
+		"hono": "^4.13.23",
+		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.6.9",
+		"@cloudflare/vitest-pool-workers": "^0.23.0",
+		"@cloudflare/workers-types": "^5.20261129.1",
+		"typescript": "^7.0.2",
+		"vitest": "^4.1.12",
+		"wrangler": "^4.169.1"
+	}
+}
