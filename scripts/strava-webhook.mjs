@@ -1,0 +1,72 @@
+// Quản lý Strava Webhook push_subscriptions (T2.13, docs/18 §5 & §8.5–8.6):
+//   STRAVA_CLIENT_ID=302438 STRAVA_CLIENT_SECRET=... pnpm strava:webhook -- list
+//   STRAVA_CLIENT_ID=302438 STRAVA_CLIENT_SECRET=... STRAVA_VERIFY_TOKEN=... pnpm strava:webhook -- create
+//   STRAVA_CLIENT_ID=302438 STRAVA_CLIENT_SECRET=... pnpm strava:webhook -- delete --id <id>
+// Chỉ đọc credentials từ biến môi trường của phiên chạy; TUYỆT ĐỐI không đọc .dev.vars hay ghi secret ra file.
+
+import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { AppError } from "../shared/errors.ts";
+import {
+	executeStravaWebhookCommand,
+	PROD_WEBHOOK_CALLBACK_URL,
+	parseStravaWebhookCli,
+	upsertWranglerSubscriptionId,
+} from "../shared/strava-webhook-cli.ts";
+
+async function main() {
+	const cmd = parseStravaWebhookCli(process.argv.slice(2), process.env);
+	const result = await executeStravaWebhookCommand(cmd);
+
+	if (result.action === "list") {
+		if (result.subscriptions.length === 0) {
+			console.log("Strava push_subscriptions: (none)");
+			return;
+		}
+		for (const sub of result.subscriptions) {
+			console.log(`- id=${sub.id} callback_url=${sub.callback_url}`);
+		}
+		return;
+	}
+
+	if (result.action === "delete") {
+		console.log(
+			`OK: deleted Strava webhook subscription id=${result.deletedId}`,
+		);
+		return;
+	}
+
+	console.log(
+		`OK: created Strava webhook subscription id=${result.subscriptionId} (${result.callbackUrl})`,
+	);
+
+	if (
+		cmd.action === "create" &&
+		cmd.writeWrangler &&
+		cmd.callbackUrl === PROD_WEBHOOK_CALLBACK_URL
+	) {
+		const wranglerPath = resolve(process.cwd(), "wrangler.jsonc");
+		const current = readFileSync(wranglerPath, "utf8");
+		const updated = upsertWranglerSubscriptionId(
+			current,
+			result.subscriptionId,
+		);
+		writeFileSync(wranglerPath, updated, "utf8");
+		console.log(
+			`Updated wrangler.jsonc vars.STRAVA_SUBSCRIPTION_ID = "${result.subscriptionId}"`,
+		);
+	} else {
+		console.log(
+			`Set STRAVA_SUBSCRIPTION_ID=${result.subscriptionId} in your dev environment.`,
+		);
+	}
+}
+
+main().catch((err) => {
+	if (err instanceof AppError) {
+		console.error(`[${err.code}] ${err.message}`);
+	} else {
+		console.error(err instanceof Error ? err.name : "UnexpectedError");
+	}
+	process.exit(1);
+});

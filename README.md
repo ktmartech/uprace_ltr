@@ -45,7 +45,7 @@ Các khoá bắt buộc trong `.dev.vars`:
 ### 4. Khởi tạo D1 local & dữ liệu mẫu
 
 ```bash
-pnpm db:migrate:local   # áp dụng migrations/0001_init.sql vào D1 local
+pnpm db:migrate:local   # áp dụng toàn bộ migrations/*.sql vào D1 local
 pnpm db:seed:local      # nạp 1 admin giả + 1 sự kiện mẫu từ seed/dev.sql (idempotent)
 pnpm event:create -- --file events/pilot.json                          # tạo/cập nhật sự kiện pilot (thêm --remote cho D1 prod)
 pnpm event:join -- --event pilot-dec-2026 --athlete 900001 --team "Đội Tia Chớp" # tham gia sự kiện theo Strava athlete id (thêm --remote cho prod)
@@ -116,6 +116,13 @@ Triển khai Worker thủ công (thường không cần — CI/CD tự deploy kh
 
 ```bash
 pnpm deploy
+```
+
+Đăng ký Strava Webhook cho app production (`302438`, đọc credentials từ biến môi trường của phiên chạy — không ghi secret ra file):
+
+```bash
+STRAVA_CLIENT_ID=302438 STRAVA_CLIENT_SECRET=<secret> STRAVA_VERIFY_TOKEN=<verify_token> pnpm strava:webhook -- create
+# Tự động điền STRAVA_SUBSCRIPTION_ID vào khối vars của wrangler.jsonc, sau đó commit & deploy lại.
 ```
 
 ## CI/CD (GitHub Actions)

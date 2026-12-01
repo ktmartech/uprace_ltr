@@ -6,7 +6,7 @@ import type { Env } from "../env";
 import type { AppEnvConfig } from "../middleware/common";
 import { runUserBackfill } from "../strava/backfill";
 import { StravaApiError, StravaClient } from "../strava/client";
-import { randomId } from "./crypto";
+import { constantTimeEqual, randomId } from "./crypto";
 import {
 	clearSessionCookie,
 	destroySession,
@@ -52,15 +52,6 @@ export function parseAdminAthleteIds(raw: string | undefined): Set<number> {
 		if (/^\d+$/.test(trimmed)) ids.add(Number(trimmed));
 	}
 	return ids;
-}
-
-function constantTimeEqual(a: string, b: string): boolean {
-	if (a.length !== b.length) return false;
-	let diff = 0;
-	for (let i = 0; i < a.length; i++) {
-		diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-	}
-	return diff === 0;
 }
 
 const nullableText = z
@@ -203,7 +194,11 @@ export function createAuthRoutes(opts: AuthRouteOptions = {}) {
 		deleteCookie(c, OAUTH_STATE_COOKIE, stateCookieOptions(c));
 
 		const { state, error, code, scope } = c.req.query();
-		if (!expectedState || !state || !constantTimeEqual(state, expectedState)) {
+		if (
+			!expectedState ||
+			!state ||
+			!(await constantTimeEqual(state, expectedState))
+		) {
 			throw new AppError(
 				"OAUTH_STATE_INVALID",
 				400,

@@ -80,9 +80,9 @@ sequenceDiagram
 
 | Lịch | Việc |
 |------|------|
-| `*/5 * * * *` | Xử lý lại `webhook_events` lỗi/tồn; chuyển trạng thái sự kiện (upcoming→running→grace→awaiting_finalize). |
-| `0 */3 * * *` | Với mỗi VĐV có sự kiện đang chạy: `GET /athlete/activities?after=<now-72h>&per_page=50` → phát hiện hoạt động bị lỡ webhook. |
-| `0 17 * * *` (00:00 VN) | Chấm lại toàn bộ sự kiện đang chạy (an toàn, rẻ). |
+| `*/5 * * * *` | Xử lý lại `webhook_events` `pending`/`failed` (`attempts < 5`, lô ≤ 20) + tiếp tục `backfill_jobs` còn dở (Sprint 2); chuyển trạng thái sự kiện & gỡ block hết hạn (Sprint 4). |
+| `0 */3 * * *` | *(Sprint 4)* Với mỗi VĐV có sự kiện đang chạy: `GET /athlete/activities?after=<now-72h>&per_page=50` → phát hiện hoạt động bị lỡ webhook. |
+| `0 17 * * *` (00:00 VN) | Chấm lại toàn bộ VĐV thuộc sự kiện `running`/`grace` (Sprint 2 — an toàn, 0 call Strava). |
 
 Workers Free cho phép 5 cron trigger/tài khoản — đủ.
 

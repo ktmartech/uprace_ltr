@@ -52,13 +52,14 @@ POST https://www.strava.com/oauth/token
 
 ## 3. Webhook
 
-**Đăng ký (1 lần, chạy bằng curl):**
+**Đăng ký (1 lần qua CLI `pnpm strava:webhook`, đọc secret từ biến môi trường người chạy — không ghi secret ra file):**
 
 ```bash
-curl -X POST https://www.strava.com/api/v3/push_subscriptions \
-  -F client_id=$ID -F client_secret=$SECRET \
-  -F callback_url=https://race.tenclb.vn/webhooks/strava \
-  -F verify_token=$STRAVA_VERIFY_TOKEN
+STRAVA_CLIENT_ID=302438 STRAVA_CLIENT_SECRET=$SECRET STRAVA_VERIFY_TOKEN=$VERIFY_TOKEN \
+  pnpm strava:webhook -- create
+# Liệt kê / xoá khi cần:
+STRAVA_CLIENT_ID=302438 STRAVA_CLIENT_SECRET=$SECRET pnpm strava:webhook -- list
+STRAVA_CLIENT_ID=302438 STRAVA_CLIENT_SECRET=$SECRET pnpm strava:webhook -- delete --id <id>
 ```
 
 **Xác thực callback** — Strava gửi:

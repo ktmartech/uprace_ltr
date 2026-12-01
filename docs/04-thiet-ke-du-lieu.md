@@ -29,6 +29,7 @@ erDiagram
 6. **Chỉ lưu hoạt động cần chấm** *(chốt 2026-12-01, [18 §8](18-roadmap-buoc-2-du-lieu-va-luat.md))*: `start_at` nằm trong cửa sổ của sự kiện chưa `finalized` mà user tham gia; không lưu toàn bộ lịch sử Strava.
 7. **`first_seen_at`** *(chốt 2026-12-01)*: webhook = `min(event_time, lần đầu thấy)`; backfill khi kết nối lần đầu/khi tham gia = `start_at + elapsed_time_s` (không `LATE_SYNC` oan); đối soát định kỳ = `now`.
 8. **`activity_results.risk_score`** (migration `0002_activity_risk.sql`, Sprint 2): điểm rủi ro [09 §6](09-chong-gian-lan-va-truong-du-lieu.md), dùng sắp hàng chờ duyệt.
+9. **`backfill_jobs`** (migration `0003_backfill_jobs.sql`, Sprint 2): lưu con trỏ tiến độ backfill theo `user_id` (`after_ts`, `before_ts`, `next_page`, `pending_detail_ids_json`) khi chạm ngưỡng 80% quota Strava hoặc lỗi `429`/`5xx` tạm thời để cron `*/5` chạy tiếp không lặp lại các trang đã lấy.
 
 ## 3. Truy vấn mẫu
 
