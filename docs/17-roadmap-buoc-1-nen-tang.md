@@ -161,9 +161,9 @@ flowchart LR
 
 ### T1.5 — Mã hoá token AES-GCM (0,5 ngày)
 
-- [ ] `src/auth/crypto.ts`: `encrypt(plain, keyB64) → base64(iv||ciphertext)`, `decrypt(...)`; IV 12 byte ngẫu nhiên mỗi lần (`crypto.getRandomValues`); khoá import qua `crypto.subtle.importKey`.
-- [ ] Không thư viện ngoài ([11 §Mã hoá token](11-thu-vien-cong-nghe.md)).
-- [ ] Hàm `randomId(bytes)` base64url cho session id/state.
+- [x] `src/auth/crypto.ts`: `encrypt(plain, keyB64) → base64(iv||ciphertext)`, `decrypt(...)`; IV 12 byte ngẫu nhiên mỗi lần (`crypto.getRandomValues`); khoá import qua `crypto.subtle.importKey`.
+- [x] Không thư viện ngoài ([11 §Mã hoá token](11-thu-vien-cong-nghe.md)).
+- [x] Hàm `randomId(bytes)` base64url cho session id/state.
 - **Rules:** 01, 07 · **Skills:** `backend-security-coder`, `vitest-skill`, `derive-tests`
 - **Done khi** test xanh cho: round-trip; hai lần mã hoá cùng plaintext cho ciphertext **khác nhau**; sai khoá → lỗi; ciphertext bị sửa 1 byte → lỗi (GCM xác thực); chuỗi rỗng/Unicode; khoá sai độ dài bị từ chối.
 
