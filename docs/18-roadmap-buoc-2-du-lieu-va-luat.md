@@ -210,10 +210,10 @@ Phần chậm nhất ở Sprint 1 là chờ thao tác tay (Strava, Cloudflare, G
 
 ### T2.10 — Backfill (0,5 ngày)
 
-- [ ] Kích hoạt: sau đăng nhập lần đầu (`waitUntil` trong callback) và khi `event:join`. Phạm vi: từ `min(start_at)` của các sự kiện `upcoming/running/grace` user tham gia đến `now`.
-- [ ] `listActivities` phân trang 100/trang → upsert bản tóm tắt; chỉ `getActivity` chi tiết cho môn hợp lệ và khi luật cần (`split_check.enabled`/anti-cheat).
-- [ ] Quota: `isNearLimit` → dừng, phần còn lại để cron (T2.12); ghi tiến độ backfill để chạy tiếp.
-- [ ] `first_seen_at = start_at + elapsed_time_s` cho hoạt động phát hiện bởi backfill lần đầu (mục 8 ý 2), không bị `LATE_SYNC` oan.
+- [x] Kích hoạt: sau đăng nhập lần đầu (`waitUntil` trong callback) và khi `event:join`. Phạm vi: từ `min(start_at)` của các sự kiện `upcoming/running/grace` user tham gia đến `now`.
+- [x] `listActivities` phân trang 100/trang → upsert bản tóm tắt; chỉ `getActivity` chi tiết cho môn hợp lệ và khi luật cần (`split_check.enabled`/anti-cheat).
+- [x] Quota: `isNearLimit` → dừng, phần còn lại để cron (T2.12); ghi tiến độ backfill để chạy tiếp.
+- [x] `first_seen_at = start_at + elapsed_time_s` cho hoạt động phát hiện bởi backfill lần đầu (mục 8 ý 2), không bị `LATE_SYNC` oan.
 - **Rules:** 02, 04 · **Skills:** `api-rate-limit-handler`
 - **Done khi** test: 3 trang → đủ hoạt động, dừng ở trang rỗng; gần quota → dừng và tiếp tục được; hoạt động cũ hợp lệ không bị `LATE_SYNC`; số call Strava cho 30 hoạt động được ghi lại.
 

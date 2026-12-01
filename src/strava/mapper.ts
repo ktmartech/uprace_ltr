@@ -426,17 +426,29 @@ export async function mapSummaryActivity(
 
 /**
  * Quyết định có cần gọi thêm `GET /activities/{id}` cho hoạt động từ backfill hay không (docs/05 §6, T2.10):
- * chỉ gọi khi môn thuộc nhóm đang bật và luật cần splits (`split_check.enabled`) hoặc chưa rõ `device_name`.
+ * chỉ gọi khi môn thuộc nhóm đang bật, chưa bị loại hiển nhiên bởi manual/GPS/trainer,
+ * và luật cần splits (`split_check.enabled`) hoặc cần `device_name` (dedupe / anti-cheat / wearable).
  */
 export function shouldFetchActivityDetail(
-	summaryRow: Pick<ActivityColumnsWithoutUser, "sport_type" | "device_name">,
+	summaryRow: Pick<ActivityColumnsWithoutUser, "sport_type" | "device_name"> &
+		Partial<Pick<ActivityColumnsWithoutUser, "manual" | "trainer" | "has_gps">>,
 	rules: Rules,
 ): boolean {
 	const isAllowedSport = Object.values(rules.sports).some(
 		(g) => g.enabled && g.sport_types.includes(summaryRow.sport_type),
 	);
 	if (!isAllowedSport) return false;
-	return rules.split_check.enabled || summaryRow.device_name === null;
+	if (rules.reject_manual && summaryRow.manual === 1) return false;
+	if (rules.require_gps && summaryRow.has_gps === 0) return false;
+	if (!rules.allow_trainer && summaryRow.trainer === 1) return false;
+
+	const needsDeviceForRules =
+		summaryRow.device_name === null &&
+		(rules.dedupe.enabled ||
+			rules.anti_cheat.enabled ||
+			rules.wearable_required_above_km !== null);
+
+	return rules.split_check.enabled || needsDeviceForRules;
 }
 
 // ───────────── Theo dõi thay đổi hoạt động (`activity_changes` — nguồn của `RETYPED`) ─────────────

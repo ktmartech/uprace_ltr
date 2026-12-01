@@ -2,6 +2,7 @@ import { env } from "cloudflare:test";
 import {
 	buildEventCreateStatements,
 	buildEventJoinLookupStatements,
+	buildEventJoinStatements,
 	buildEventJoinUpsertSql,
 	joinCliOptionsSchema,
 	parseCliFlags,
@@ -241,7 +242,16 @@ describe("event CLI helpers & SQL escaping (T2.0)", () => {
 			team: lookupTeam,
 		});
 
-		await env.DB.prepare(buildEventJoinUpsertSql(target)).run();
+		for (const stmt of buildEventJoinStatements(target)) {
+			await env.DB.prepare(stmt).run();
+		}
+
+		const backfillJob = await env.DB.prepare(
+			"SELECT status, next_page FROM backfill_jobs WHERE user_id = ?",
+		)
+			.bind(lookupUser?.id)
+			.first<{ status: string; next_page: number }>();
+		expect(backfillJob).toEqual({ status: "pending", next_page: 1 });
 
 		// Switching team updates team_id while preserving original joined_at
 		const secondTeamTarget = resolveEventJoinTarget({
