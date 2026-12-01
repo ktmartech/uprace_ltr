@@ -1,0 +1,25 @@
+# Cập nhật phụ thuộc hằng tuần (T1.11). Gom nhóm để ít PR; major tách riêng để review kỹ.
+version: 2
+updates:
+  - package-ecosystem: npm # pnpm-lock.yaml được hỗ trợ
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Ho_Chi_Minh
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    labels: [dependencies]
+
+  - package-ecosystem: github-actions # cập nhật cả SHA đã khoá
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Ho_Chi_Minh
+    groups:
+      actions:
+        patterns: ["*"]
+    labels: [dependencies, ci]
