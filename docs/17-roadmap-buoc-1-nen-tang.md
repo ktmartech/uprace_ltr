@@ -258,7 +258,7 @@ flowchart LR
 - [x] Đăng xuất huỷ session phía server. *(test oauth/session/web; prod: logout chéo site → 403 CSRF.)*
 
 **Chất lượng**
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` xanh cục bộ **và** trong CI. *(Cục bộ: `pnpm check` xanh — 254 test Worker + 26 test web; mô phỏng checkout sạch xanh. **CI chưa chạy** vì chưa push.)*
+- [x] `pnpm lint`, `pnpm typecheck`, `pnpm test` xanh cục bộ **và** trong CI. *(Cục bộ: `pnpm check` xanh — 254 test Worker + 26 test web. CI GitHub xanh trên PR #2 (run 46595340526) sau khi sửa `ERR_PNPM_IGNORED_BUILDS` của msw.)*
 - [x] Test bắt buộc có: crypto (≥ 6 ca), session (≥ 5 ca), Strava client (≥ 8 ca), OAuth callback (≥ 6 ca), `/api/me` (≥ 5 ca). *(27 · 9 · 22 · 20 · 31.)*
 - [x] Không có secret nào trong git (`git log -p` / quét bằng công cụ như gitleaks), `.dev.vars` bị bỏ qua. *(`pnpm check:secrets` trên mọi file sẽ commit; quét `git log -p` các commit đã push bằng giá trị secret thật: 0.)*
 
@@ -311,7 +311,7 @@ Khi Bước 1 xong, Sprint 2 (dữ liệu & luật) có sẵn: khung Worker + D1
 
 ## 10. Kết quả nghiệm thu & retro Sprint 1 (2026-12-01)
 
-**Trạng thái:** Đạt về chức năng, chất lượng, bảo mật. **Chưa đạt phần vận hành CI/CD** (workflow có sẵn nhưng chưa push/bật branch protection) → việc mở đầu Sprint 2.
+**Trạng thái:** Đạt về chức năng, chất lượng (CI xanh trên PR #2), bảo mật. **Chưa đạt một phần vận hành:** branch protection `main` và environment `production-migrations` có reviewer chưa bật; deploy qua CI chưa chạy vì chưa merge vào `main` → việc mở đầu Sprint 2.
 
 **Production:** `https://ltr.uprace.workers.dev` (Worker `ltr`, D1 `clb-race` APAC). Lighthouse (mobile, trang `/`): **Accessibility 100**, Best practices 93 (401 `/api/me` của khách ghi vào console — đúng spec; cảnh báo CSP không tái hiện trên trình duyệt thật), Performance 70 (TBT ~1,06 s — bundle 476 KB chưa nén, zod chiếm phần lớn).
 
