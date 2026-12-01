@@ -140,10 +140,10 @@ Phần chậm nhất ở Sprint 1 là chờ thao tác tay (Strava, Cloudflare, G
 
 ### T2.2 — Test rule engine trước (TDD, 0,5 ngày)
 
-- [ ] `test/unit/rules/evaluate.test.ts`: **15 ca bắt buộc** [06 §6](06-rule-engine.md), tên ca kèm mã BR (vd `BR-10 daily_cap áp trước hệ số`).
-- [ ] Ca chống gian lận (rule 13 §3): `RETYPED`, `GEAR_IS_BIKE`, `COPIED_ROUTE` (khớp tuyệt đối khác người, cách > 5 phút → loại; chỉ `polyline_hash` trùng → `review`), `SPEED_IMPOSSIBLE`, `AUTO_PAUSE_ABUSE` (điểm, không loại), **"người chạy nhanh thật không bị loại"** (pace 3:40/km, có HR, đồng hồ → `valid`).
-- [ ] Ca biên thêm: hoạt động `only_me` vẫn tính (BR-16); tín hiệu mềm đơn lẻ không bao giờ `rejected` (rule 08); điểm rủi ro ≥ ngưỡng → `review`; `review_counts` true/false; `count_before_join` false loại hoạt động trước `joined_at`; `final_status` override giữ khi chấm lại (BR-14); chạy `evaluate` hai lần cùng input → cùng output.
-- [ ] Builder dữ liệu test (`makeActivity`, `makeEvent`, `makeRules`) trong `test/unit/rules/fixtures.ts`.
+- [x] `test/unit/rules/evaluate.test.ts`: **15 ca bắt buộc** [06 §6](06-rule-engine.md), tên ca kèm mã BR (vd `BR-10 daily_cap áp trước hệ số`).
+- [x] Ca chống gian lận (rule 13 §3): `RETYPED`, `GEAR_IS_BIKE`, `COPIED_ROUTE` (khớp tuyệt đối khác người, cách > 5 phút → loại; chỉ `polyline_hash` trùng → `review`), `SPEED_IMPOSSIBLE`, `AUTO_PAUSE_ABUSE` (điểm, không loại), **"người chạy nhanh thật không bị loại"** (pace 3:40/km, có HR, đồng hồ → `valid`).
+- [x] Ca biên thêm: hoạt động `only_me` vẫn tính (BR-16); tín hiệu mềm đơn lẻ không bao giờ `rejected` (rule 08); điểm rủi ro ≥ ngưỡng → `review`; `review_counts` true/false; `count_before_join` false loại hoạt động trước `joined_at`; `final_status` override giữ khi chấm lại (BR-14); chạy `evaluate` hai lần cùng input → cùng output.
+- [x] Builder dữ liệu test (`makeActivity`, `makeEvent`, `makeRules`) trong `test/unit/rules/fixtures.ts`.
 - **Rules:** 05, 08, 12, 13 · **Skills:** `testing-patterns`, `derive-tests`, `vitest-skill`
 - **Done khi:** ≥ 15 + 6 ca viết xong, **đỏ** vì chưa có code; commit `test(rules): …` riêng trước T2.3.
 
