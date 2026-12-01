@@ -100,7 +100,9 @@ Webhook dev: `cloudflared tunnel --url http://localhost:8787` → đăng ký sub
 - [ ] Webhook GET/POST, `webhook_events`, xử lý `waitUntil`.
 - [ ] `sync.ts`: fetch chi tiết, map, upsert; backfill.
 - [ ] `scoring.ts`: `evaluateUser` → D1 batch.
+- [ ] *(kéo sớm từ Sprint 4, chốt 2026-12-01)* Cron `*/5` xử lý lại webhook lỗi + chấm lại hằng đêm; xử lý `authorized=false` → xoá dữ liệu Strava.
 - **Done khi:** chạy thật trên Strava → hoạt động xuất hiện kèm trạng thái đúng trong D1 < 1 phút.
+- Chi tiết task, check done, rules, skills: [18](18-roadmap-buoc-2-du-lieu-va-luat.md).
 
 ### Sprint 3 (tuần 3) — BXH & real-time
 - [ ] Sự kiện/đội/tham gia API.
@@ -115,8 +117,8 @@ Webhook dev: `cloudflared tunnel --url http://localhost:8787` → đăng ký sub
 - [ ] Quyết định phê duyệt: hộp thoại giải thích + lý do bắt buộc, `REASON_REQUIRED` ở API, `audit_logs` cùng giao dịch, tab Nhật ký quyết định ([15](15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md)).
 - [ ] Dashboard tổng quan toàn bộ sự kiện ở trang Sự kiện (`/api/stats/overview`, cache ngắn; xem [14](14-dashboard-tong-quan.md)).
 - [ ] Trang admin: quản lý sự kiện (danh sách, trang tạo/sửa riêng kèm cấu hình luật theo từng sự kiện, xuất bản, nhân bản, khoá, kết thúc sớm, **và các tab duyệt/giám sát/chặn/chốt giải theo từng sự kiện**; xem [12](12-quan-ly-su-kien.md)) + form luật, đội, hàng chờ duyệt, override, finalize, export CSV.
-- [ ] Cron: retry webhook, đối soát 3h, tự chuyển trạng thái sự kiện, dọn dữ liệu cũ.
-- [ ] Deauthorize flow + xoá dữ liệu.
+- [ ] Cron: đối soát 3h, tự chuyển trạng thái sự kiện, dọn dữ liệu cũ *(retry webhook + chấm lại hằng đêm đã làm ở Sprint 2)*.
+- [ ] Deauthorize chủ động từ app (`DELETE /api/me` + `POST /oauth/deauthorize`) *(xoá dữ liệu khi revoke từ phía Strava đã làm ở Sprint 2)*.
 - [ ] `/api/admin/health`.
 
 ### Sprint 5 (tuần 5) — Pilot

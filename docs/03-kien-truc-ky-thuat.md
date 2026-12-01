@@ -22,7 +22,7 @@ flowchart LR
 | **Durable Object `StravaGate`** (tuỳ chọn) | 1 instance toàn cục: đếm rate limit từ header Strava, tuần tự hoá refresh token để tránh 2 request cùng refresh. Có thể bỏ ở MVP. |
 | **Cron Trigger** | Đối soát định kỳ, refresh snapshot, tự chuyển trạng thái sự kiện. |
 | **Secrets** | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_VERIFY_TOKEN`, `SESSION_SECRET`, `TOKEN_ENC_KEY`. |
-| **Vars tuỳ chọn** | `ADMIN_ATHLETE_IDS` (Strava athlete id phân tách dấu phẩy → `role='admin'` khi đăng nhập; không hạ quyền người không có trong danh sách), `COOKIE_SECURE` (`true`/`false`, mặc định tự suy từ `APP_URL`). |
+| **Vars tuỳ chọn** | `ADMIN_ATHLETE_IDS` (Strava athlete id phân tách dấu phẩy → `role='admin'` khi đăng nhập; không hạ quyền người không có trong danh sách), `COOKIE_SECURE` (`true`/`false`, mặc định tự suy từ `APP_URL`), `STRAVA_SUBSCRIPTION_ID` (id webhook subscription của app prod; thiếu → webhook `ignored`). |
 
 Frontend: React + Vite (SPA) build vào `public/`, Worker serve tĩnh. Có thể thay bằng Hono JSX SSR nếu muốn tối giản.
 
@@ -122,4 +122,4 @@ Dữ liệu một mùa giải: ~4.500 hoạt động → vài MB. Không cần l
 
 - `dev`: `wrangler dev` + D1 local; Strava webhook test bằng `cloudflared tunnel` hoặc deploy preview.
 - `prod`: 1 Worker, 1 D1, domain riêng (vd `race.tenclb.vn`).
-- Strava chỉ cho **1 webhook subscription/app** → dùng 2 app Strava riêng cho dev và prod.
+- Strava chỉ cho **1 webhook subscription/app** → dùng 2 app Strava riêng cho dev và prod. *(Chốt 2026-12-01: app 302438 = prod, `https://ltr.uprace.workers.dev`; app dev tạo bằng tài khoản Strava thứ hai. Trong lúc chưa có app dev, thử webhook ở dev bằng `POST` giả, không đăng ký subscription từ máy dev.)*

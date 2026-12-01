@@ -25,6 +25,7 @@ Bộ tài liệu khởi động dự án: web app login bằng Strava, tự kéo
 | 15 | [15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md](15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md) | Mọi nút phê duyệt có giải thích hệ quả, lý do bắt buộc, nhật ký quyết định bất biến |
 | 16 | [16-bang-thi-dau.md](16-bang-thi-dau.md) | Bảng thi đấu và đội theo từng sự kiện: thuộc tính, mục tiêu, validate, API, giao diện tạo/sửa |
 | 17 | [17-roadmap-buoc-1-nen-tang.md](17-roadmap-buoc-1-nen-tang.md) | Roadmap chi tiết Bước 1 (Sprint 1 — Nền tảng): task, check done, rules, skills, nghiệm thu, rủi ro |
+| 18 | [18-roadmap-buoc-2-du-lieu-va-luat.md](18-roadmap-buoc-2-du-lieu-va-luat.md) | Roadmap chi tiết Bước 2 (Sprint 2 — Dữ liệu & luật): rule engine TDD, webhook, sync, backfill, chấm điểm, cron tối thiểu |
 | — | [schema.sql](schema.sql) | Migration D1 đầu tiên, dùng được ngay |
 
 ## Tóm tắt kết luận

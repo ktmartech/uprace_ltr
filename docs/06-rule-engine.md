@@ -67,13 +67,15 @@ Giá trị mặc định lấy theo UpRace mùa gần nhất (xem [01](01-nghien
 | `TOO_SHORT` | loại | Dưới cự ly tối thiểu |
 | `PACE_TOO_FAST` | loại | Pace trung bình nhanh hơn ngưỡng |
 | `PACE_TOO_SLOW` | loại | Pace trung bình chậm hơn ngưỡng |
-| `LATE_SYNC` | loại | Đồng bộ quá 72h hoặc sau khi giải kết thúc |
+| `LATE_SYNC` | loại | Đồng bộ quá 72h hoặc sau khi giải kết thúc (hoạt động tìm thấy bằng backfill khi kết nối/tham gia có `first_seen_at = start_at + elapsed_time`, không bị mã này — [04 §2](04-thiet-ke-du-lieu.md)) |
 | `SPLIT_TOO_FAST` | review | Có km nhanh bất thường |
 | `MAX_SPEED` | review | Tốc độ tối đa bất thường |
 | `NO_WEARABLE` | review | Vượt ngưỡng km cần đồng hồ |
 | `DUPLICATE_OF:<id>` | trùng | Trùng thời gian với hoạt động khác (đã được tính) |
 | `DAILY_CAP` | thông tin | Một phần km vượt giới hạn ngày |
 | `OVERRIDE` | thông tin | Admin đã quyết định |
+| `MULTIPLIER` | thông tin | Ngày có hệ số ≠ 1; giá trị ở cột `multiplier`, nhãn sinh tự động (vd "Chủ nhật ×2"). Thay cho `SUNDAY_X2` trong mockup |
+| `PENDING_CHECKS` | thông tin | Đang chờ kiểm tra streams; được tính tạm, có thể bị rút lại ([09 §4](09-chong-gian-lan-va-truong-du-lieu.md)) |
 
 > Các mã chống gian lận bổ sung (`RETYPED`, `GEAR_IS_BIKE`, `POWER_METER`, `SPEED_IMPOSSIBLE`, `COPIED_ROUTE`, điểm rủi ro…) và cấu hình `anti_cheat` nằm ở [09](09-chong-gian-lan-va-truong-du-lieu.md). Trong thuật toán, chúng thêm bước B1b sau B1: luật cứng → `rejected`, điểm rủi ro ≥ ngưỡng → `review`.
 
