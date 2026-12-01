@@ -1,9 +1,9 @@
-import { SELF } from "cloudflare:test";
+import { env, SELF } from "cloudflare:test";
 import { healthResponseSchema } from "@shared/health";
 import { describe, expect, it } from "vitest";
 
-describe("GET /api/health", () => {
-	it("returns { ok: true } with 200 JSON response", async () => {
+describe("Worker runtime & routing boundaries (integration)", () => {
+	it("GET /api/health returns { ok: true } with 200 JSON response", async () => {
 		const res = await SELF.fetch("http://localhost/api/health");
 
 		expect(res.status).toBe(200);
@@ -13,9 +13,33 @@ describe("GET /api/health", () => {
 		expect(healthResponseSchema.parse(body)).toEqual({ ok: true });
 	});
 
-	it("returns 404 for unknown API routes", async () => {
-		const res = await SELF.fetch("http://localhost/api/unknown-route");
+	it.each([
+		"/api/unknown-route",
+		"/auth/unknown-route",
+		"/webhooks/unknown-route",
+	])("routes %s to Worker first (404, not SPA HTML)", async (path) => {
+		const res = await SELF.fetch(`http://localhost${path}`);
 
 		expect(res.status).toBe(404);
+		expect(res.headers.get("content-type") ?? "").not.toContain("text/html");
+	});
+
+	it.each(["/", "/leaderboard"])(
+		"serves SPA HTML fallback for client route %s via ASSETS binding",
+		async (path) => {
+			expect(env.ASSETS).toBeDefined();
+			const res = await env.ASSETS?.fetch(`http://localhost${path}`);
+
+			expect(res?.status).toBe(200);
+			expect(res?.headers.get("content-type")).toContain("text/html");
+		},
+	);
+
+	it("binds D1 database and configured vars in Worker env", async () => {
+		const row = await env.DB.prepare("SELECT 1 AS ok").first<{ ok: number }>();
+
+		expect(row).toEqual({ ok: 1 });
+		expect(env.APP_URL).toBe("https://race.tenclb.vn");
+		expect(env.DEFAULT_TZ).toBe("Asia/Ho_Chi_Minh");
 	});
 });

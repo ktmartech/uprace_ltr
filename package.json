@@ -16,6 +16,7 @@
 		"typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json",
 		"pretest": "pnpm run ensure:public",
 		"test": "vitest run",
+		"test:unit": "pnpm run ensure:public && vitest run test/unit",
 		"test:watch": "vitest",
 		"deploy": "pnpm run ensure:public && wrangler deploy"
 	},
