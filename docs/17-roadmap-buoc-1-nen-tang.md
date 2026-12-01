@@ -92,6 +92,7 @@ flowchart LR
   T3 --> T6[T1.6 Session]
   T2 --> T5[T1.5 Mã hoá token]
   T5 --> T7[T1.7 Strava client]
+  T3 --> T7
   T4 --> T8[T1.8 OAuth login]
   T6 --> T8
   T7 --> T8
@@ -178,12 +179,12 @@ flowchart LR
 
 ### T1.7 — Strava client (1 ngày)
 
-- [ ] `src/strava/client.ts`: lớp/hàm bọc `fetch` tới `https://www.strava.com/api/v3` và `/oauth/token`; `getAccessToken(userId)` tự **refresh khi `expires_at < now + 300`** và **luôn lưu refresh_token mới** (mã hoá).
-- [ ] Chống refresh song song: so sánh-và-ghi (CAS) trên `strava_tokens.updated_at` (`UPDATE … WHERE user_id=? AND updated_at=?`, kiểm `changes`); thua cuộc thì đọc lại token mới. (Chọn CAS thay vì DO `StravaGate` cho Sprint 1; xem mục 8.)
-- [ ] Đọc `X-RateLimit-Limit` / `X-RateLimit-Usage` từ mỗi response, trả kèm kết quả để lưu sau (sprint 2–4); hàm `isNearLimit(usage)` ngưỡng 80% ([04 rule](../.agents/rules/04-strava-integration.md)).
-- [ ] Retry: 5xx và lỗi mạng retry tối đa 3 lần backoff luỹ thừa + jitter; **429 không retry ngay** — ném `RateLimitedError` để nơi gọi hoãn.
-- [ ] 401: refresh đúng 1 lần rồi thử lại; vẫn 401 → đánh dấu user cần kết nối lại (`reauth_required`; nếu schema chưa có cột, dùng `status`/trường phù hợp và ghi vào mục 8).
-- [ ] Định nghĩa interface `ActivitySource` (chỉ kiểu, chưa cài đặt đầy đủ) để sau này thêm nguồn khác ([04 rule](../.agents/rules/04-strava-integration.md)).
+- [x] `src/strava/client.ts`: lớp/hàm bọc `fetch` tới `https://www.strava.com/api/v3` và `/oauth/token`; `getAccessToken(userId)` tự **refresh khi `expires_at < now + 300`** và **luôn lưu refresh_token mới** (mã hoá).
+- [x] Chống refresh song song: so sánh-và-ghi (CAS) trên `strava_tokens.updated_at` (`UPDATE … WHERE user_id=? AND updated_at=?`, kiểm `changes`); thua cuộc thì đọc lại token mới. (Chọn CAS thay vì DO `StravaGate` cho Sprint 1; xem mục 8.)
+- [x] Đọc `X-RateLimit-Limit` / `X-RateLimit-Usage` từ mỗi response, trả kèm kết quả để lưu sau (sprint 2–4); hàm `isNearLimit(usage)` ngưỡng 80% ([04 rule](../.agents/rules/04-strava-integration.md)).
+- [x] Retry: 5xx và lỗi mạng retry tối đa 3 lần backoff luỹ thừa + jitter; **429 không retry ngay** — ném `RateLimitedError` để nơi gọi hoãn.
+- [x] 401: refresh đúng 1 lần rồi thử lại; vẫn 401 → đánh dấu user cần kết nối lại (`reauth_required`; nếu schema chưa có cột, dùng `status`/trường phù hợp và ghi vào mục 8).
+- [x] Định nghĩa interface `ActivitySource` (chỉ kiểu, chưa cài đặt đầy đủ) để sau này thêm nguồn khác ([04 rule](../.agents/rules/04-strava-integration.md)).
 - **Rules:** 04, 07 · **Skills:** `api-integration`, `api-rate-limit-handler`, `error-handling-patterns`, `vitest-skill`
 - **Done khi** test (dùng `fetchMock` của pool-workers, không gọi Strava thật) xanh cho: token còn hạn → không refresh; sắp hết hạn → refresh và lưu **refresh_token mới**; hai lời gọi đồng thời chỉ gây 1 lần refresh; 401 → refresh 1 lần rồi thành công; 401 hai lần → báo kết nối lại; 429 → `RateLimitedError` không retry; 503 → retry rồi thành công; header rate limit được parse; token không bao giờ xuất hiện trong log/lỗi.
 
@@ -290,6 +291,9 @@ flowchart LR
 6. **Domain:** dùng domain thật hay `workers.dev` tạm cho giai đoạn pilot — ảnh hưởng callback domain Strava và cookie.
 7. **Phạm vi UI sprint 1:** mức tối thiểu (nút + consent + `/me`) hay tái dùng mockup toàn bộ; đề xuất tối thiểu, UI đầy đủ từ Sprint 3.
 8. **Vitest pool-workers:** `@cloudflare/vitest-pool-workers@0.23.0` yêu cầu `vitest@^4.1.0` và đóng gói `workerd` tối đa `2026-08-22` (gói đã được Cloudflare đổi tên sang `@cloudflare/vitest-plugin`). T1.1 giữ `@cloudflare/vitest-pool-workers` theo rule 01/13 và đặt `miniflare.compatibilityDate = "2026-08-22"` trong `vitest.config.ts` (giữ `wrangler.jsonc` ở `2026-11-01`).
+9. **T1.7 — đánh dấu "cần kết nối lại":** chọn **xoá dòng `strava_tokens`** (không thêm cột `reauth_required`). Không có token = phải đăng nhập Strava lại; `/api/me` (T1.9) suy ra `scope_ok=false`. Xoá có CAS theo `updated_at` khi refresh bị từ chối, để không xoá token vừa được tiến trình khác làm mới.
+10. **T1.7 — mock Strava trong test:** `fetchMock` đã bị bỏ khỏi `@cloudflare/vitest-pool-workers@0.23`; `StravaClient` nhận `fetch`, `now`, `sleep`, `random` qua tham số (dependency injection) và test truyền bản giả. Không gọi Strava thật.
+11. **T1.7 — mã lỗi mới:** thêm `STRAVA_REAUTH_REQUIRED` (401) và `UPSTREAM_ERROR` (502, kèm `upstreamStatus`) vào `shared/errors.ts`. Chống refresh song song = single-flight trong isolate + CAS `updated_at` (giá trị mới `max(now, cũ+1)`) giữa các isolate.
 
 ## 9. Bàn giao sang Sprint 2
 

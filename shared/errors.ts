@@ -8,6 +8,9 @@ export const ERROR_CODES = [
 	"CONFIG_ERROR",
 	"RATE_LIMITED",
 	"INTERNAL",
+	// T1.7 — Strava client
+	"STRAVA_REAUTH_REQUIRED",
+	"UPSTREAM_ERROR",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
