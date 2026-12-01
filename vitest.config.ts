@@ -1,34 +1,62 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { cloudflareTest } from "@cloudflare/vitest-pool-workers";
+import {
+	cloudflareTest,
+	readD1Migrations,
+} from "@cloudflare/vitest-pool-workers";
 import { defineConfig } from "vitest/config";
 
-export default defineConfig({
-	plugins: [
-		cloudflareTest({
-			wrangler: {
-				configPath: "./wrangler.jsonc",
-			},
-			// @cloudflare/vitest-pool-workers@0.23.0 đóng gói workerd hỗ trợ tối đa 2026-08-22.
-			// Khai báo bindings giả lập cố định để test chạy độc lập trên CI (không phụ thuộc .dev.vars).
-			miniflare: {
-				compatibilityDate: "2026-08-22",
-				bindings: {
-					STRAVA_CLIENT_ID: "test-strava-client-id",
-					STRAVA_CLIENT_SECRET: "test-strava-client-secret",
-					STRAVA_VERIFY_TOKEN: "test-strava-verify-token",
-					SESSION_SECRET: "test-session-secret-for-vitest",
-					// 32 byte 0x00 ở dạng base64 chuẩn
-					TOKEN_ENC_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+export default defineConfig(async () => {
+	const migrationsPath = fileURLToPath(
+		new URL("./migrations", import.meta.url),
+	);
+	const migrations = await readD1Migrations(migrationsPath);
+	const schemaSql = readFileSync(
+		fileURLToPath(new URL("./docs/schema.sql", import.meta.url)),
+		"utf8",
+	);
+	const migrationSql = readFileSync(
+		fileURLToPath(new URL("./migrations/0001_init.sql", import.meta.url)),
+		"utf8",
+	);
+	const devSeedSql = readFileSync(
+		fileURLToPath(new URL("./seed/dev.sql", import.meta.url)),
+		"utf8",
+	);
+
+	return {
+		plugins: [
+			cloudflareTest({
+				wrangler: {
+					configPath: "./wrangler.jsonc",
 				},
+				// @cloudflare/vitest-pool-workers@0.23.0 đóng gói workerd hỗ trợ tối đa 2026-08-22.
+				// Khai báo bindings giả lập cố định + D1 migrations để test chạy độc lập trên CI.
+				miniflare: {
+					compatibilityDate: "2026-08-22",
+					bindings: {
+						STRAVA_CLIENT_ID: "test-strava-client-id",
+						STRAVA_CLIENT_SECRET: "test-strava-client-secret",
+						STRAVA_VERIFY_TOKEN: "test-strava-verify-token",
+						SESSION_SECRET: "test-session-secret-for-vitest",
+						// 32 byte 0x00 ở dạng base64 chuẩn
+						TOKEN_ENC_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+						TEST_MIGRATIONS: migrations,
+						SCHEMA_SQL: schemaSql,
+						MIGRATION_SQL: migrationSql,
+						DEV_SEED_SQL: devSeedSql,
+					},
+				},
+			}),
+		],
+		resolve: {
+			alias: {
+				"@shared": fileURLToPath(new URL("./shared", import.meta.url)),
 			},
-		}),
-	],
-	resolve: {
-		alias: {
-			"@shared": fileURLToPath(new URL("./shared", import.meta.url)),
 		},
-	},
-	test: {
-		include: ["test/**/*.test.ts"],
-	},
+		test: {
+			include: ["test/**/*.test.ts"],
+			setupFiles: ["./test/apply-migrations.ts"],
+		},
+	};
 });

@@ -283,3 +283,17 @@ CREATE TABLE audit_logs (
   payload_json   TEXT,              -- trạng thái trước/sau, lý do công khai, mã lý do
   created_at     INTEGER NOT NULL DEFAULT (unixepoch())
 );
+CREATE INDEX idx_audit_event_created ON audit_logs(event_id, created_at DESC);
+
+-- audit_logs bất biến: chỉ INSERT, chặn UPDATE/DELETE ở tầng DB (rule 03, docs/15 §5)
+CREATE TRIGGER trg_audit_logs_no_update
+BEFORE UPDATE ON audit_logs
+BEGIN
+  SELECT RAISE(ABORT, 'audit_logs is append-only: UPDATE is prohibited');
+END;
+
+CREATE TRIGGER trg_audit_logs_no_delete
+BEFORE DELETE ON audit_logs
+BEGIN
+  SELECT RAISE(ABORT, 'audit_logs is append-only: DELETE is prohibited');
+END;
