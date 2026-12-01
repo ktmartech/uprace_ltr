@@ -169,10 +169,10 @@ flowchart LR
 
 ### T1.6 — Session & phân quyền (0,5 ngày)
 
-- [ ] `src/auth/session.ts`: `createSession(userId)` (id 32 byte base64url, hết hạn 30 ngày, ghi bảng `sessions`); `getSession`; `destroySession`.
-- [ ] Cookie `sid`: `HttpOnly; Secure; SameSite=Lax; Path=/`; `Secure` bỏ khi chạy `localhost` HTTP (dev) bằng cờ cấu hình.
-- [ ] Middleware `requireAuth` (nạp user, kiểm `status='active'`), `requireAdmin` (`role='admin'`), `optionalAuth` (khách).
-- [ ] Dọn session hết hạn: chuẩn bị hàm cho cron (sprint 4), tạm thời bỏ qua session hết hạn khi đọc.
+- [x] `src/auth/session.ts`: `createSession(userId)` (id 32 byte base64url, hết hạn 30 ngày, ghi bảng `sessions`); `getSession`; `destroySession`.
+- [x] Cookie `sid`: `HttpOnly; Secure; SameSite=Lax; Path=/`; `Secure` bỏ khi chạy `localhost` HTTP (dev) bằng cờ cấu hình (`COOKIE_SECURE` hoặc tự suy từ `APP_URL` localhost HTTP).
+- [x] Middleware `requireAuth` (nạp user, kiểm `status='active'`), `requireAdmin` (`role='admin'`), `optionalAuth` (khách).
+- [x] Dọn session hết hạn: chuẩn bị hàm cho cron (`purgeExpiredSessions`, sprint 4), tạm thời bỏ qua session hết hạn khi đọc.
 - **Rules:** 07, 12 · **Skills:** `auth-implementation-patterns`, `backend-security-coder`, `testing-patterns`
 - **Done khi** test xanh: tạo → đọc được; hết hạn → bị từ chối; sau logout cookie vô hiệu; user `revoked/banned` bị từ chối; `requireAdmin` chặn `member` (403 `FORBIDDEN`); cookie có đủ cờ HttpOnly/SameSite/(Secure ở prod).
 
