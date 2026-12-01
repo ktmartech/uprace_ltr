@@ -62,6 +62,26 @@ export const sportsMapSchema = z
 	})
 	.refine((m) => Object.values(m).some((g) => g.enabled), {
 		error: "At least one sport group must have enabled = true",
+	})
+	.superRefine((m, ctx) => {
+		const seenEnabledTypes = new Map<string, string>();
+		for (const [groupKey, group] of Object.entries(m)) {
+			if (!group.enabled) continue;
+			for (let i = 0; i < group.sport_types.length; i++) {
+				const st = group.sport_types[i];
+				if (!st) continue;
+				const prevGroup = seenEnabledTypes.get(st);
+				if (prevGroup !== undefined) {
+					ctx.addIssue({
+						code: "custom",
+						path: [groupKey, "sport_types", i],
+						message: `sport_type '${st}' is already enabled in group '${prevGroup}'`,
+					});
+				} else {
+					seenEnabledTypes.set(st, groupKey);
+				}
+			}
+		}
 	});
 
 export const paceBasisSchema = z.enum(["moving_time", "elapsed_time"]);

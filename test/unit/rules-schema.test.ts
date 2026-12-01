@@ -210,7 +210,7 @@ describe("rulesSchema & parseRules (T2.0 / T2.1, docs/06 §2 & docs/09 §10)", (
 		},
 	);
 
-	it("rejects sport with empty sport_types or when all sports have enabled = false", () => {
+	it("rejects sport with empty sport_types, all sports disabled, or duplicate sport_type across enabled groups", () => {
 		const emptyTypes = cloneRules();
 		(
 			(emptyTypes.sports as Record<string, unknown>).run as Record<
@@ -228,6 +228,43 @@ describe("rulesSchema & parseRules (T2.0 / T2.1, docs/06 §2 & docs/09 §10)", (
 			>
 		).enabled = false;
 		expect(rulesSchema.safeParse(noneEnabled).success).toBe(false);
+
+		const overlapEnabled = cloneRules();
+		(overlapEnabled.sports as Record<string, unknown>).trail = {
+			sport_types: ["TrailRun"],
+			enabled: true,
+			pace_min_s: 240,
+			pace_max_s: 1200,
+			min_distance_km: 2,
+		};
+		expect(() => parseRules(overlapEnabled)).toThrow(
+			/sports\.trail\.sport_types\.0/,
+		);
+	});
+
+	it("rejects reversed risk thresholds in anti_cheat and suspicion", () => {
+		const badAntiCheat = cloneRules();
+		(badAntiCheat.anti_cheat as Record<string, unknown>).risk_review_threshold =
+			60;
+		(
+			badAntiCheat.anti_cheat as Record<string, unknown>
+		).risk_priority_threshold = 50;
+		expect(() => parseRules(badAntiCheat)).toThrow(
+			/anti_cheat\.risk_priority_threshold/,
+		);
+
+		const badSuspicion = cloneRules();
+		badSuspicion.suspicion = {
+			enabled: true,
+			watch_at: 60,
+			suspect_at: 60,
+			decay_half_life_days: 7,
+			action_on_suspect: "flag_only",
+			notify_admin: true,
+			keep_syncing_when_blocked: true,
+			public_display: "badge",
+		};
+		expect(() => parseRules(badSuspicion)).toThrow(/suspicion\.suspect_at/);
 	});
 
 	it("rejects finish.min_km missing default and unknown extra fields", () => {
