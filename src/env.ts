@@ -15,6 +15,7 @@ interface EnvSnapshot {
 	readonly TOKEN_ENC_KEY: unknown;
 	readonly APP_URL: unknown;
 	readonly DEFAULT_TZ: unknown;
+	readonly COOKIE_SECURE: unknown;
 	readonly ADMIN_ATHLETE_IDS: unknown;
 	readonly DB: unknown;
 	readonly config: EnvConfig;
@@ -34,6 +35,7 @@ function isSameEnvSnapshot(
 		snapshot.TOKEN_ENC_KEY === raw.TOKEN_ENC_KEY &&
 		snapshot.APP_URL === raw.APP_URL &&
 		snapshot.DEFAULT_TZ === raw.DEFAULT_TZ &&
+		snapshot.COOKIE_SECURE === raw.COOKIE_SECURE &&
 		snapshot.ADMIN_ATHLETE_IDS === raw.ADMIN_ATHLETE_IDS &&
 		snapshot.DB === raw.DB
 	);
@@ -103,6 +105,7 @@ export function validateEnvOnce(rawEnv: unknown): EnvValidationResult {
 		TOKEN_ENC_KEY: record.TOKEN_ENC_KEY,
 		APP_URL: record.APP_URL,
 		DEFAULT_TZ: record.DEFAULT_TZ,
+		COOKIE_SECURE: record.COOKIE_SECURE,
 		ADMIN_ATHLETE_IDS: record.ADMIN_ATHLETE_IDS,
 		DB: record.DB,
 		config: parsed.data,

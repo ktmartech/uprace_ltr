@@ -89,7 +89,8 @@ export const envSchema = z.object({
 		.min(1, { error: "Must not be empty" })
 		.refine(isValidIanaTimeZone, { error: "Must be a valid IANA timezone" }),
 
-	// Tuỳ chọn (T1.8 khởi tạo admin theo athlete id)
+	// Tuỳ chọn (T1.6 cờ Secure cookie cho localhost HTTP; T1.8 khởi tạo admin theo athlete id)
+	COOKIE_SECURE: z.enum(["true", "false"]).optional(),
 	ADMIN_ATHLETE_IDS: z.string().optional(),
 });
 

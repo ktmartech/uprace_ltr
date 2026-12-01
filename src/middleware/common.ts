@@ -15,11 +15,15 @@ import {
 	secureHeaders,
 } from "hono/secure-headers";
 import { z } from "zod";
+import type { AuthUser } from "../auth/session";
 import type { Env } from "../env";
 
 export interface AppVariables
 	extends RequestIdVariables,
-		SecureHeadersVariables {}
+		SecureHeadersVariables {
+	user?: AuthUser;
+	sessionId?: string;
+}
 
 export interface AppEnvConfig {
 	Bindings: Env;

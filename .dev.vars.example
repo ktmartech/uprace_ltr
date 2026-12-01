@@ -18,4 +18,5 @@ TOKEN_ENC_KEY=
 
 # Tuỳ chọn ghi đè khi chạy cục bộ:
 # APP_URL=http://localhost:8787
+# COOKIE_SECURE=false
 # ADMIN_ATHLETE_IDS=123456,789012
