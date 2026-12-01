@@ -16,7 +16,9 @@ SESSION_SECRET=
 # Hoặc Node: node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
 TOKEN_ENC_KEY=
 
-# Tuỳ chọn ghi đè khi chạy cục bộ:
-# APP_URL=http://localhost:8787
+# Tuỳ chọn khi chạy cục bộ:
+# KHÔNG đặt APP_URL ở đây: vitest cũng đọc .dev.vars và test giả định APP_URL prod.
+# `pnpm dev` đã tự truyền APP_URL=http://localhost:8787 (--var).
 # COOKIE_SECURE=false
+# Strava athlete id (số trong strava.com/athletes/<id>) được làm admin khi đăng nhập
 # ADMIN_ATHLETE_IDS=123456,789012

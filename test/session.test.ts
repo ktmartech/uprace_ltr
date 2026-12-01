@@ -3,13 +3,11 @@ import { errorResponseSchema } from "@shared/errors";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	buildSessionCookieOptions,
-	clearSessionCookie,
 	createSession,
 	destroySession,
 	getSession,
 	optionalAuth,
 	purgeExpiredSessions,
-	readSessionIdFromCookie,
 	requireAdmin,
 	requireAuth,
 	SESSION_TTL_SECONDS,
@@ -59,14 +57,7 @@ function buildAuthTestApp() {
 		return c.json({ sessionId: session.id });
 	});
 
-	app.post("/auth/logout", optionalAuth, async (c) => {
-		const sid = c.get("sessionId") ?? (await readSessionIdFromCookie(c));
-		if (sid) {
-			await destroySession(c.env.DB, sid);
-		}
-		clearSessionCookie(c);
-		return c.json({ ok: true });
-	});
+	// POST /auth/logout: dùng route thật của T1.8 (src/auth/oauth.ts).
 
 	app.get("/api/me-test", requireAuth, (c) => {
 		const user = c.get("user");
@@ -290,7 +281,7 @@ describe("T1.6 Auth & RBAC middlewares: requireAuth, requireAdmin, optionalAuth,
 			},
 			env,
 		);
-		expect(logoutRes.status).toBe(200);
+		expect(logoutRes.status).toBe(204);
 		expect(logoutRes.headers.get("set-cookie")).toContain("Max-Age=0");
 
 		// Replaying old signed cookie after logout must fail with 401 UNAUTHENTICATED

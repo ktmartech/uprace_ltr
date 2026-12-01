@@ -12,7 +12,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 
 describe("shared/errors (unit)", () => {
-	it("defines all 7 initial standard error codes", () => {
+	it("defines the standard error codes (7 initial + 2 Strava client + 1 OAuth)", () => {
 		expect(ERROR_CODES).toEqual([
 			"UNAUTHENTICATED",
 			"FORBIDDEN",
@@ -21,6 +21,9 @@ describe("shared/errors (unit)", () => {
 			"CONFIG_ERROR",
 			"RATE_LIMITED",
 			"INTERNAL",
+			"STRAVA_REAUTH_REQUIRED",
+			"UPSTREAM_ERROR",
+			"OAUTH_STATE_INVALID",
 		]);
 	});
 
