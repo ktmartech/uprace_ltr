@@ -27,6 +27,10 @@ export default defineConfig(async () => {
 		fileURLToPath(new URL("./seed/dev.sql", import.meta.url)),
 		"utf8",
 	);
+	const pilotEventJson = readFileSync(
+		fileURLToPath(new URL("./events/pilot.json", import.meta.url)),
+		"utf8",
+	);
 
 	return {
 		plugins: [
@@ -51,6 +55,7 @@ export default defineConfig(async () => {
 						SCHEMA_SQL: schemaSql,
 						MIGRATION_SQL: migrationSql,
 						DEV_SEED_SQL: devSeedSql,
+						PILOT_EVENT_JSON: pilotEventJson,
 						STATIC_HEADERS: staticHeaders,
 					},
 				},

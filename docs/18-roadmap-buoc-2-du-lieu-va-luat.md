@@ -122,11 +122,11 @@ Phần chậm nhất ở Sprint 1 là chờ thao tác tay (Strava, Cloudflare, G
 
 ### T2.0 — Chuẩn bị, dọn việc Sprint 1, sự kiện pilot (0,5 ngày)
 
-- [ ] Merge PR #3 → #1 → #2 (đổi base sang `main` sau mỗi lần), bật branch protection + environment `production-migrations` có reviewer **trước** khi merge #2; duyệt job migration lần đầu (no-op) để xác nhận deploy qua CI.
-- [ ] Roll token `uprace-ci` (cập nhật `CLOUDFLARE_API_TOKEN`), roll Client Secret Strava (cập nhật Worker secret + `.dev.vars`), chuyển bản sao lưu secret prod vào trình quản lý mật khẩu.
-- [ ] Nâng athlete capacity app Strava (302438, prod) lên 10; tạo **app Strava dev riêng** bằng tài khoản Strava thứ hai, callback domain `localhost`, lưu client id/secret vào `.dev.vars` (mục 8 ý 5).
-- [ ] Script `pnpm event:create -- --file events/pilot.json [--remote]`: đọc JSON, **validate bằng schema `rules_json` của T2.1**, chèn `events` (+ `teams` nếu có); `pnpm event:join -- --event <slug> --athlete <id> [--team <tên>] [--remote]` chèn `event_participants`. Dùng `wrangler d1 execute` với tham số đã escape — không nối chuỗi giá trị vào SQL từ input chưa kiểm.
-- [ ] `events/pilot.json`: sự kiện pilot (chạy bộ, `Asia/Ho_Chi_Minh`, luật mặc định [06 §2](06-rule-engine.md)).
+- [ ] Merge PR #3 → #1 → #2 (đổi base sang `main` sau mỗi lần), bật branch protection + environment `production-migrations` có reviewer **trước** khi merge #2; duyệt job migration lần đầu (no-op) để xác nhận deploy qua CI. *(2026-12-01: PR #3 và #1 đã squash-merge vào `main`; PR #2 đã rebase lên `main`, CI xanh run `46598067378`, PR #4 đã rebase — chờ tài khoản owner `ktmartech` bật branch protection + reviewer `production-migrations` rồi merge #2 → #4.)*
+- [ ] Roll token `uprace-ci` (cập nhật `CLOUDFLARE_API_TOKEN`), roll Client Secret Strava (cập nhật Worker secret + `.dev.vars`), chuyển bản sao lưu secret prod vào trình quản lý mật khẩu. *(Chờ thao tác tay trên dashboard Cloudflare/Strava và xoá `~/clb-race-PROD-secrets.txt`.)*
+- [ ] Nâng athlete capacity app Strava (302438, prod) lên 10; tạo **app Strava dev riêng** bằng tài khoản Strava thứ hai, callback domain `localhost`, lưu client id/secret vào `.dev.vars` (mục 8 ý 5). *(Chờ thao tác tay trên Strava.)*
+- [x] Script `pnpm event:create -- --file events/pilot.json [--remote]`: đọc JSON, **validate bằng schema `rules_json` của T2.1**, chèn `events` (+ `teams` nếu có); `pnpm event:join -- --event <slug> --athlete <id> [--team <tên>] [--remote]` chèn `event_participants`. Dùng `wrangler d1 execute` với tham số đã escape — không nối chuỗi giá trị vào SQL từ input chưa kiểm. *(2026-12-01: `shared/rules.ts`, `shared/event-cli.ts`, `scripts/event-create.mjs`, `scripts/event-join.mjs`; xác nhận từ chối `rules_json` sai với mã thoát 1.)*
+- [x] `events/pilot.json`: sự kiện pilot (chạy bộ, `Asia/Ho_Chi_Minh`, luật mặc định [06 §2](06-rule-engine.md)). *(2026-12-01: `pilot-dec-2026` + 2 đội + participant đã nạp vào cả D1 local (`athlete 900001`) và D1 prod (`athlete 100341838`, `event_id=1`, `Đội Tia Chớp`).)*
 - **Rules:** 02, 03, 09 · **Skills:** `git-workflow-and-versioning`, `cloudflare-workers-expert`
 - **Done khi:** `main` có toàn bộ Sprint 1, CI xanh, deploy qua CI thành công; 2 secret đã roll và login prod vẫn chạy; sự kiện pilot + participant có trong D1 local và prod; script từ chối `rules_json` sai.
 

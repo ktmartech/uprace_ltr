@@ -47,6 +47,8 @@ Các khoá bắt buộc trong `.dev.vars`:
 ```bash
 pnpm db:migrate:local   # áp dụng migrations/0001_init.sql vào D1 local
 pnpm db:seed:local      # nạp 1 admin giả + 1 sự kiện mẫu từ seed/dev.sql (idempotent)
+pnpm event:create -- --file events/pilot.json                          # tạo/cập nhật sự kiện pilot (thêm --remote cho D1 prod)
+pnpm event:join -- --event pilot-dec-2026 --athlete 900001 --team "Đội Tia Chớp" # tham gia sự kiện theo Strava athlete id (thêm --remote cho prod)
 ```
 
 ### 5. Khởi chạy server phát triển
