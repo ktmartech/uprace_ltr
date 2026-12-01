@@ -1,6 +1,7 @@
 import { env } from "cloudflare:test";
 import { errorResponseSchema } from "@shared/errors";
 import { describe, expect, it } from "vitest";
+import { prepareAnonymizeUser } from "../src/auth/anonymize";
 import { decrypt } from "../src/auth/crypto";
 import {
 	hasActivityReadScope,
@@ -401,6 +402,59 @@ describe("GET /auth/strava/callback", () => {
 
 		expect((await findUser(revokedId))?.status).toBe("active");
 		expect((await findUser(bannedId))?.status).toBe("banned");
+	});
+
+	it("relinks an anonymized (revoked) athlete to the SAME users.id on re-login, restoring profile and keeping a ban [docs/18 §8 ý 14]", async () => {
+		const returningId = nextAthleteId();
+		const bannedReturningId = nextAthleteId();
+		const userIds: Record<number, number> = {};
+		for (const [athleteId, status] of [
+			[returningId, "active"],
+			[bannedReturningId, "banned"],
+		] as const) {
+			const row = await env.DB.prepare(
+				"INSERT INTO users (strava_athlete_id, firstname, display_name, status) VALUES (?, 'Cũ', ?, ?) RETURNING id",
+			)
+				.bind(athleteId, `U${athleteId}`, status)
+				.first<{ id: number }>();
+			const userId = row?.id ?? 0;
+			userIds[athleteId] = userId;
+			await (
+				await prepareAnonymizeUser(env.DB, {
+					userId,
+					stravaAthleteId: athleteId,
+					athleteHashKey: env.ATHLETE_HASH_KEY,
+					now: NOW - 100,
+				})
+			).run();
+		}
+		expect(await findUser(returningId)).toBeNull();
+
+		await login({
+			strava: fakeStrava({
+				id: returningId,
+				firstname: "Lan",
+				lastname: "Anh",
+			}),
+		});
+		await login({ strava: fakeStrava({ id: bannedReturningId }) });
+
+		const relinked = await findUser(returningId);
+		expect(relinked?.id).toBe(userIds[returningId]);
+		expect(relinked?.firstname).toBe("Lan");
+		expect(relinked?.display_name).toBe("Lan Anh");
+		expect(relinked?.status).toBe("active");
+
+		const bannedRelinked = await findUser(bannedReturningId);
+		expect(bannedRelinked?.id).toBe(userIds[bannedReturningId]);
+		expect(bannedRelinked?.status).toBe("banned");
+
+		const hashes = await env.DB.prepare(
+			"SELECT COUNT(*) AS n FROM users WHERE id IN (?, ?) AND strava_athlete_hash IS NOT NULL",
+		)
+			.bind(userIds[returningId], userIds[bannedReturningId])
+			.first<{ n: number }>();
+		expect(hashes?.n).toBe(0);
 	});
 
 	it("falls back to a safe display name and drops non-URL avatars / unknown sex", async () => {

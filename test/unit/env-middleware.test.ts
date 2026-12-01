@@ -20,6 +20,7 @@ function createTestEnv(
 		STRAVA_VERIFY_TOKEN: "SUPER_SECRET_VERIFY_VALUE_NEVER_LEAK",
 		SESSION_SECRET: "SUPER_SECRET_SESSION_VALUE_NEVER_LEAK",
 		TOKEN_ENC_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+		ATHLETE_HASH_KEY: "//////////////////////////////////////////8=",
 		APP_URL: "http://localhost:8787",
 		DEFAULT_TZ: "Asia/Ho_Chi_Minh",
 		...overrides,

@@ -6,6 +6,7 @@ import type { Env } from "../env";
 import type { AppEnvConfig } from "../middleware/common";
 import { runUserBackfill } from "../strava/backfill";
 import { StravaApiError, StravaClient } from "../strava/client";
+import { findAnonymizedUserId, prepareRelinkAnonymizedUser } from "./anonymize";
 import { constantTimeEqual, randomId } from "./crypto";
 import {
 	clearSessionCookie,
@@ -239,6 +240,16 @@ export function createAuthRoutes(opts: AuthRouteOptions = {}) {
 		)
 			.bind(athleteId)
 			.first<{ id: number; status: string }>();
+		// VĐV từng huỷ kết nối đã bị ẩn danh (athlete id gốc bị xoá): tìm lại qua HMAC để nối đúng users.id cũ
+		// → giữ lệnh chặn và lịch sử giải đã chốt, thay vì tạo tài khoản mới (docs/18 §8 ý 14).
+		const relinkUserId =
+			existingUser === null
+				? await findAnonymizedUserId(
+						c.env.DB,
+						athleteId,
+						c.env.ATHLETE_HASH_KEY,
+					)
+				: null;
 		const isFirstOrReconnectedLogin =
 			existingUser === null || existingUser.status === "revoked";
 
@@ -255,9 +266,18 @@ export function createAuthRoutes(opts: AuthRouteOptions = {}) {
 		const previous = await readSessionIdFromCookie(c);
 		const session = prepareSessionForAthlete(c.env.DB, athleteId, now());
 
-		// Một batch (D1 chạy như transaction): upsert user + token + đổi phiên — lỗi giữa chừng
+		// Một batch (D1 chạy như transaction): [nối lại tài khoản ẩn danh] + upsert user + token + đổi phiên — lỗi giữa chừng
 		// không để lại user thiếu token hay phiên mồ côi (rule 03).
 		await c.env.DB.batch([
+			...(relinkUserId !== null
+				? [
+						prepareRelinkAnonymizedUser(c.env.DB, {
+							userId: relinkUserId,
+							stravaAthleteId: athleteId,
+							displayName: displayNameOf(athlete.data),
+						}),
+					]
+				: []),
 			prepareUpsertUser(c.env.DB, athlete.data, isAdmin),
 			tokenStatement,
 			...(previous

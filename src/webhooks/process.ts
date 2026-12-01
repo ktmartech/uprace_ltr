@@ -17,6 +17,7 @@ import {
 	prepareSoftDelete,
 	prepareUpsertActivity,
 } from "../activities/repo";
+import { prepareAnonymizeUser } from "../auth/anonymize";
 import type { UserStatus } from "../auth/session";
 import type { Env } from "../env";
 import { evaluateUserAllEvents } from "../scoring/evaluate-user";
@@ -299,7 +300,15 @@ export async function processWebhookEvent(
 				};
 			}
 
-			// Xoá token + tiến độ backfill + lịch sử thay đổi + xoá cứng activities + đặt status='revoked' nguyên tử, sau đó chấm lại
+			// Nguyên tử: xoá token + tiến độ backfill + lịch sử thay đổi + xoá cứng activities + phiên đăng nhập,
+			// và ẩn danh `users` (xoá tên/ảnh/giới tính/athlete id gốc, giữ users.id) — Strava API Policy §7.4,
+			// docs/18 §8 ý 14. Kết quả giải đã chốt còn lại chỉ gắn với "VĐV đã rời #id".
+			const anonymizeUser = await prepareAnonymizeUser(db, {
+				userId: user.id,
+				stravaAthleteId: user.strava_athlete_id,
+				athleteHashKey: env.ATHLETE_HASH_KEY,
+				now,
+			});
 			await db.batch([
 				db
 					.prepare("DELETE FROM strava_tokens WHERE user_id = ?1")
@@ -309,11 +318,8 @@ export async function processWebhookEvent(
 					.bind(user.id),
 				prepareHardDeleteUserActivityChanges(db, user.id),
 				prepareHardDeleteUserActivities(db, user.id),
-				db
-					.prepare(
-						"UPDATE users SET status = 'revoked', updated_at = ?1 WHERE id = ?2",
-					)
-					.bind(now, user.id),
+				db.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(user.id),
+				anonymizeUser,
 			]);
 
 			await evaluateUserAllEvents(db, user.id, now);

@@ -108,6 +108,8 @@ export const envSchema = z.object({
 	STRAVA_VERIFY_TOKEN: nonEmptySecret,
 	SESSION_SECRET: nonEmptySecret,
 	TOKEN_ENC_KEY: tokenEncKeySchema,
+	// Khoá HMAC athlete id để nối lại tài khoản đã ẩn danh sau revoke (docs/18 §8 ý 14)
+	ATHLETE_HASH_KEY: tokenEncKeySchema,
 
 	// Vars cấu hình (wrangler.jsonc)
 	APP_URL: z

@@ -21,7 +21,7 @@ flowchart LR
 | **Durable Object `LeaderboardRoom`** | 1 instance/sự kiện (`idFromName(eventId)`). Giữ kết nối WebSocket (Hibernation API, không tốn phí khi nhàn rỗi), cache snapshot BXH, broadcast khi có thay đổi. Gói Free hỗ trợ DO loại SQLite. |
 | **Durable Object `StravaGate`** (tuỳ chọn) | 1 instance toàn cục: đếm rate limit từ header Strava, tuần tự hoá refresh token để tránh 2 request cùng refresh. Có thể bỏ ở MVP. |
 | **Cron Trigger** | Đối soát định kỳ, refresh snapshot, tự chuyển trạng thái sự kiện. |
-| **Secrets** | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_VERIFY_TOKEN`, `SESSION_SECRET`, `TOKEN_ENC_KEY`; `STRAVA_WEBHOOK_PATH_SECRET` (24–128 ký tự `[A-Za-z0-9_-]`, **bắt buộc trên prod**: webhook chỉ nhận ở `/webhooks/strava/<secret>`, sai path → `404`; thiếu → chỉ nhận `/webhooks/strava`, dùng cho dev). |
+| **Secrets** | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_VERIFY_TOKEN`, `SESSION_SECRET`, `TOKEN_ENC_KEY`, `ATHLETE_HASH_KEY` (32 byte base64, khoá HMAC athlete id để nối lại tài khoản đã ẩn danh sau revoke; **không đổi** sau khi đã có user revoke, đổi là mất khả năng nối lại); `STRAVA_WEBHOOK_PATH_SECRET` (24–128 ký tự `[A-Za-z0-9_-]`, **bắt buộc trên prod**: webhook chỉ nhận ở `/webhooks/strava/<secret>`, sai path → `404`; thiếu → chỉ nhận `/webhooks/strava`, dùng cho dev). |
 | **Vars tuỳ chọn** | `ADMIN_ATHLETE_IDS` (Strava athlete id phân tách dấu phẩy → `role='admin'` khi đăng nhập; không hạ quyền người không có trong danh sách), `COOKIE_SECURE` (`true`/`false`, mặc định tự suy từ `APP_URL`), `STRAVA_SUBSCRIPTION_ID` (id webhook subscription của app prod; thiếu → webhook `ignored`). |
 
 Frontend: React + Vite (SPA) build vào `public/`, Worker serve tĩnh. Có thể thay bằng Hono JSX SSR nếu muốn tối giản.

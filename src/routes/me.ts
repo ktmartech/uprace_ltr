@@ -1,5 +1,10 @@
 import { AppError } from "@shared/errors";
-import { type MeResponse, meResponseSchema, patchMeSchema } from "@shared/me";
+import {
+	CONSENT_VERSION,
+	type MeResponse,
+	meResponseSchema,
+	patchMeSchema,
+} from "@shared/me";
 import { type Context, Hono } from "hono";
 import { hasActivityReadScope } from "../auth/oauth";
 import { requireAuth } from "../auth/session";
@@ -13,6 +18,7 @@ interface MeRow {
 	sex: "M" | "F" | null;
 	role: "member" | "admin";
 	consent_at: number | null;
+	consent_version: number | null;
 	scope: string | null;
 }
 
@@ -20,7 +26,7 @@ interface MeRow {
 async function loadMe(db: D1Database, userId: number): Promise<MeResponse> {
 	const row = await db
 		.prepare(
-			`SELECT u.id, u.display_name, u.avatar_url, u.sex, u.role, u.consent_at, t.scope
+			`SELECT u.id, u.display_name, u.avatar_url, u.sex, u.role, u.consent_at, u.consent_version, t.scope
 			 FROM users u
 			 LEFT JOIN strava_tokens t ON t.user_id = u.id
 			 WHERE u.id = ?`,
@@ -38,7 +44,8 @@ async function loadMe(db: D1Database, userId: number): Promise<MeResponse> {
 		avatar_url: row.avatar_url,
 		sex: row.sex,
 		role: row.role,
-		consent_at: row.consent_at,
+		// Đồng ý bản consent cũ coi như chưa đồng ý → giao diện tự hỏi lại bản mới
+		consent_at: row.consent_version === CONSENT_VERSION ? row.consent_at : null,
 		scope_ok: row.scope !== null && hasActivityReadScope(row.scope),
 	});
 	if (!parsed.success) {
@@ -69,15 +76,18 @@ export function createMeRoutes() {
 		respondMe(c, await loadMe(c.env.DB, currentUserId(c))),
 	);
 
-	/** Ghi nhận đồng ý chia sẻ số liệu tổng hợp. Idempotent: lần sau giữ nguyên mốc đầu tiên. */
+	/**
+	 * Ghi nhận đồng ý bản consent hiện hành (kèm `consent_version` làm bằng chứng thoả thuận, Strava API Policy §7.4).
+	 * Idempotent trong cùng phiên bản: lần sau giữ nguyên mốc đầu tiên; đồng ý bản mới thì ghi mốc mới.
+	 */
 	routes.post("/consent", async (c) => {
 		const userId = currentUserId(c);
 		await c.env.DB.prepare(
 			`UPDATE users
-			 SET consent_at = unixepoch(), updated_at = unixepoch()
-			 WHERE id = ? AND consent_at IS NULL`,
+			 SET consent_at = unixepoch(), consent_version = ?1, updated_at = unixepoch()
+			 WHERE id = ?2 AND (consent_version IS NULL OR consent_version <> ?1)`,
 		)
-			.bind(userId)
+			.bind(CONSENT_VERSION, userId)
 			.run();
 		return respondMe(c, await loadMe(c.env.DB, userId));
 	});

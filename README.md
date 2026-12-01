@@ -110,6 +110,8 @@ pnpm exec wrangler secret put STRAVA_CLIENT_SECRET
 pnpm exec wrangler secret put STRAVA_VERIFY_TOKEN
 pnpm exec wrangler secret put SESSION_SECRET
 pnpm exec wrangler secret put TOKEN_ENC_KEY
+# Khoá HMAC athlete id (32 byte base64, sinh như TOKEN_ENC_KEY, KHÁC giá trị TOKEN_ENC_KEY, không đổi về sau):
+pnpm exec wrangler secret put ATHLETE_HASH_KEY
 # Đoạn bí mật trong path callback webhook (24–128 ký tự [A-Za-z0-9_-]), bắt buộc trên prod:
 pnpm exec wrangler secret put STRAVA_WEBHOOK_PATH_SECRET
 ```

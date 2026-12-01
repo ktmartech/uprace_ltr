@@ -41,6 +41,6 @@ Chi tiết + bảng mapping: `docs/05-tich-hop-strava.md` §4, `docs/09-chong-gi
 ## Tuân thủ điều khoản Strava — BẮT BUỘC
 - Cấm hiển thị dữ liệu Strava của user cho user khác (kể cả hoạt động public).
 - BXH chỉ số tổng hợp (km, số ngày); không bản đồ/tên hoạt động/ảnh; chỉ sau đăng nhập + consent.
-- Xoá dữ liệu khi revoke.
+- Xoá dữ liệu khi revoke (≤ 30 ngày, Policy §7.4): xoá dữ liệu Strava + ẩn danh `users`; chỉ giữ kết quả giải đã chốt ở dạng ẩn danh (xem rule 07).
 - Dùng asset brand chính thức: "Powered by Strava", nút "Connect with Strava", link "View on Strava".
 - Mọi truy cập nguồn hoạt động đi qua interface `ActivitySource` (để sau này thêm Garmin/GPX).

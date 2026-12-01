@@ -16,6 +16,9 @@ SESSION_SECRET=
 # Hoặc Node: node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
 TOKEN_ENC_KEY=
 
+# Khoá HMAC athlete id (ẩn danh khi revoke) — base64 32 byte, KHÁC TOKEN_ENC_KEY
+ATHLETE_HASH_KEY=
+
 # Tuỳ chọn khi chạy cục bộ:
 # KHÔNG đặt APP_URL ở đây: vitest cũng đọc .dev.vars và test giả định APP_URL prod.
 # `pnpm dev` đã tự truyền APP_URL=http://localhost:8787 (--var).

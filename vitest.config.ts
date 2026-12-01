@@ -51,6 +51,8 @@ export default defineConfig(async () => {
 						SESSION_SECRET: "test-session-secret-for-vitest",
 						// 32 byte 0x00 ở dạng base64 chuẩn
 						TOKEN_ENC_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+						// 32 byte 0xFF — khác TOKEN_ENC_KEY để test bắt nhầm khoá
+						ATHLETE_HASH_KEY: "//////////////////////////////////////////8=",
 						TEST_MIGRATIONS: migrations,
 						SCHEMA_SQL: schemaSql,
 						MIGRATION_SQL: migrationSql,

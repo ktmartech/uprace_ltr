@@ -40,7 +40,7 @@ const TOKEN_PATTERNS: { rule: string; re: RegExp }[] = [
  * code như `client_secret: this.clientSecret` không phải secret.
  */
 const SECRET_NAMES =
-	"STRAVA_CLIENT_SECRET|STRAVA_VERIFY_TOKEN|SESSION_SECRET|TOKEN_ENC_KEY|CLOUDFLARE_API_TOKEN|client_secret|refresh_token|access_token";
+	"STRAVA_CLIENT_SECRET|STRAVA_VERIFY_TOKEN|STRAVA_WEBHOOK_PATH_SECRET|ATHLETE_HASH_KEY|SESSION_SECRET|TOKEN_ENC_KEY|CLOUDFLARE_API_TOKEN|client_secret|refresh_token|access_token";
 const QUOTED_ASSIGNMENT = new RegExp(
 	String.raw`\b(${SECRET_NAMES})\b["']?\s*[:=]\s*(["'\`])([A-Za-z0-9+/_\-.=]{16,})\2`,
 	"gi",

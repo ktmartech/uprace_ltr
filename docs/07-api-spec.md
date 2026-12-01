@@ -9,8 +9,8 @@ Base: `https://race.tenclb.vn`. JSON. Xác thực bằng cookie `sid`. Lỗi: `{
 | GET | `/auth/strava` | Redirect sang Strava (set cookie `oauth_state`). |
 | GET | `/auth/strava/callback` | Kiểm `state` (sai/thiếu → 400 `OAUTH_STATE_INVALID`) và `scope`; đổi code → token, upsert user, lưu token mã hoá, tạo session mới, redirect `/`. Từ chối quyền → redirect `/?auth_error=access_denied`; thiếu `activity:read*` → `/?auth_error=scope_missing` (không tạo user/session). Backfill (waitUntil) thêm ở Sprint 2. |
 | POST | `/auth/logout` | Xoá session phía server + cookie `sid`. `204`. Chặn CSRF. |
-| GET | `/api/me` | `{ id, display_name, avatar_url, sex, role, scope_ok, consent_at }` — đúng 7 trường (`meResponseSchema` strict trong `shared/me.ts`), `Cache-Control: private, no-store`. `scope_ok` = có token Strava với `activity:read*`. Khách → 401. |
-| POST | `/api/me/consent` | Ghi nhận đồng ý tham gia BXH; idempotent (giữ mốc `consent_at` đầu tiên). Trả hồ sơ như `GET /api/me`. Nội dung hộp thoại: `CONSENT_COPY_VI`. |
+| GET | `/api/me` | `{ id, display_name, avatar_url, sex, role, scope_ok, consent_at }` — đúng 7 trường (`meResponseSchema` strict trong `shared/me.ts`), `Cache-Control: private, no-store`. `scope_ok` = có token Strava với `activity:read*`. `consent_at` = `null` khi chưa đồng ý **hoặc** đã đồng ý bản cũ (`users.consent_version` ≠ `CONSENT_VERSION`) → giao diện tự hỏi lại. Khách → 401. |
+| POST | `/api/me/consent` | Ghi nhận đồng ý bản consent hiện hành (`consent_version = CONSENT_VERSION`); idempotent trong cùng phiên bản (giữ mốc `consent_at` đầu tiên), đồng ý bản mới thì ghi mốc mới. Trả hồ sơ như `GET /api/me`. Nội dung hộp thoại: `CONSENT_COPY_VI`. |
 | PATCH | `/api/me` | Body `{ display_name?, sex? }`, trường lạ → 400. `display_name` 2–40 ký tự, chuẩn hoá khoảng trắng/NFC, chặn ký tự điều khiển/vô hình. `sex` (`M`/`F`) chỉ đặt được khi Strava không có, ngược lại 400. |
 | DELETE | `/api/me` | Xoá tài khoản + deauthorize Strava (`POST https://www.strava.com/oauth/deauthorize`). **Sprint 4** — hiện trả `501 NOT_IMPLEMENTED`. |
 
