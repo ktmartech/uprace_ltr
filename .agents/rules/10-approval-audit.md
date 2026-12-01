@@ -27,7 +27,7 @@ Tham chiếu: `docs/15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md`.
 Xuất bản/gỡ xuất bản, nhân bản, sửa thông tin/luật, xuất CSV.
 
 ## API
-- Thiếu `reason` → `400 { "error": "REASON_REQUIRED", "min_length": 10 }`.
+- Thiếu/ngắn `reason` → `400 { "error": { "code": "REASON_REQUIRED", "message": "..." } }` (định dạng lỗi chung; tối thiểu = `REASON_MIN_LENGTH` trong `shared/`).
 - BR-20: admin xử lý kháng nghị phải khác admin đã chặn.
 - BR-15: sau Finalize, webhook không đổi kết quả; chỉ admin mở khoá.
 

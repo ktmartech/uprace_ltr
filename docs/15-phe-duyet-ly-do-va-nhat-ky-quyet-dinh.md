@@ -80,7 +80,7 @@ Quy tắc:
 
 ## 6. Hợp đồng API
 
-- Mọi endpoint ở §2 nhận `reason` (hoặc `note`) bắt buộc trong body. Thiếu hoặc quá ngắn → `400 { "error": "REASON_REQUIRED", "min_length": 10 }`.
+- Mọi endpoint ở §2 nhận `reason` (hoặc `note`) bắt buộc trong body. Thiếu, rỗng hoặc quá ngắn (< `REASON_MIN_LENGTH` = 10 ký tự sau `trim()`) → `400 { "error": { "code": "REASON_REQUIRED", "message": "..." } }` — dùng định dạng lỗi chung ở [07](07-api-spec.md).
 - Thao tác và ghi `audit_logs` nằm **trong cùng một giao dịch** (D1 batch): không có trường hợp đổi trạng thái mà thiếu nhật ký.
 - `GET /api/admin/events/:id/audit-log?action=&actor=&target=&cursor=` trả nhật ký quyết định của một sự kiện, mới nhất trước.
 - Server kiểm tra quy tắc nghiệp vụ (vd BR-20 admin kháng nghị khác admin chặn) độc lập với giao diện.

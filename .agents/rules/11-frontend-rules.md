@@ -19,7 +19,7 @@
 - class-variance-authority + clsx + tailwind-merge.
 - Màu/khoảng cách/bo góc chỉ lấy từ design token.
 - Hỗ trợ `prefers-color-scheme`, `prefers-reduced-motion`.
-- Font: Be Vietnam Pro self-host có subset tiếng Việt.
+- Font: Inter (`@fontsource-variable/inter`) self-host, có subset tiếng Việt.
 - Icon: lucide-react duy nhất.
 - Logo Strava: tài nguyên chính thức, KHÔNG tự vẽ hay đổi màu.
 

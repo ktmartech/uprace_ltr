@@ -29,7 +29,7 @@ Tham chiếu đầy đủ: `docs/07-api-spec.md`.
 - `WS /api/events/:slug/live`
 
 ### Admin (mọi endpoint phê duyệt BẮT BUỘC có `reason` ≥ 10 ký tự)
-- Thiếu reason → `400 { "error": "REASON_REQUIRED", "min_length": 10 }`
+- Thiếu/ngắn reason → `400 { "error": { "code": "REASON_REQUIRED", "message": "..." } }` (định dạng lỗi chung; tối thiểu = `REASON_MIN_LENGTH` trong `shared/`)
 - Thay đổi trạng thái + ghi `audit_logs` cùng một giao dịch (D1 batch).
 - **KHÔNG có** `DELETE /api/admin/events/:id` — sự kiện KHÔNG BAO GIỜ bị xoá (BR-21).
 - Tham chiếu: `docs/07-api-spec.md` §5.

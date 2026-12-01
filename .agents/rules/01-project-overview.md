@@ -14,7 +14,7 @@ Web app BXH kiểu UpRace cho CLB chạy bộ ~100 VĐV. Login bằng Strava, t�
 - **Strava client:** tự viết trên `fetch` (~150 dòng)
 - **Frontend:** React + Vite + TypeScript strict + TanStack Query + react-router (library mode) + Tailwind v4 + shadcn/ui (Radix primitives)
 - **CSS:** class-variance-authority + clsx + tailwind-merge
-- **Font:** @fontsource-variable/be-vietnam-pro (self-host, subset tiếng Việt)
+- **Font:** @fontsource-variable/inter (self-host, có subset tiếng Việt)
 - **Icon:** lucide-react (tree-shakable, bộ duy nhất)
 - **Test:** Vitest + @cloudflare/vitest-pool-workers
 - **Package manager:** pnpm
