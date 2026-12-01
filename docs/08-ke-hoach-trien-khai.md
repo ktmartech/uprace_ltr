@@ -110,6 +110,7 @@ Webhook dev: `cloudflared tunnel --url http://localhost:8787` → đăng ký sub
 - [ ] `LeaderboardRoom` DO: snapshot, debounce, broadcast; client WebSocket + fallback poll.
 - [ ] Frontend: trang chủ, BXH, đội, trang cá nhân (tiến độ + hoạt động + lý do).
 - **Done khi:** 2 trình duyệt mở BXH, upload hoạt động → cả hai cập nhật không cần F5.
+- Chi tiết task, check done, rules, skills: [19](19-roadmap-buoc-3-bxh-va-real-time.md).
 
 ### Sprint 4 (tuần 4) — Admin & vận hành
 - [ ] Nhật ký hoạt động + trang chi tiết hoạt động theo vai trò (API chiếu dữ liệu phía server, audit khi admin xem dữ liệu chủ-sở-hữu-only; xem [13](13-chi-tiet-hoat-dong-va-nhat-ky.md)).
