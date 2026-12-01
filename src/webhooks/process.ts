@@ -29,6 +29,7 @@ import {
 	StravaReauthRequiredError,
 } from "../strava/client";
 import { diffActivity } from "../strava/mapper";
+import { maybeEnrichActivityWithStreams } from "../strava/streams";
 
 const SAFE_ERROR_CODE_RE = /^[A-Za-z0-9_:-]{1,64}$/;
 
@@ -361,7 +362,7 @@ export async function processWebhookEvent(
 		// 4. activity/create|update: gọi Strava lấy chi tiết (first_seen_at = min(event_time, now) theo docs/18 §8.2)
 		const source = resolveActivitySource(env, nowFn, options);
 		const firstSeenAt = Math.min(webhookRow.event_time, now);
-		const { activity } = await source.getActivity(
+		const { activity, rateLimit } = await source.getActivity(
 			user.id,
 			String(webhookRow.object_id),
 			{ firstSeenAt, now },
@@ -461,7 +462,16 @@ export async function processWebhookEvent(
 			...prepareRecordChanges(db, changes),
 		]);
 
-		await evaluateUserAllEvents(db, user.id, now);
+		const evalSummary = await evaluateUserAllEvents(db, user.id, now);
+		await maybeEnrichActivityWithStreams({
+			env,
+			userId: user.id,
+			activityId: activity.row.id,
+			evalSummary,
+			lastRateLimit: rateLimit,
+			stravaFetch: options.stravaFetch,
+			now: nowFn,
+		});
 		await markWebhookStatus(db, webhookRow.id, "done");
 
 		return {

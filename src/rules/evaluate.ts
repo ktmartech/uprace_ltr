@@ -28,6 +28,7 @@ export interface StreamDerivedMetrics {
 	readonly cadence_zero_pct?: number | null;
 	readonly gps_jump_count?: number | null;
 	readonly stationary_pct?: number | null;
+	readonly climb_descent_ratio?: number | null;
 }
 
 export interface RuleActivityInput {

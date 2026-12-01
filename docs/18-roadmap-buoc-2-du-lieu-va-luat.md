@@ -219,9 +219,9 @@ Phần chậm nhất ở Sprint 1 là chờ thao tác tay (Strava, Cloudflare, G
 
 ### T2.11 — Streams & chỉ số chống gian lận (ưu tiên 2, 1 ngày)
 
-- [ ] `src/strava/streams.ts`: `GET /activities/{id}/streams?keys=…&key_by_type=true` chỉ cho hoạt động đã qua luật cứng, theo `anti_cheat.fetch_streams` và quota [09 §4](09-chong-gian-lan-va-truong-du-lieu.md).
-- [ ] Tính chỉ số [09 §3](09-chong-gian-lan-va-truong-du-lieu.md) (`peak_speed_60s`, `pct_time_over_x`, `speed_cv`, `cadence_zero_pct`, `gps_jump_count`, `stationary_pct`, `stream_hash`, HR dẫn xuất) → `metrics_json`, `streams_checked_at`; **bỏ luồng thô ngay**.
-- [ ] Chấm lại sau khi có chỉ số.
+- [x] `src/strava/streams.ts`: `GET /activities/{id}/streams?keys=…&key_by_type=true` chỉ cho hoạt động đã qua luật cứng, theo `anti_cheat.fetch_streams` và quota [09 §4](09-chong-gian-lan-va-truong-du-lieu.md).
+- [x] Tính chỉ số [09 §3](09-chong-gian-lan-va-truong-du-lieu.md) (`peak_speed_60s`, `pct_time_over_x`, `speed_cv`, `cadence_zero_pct`, `gps_jump_count`, `stationary_pct`, `stream_hash`, HR dẫn xuất) → `metrics_json`, `streams_checked_at`; **bỏ luồng thô ngay**.
+- [x] Chấm lại sau khi có chỉ số.
 - **Rules:** 07, 08 · **Skills:** `api-integration`, `performance-profiling`
 - **Done khi** test với stream fixture: chỉ số đúng; không có mảng latlng/HR trong D1; hai stream giống hệt → cùng `stream_hash`; gần quota → bỏ qua theo luật. Dù xong hay chưa, prod để `fetch_streams: "off"` tới khi rà xong điều khoản Strava (mục 8 ý 8); chưa xong thì chuyển Sprint 3.
 
