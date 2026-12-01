@@ -62,6 +62,21 @@ curl http://localhost:8787/api/health
 # -> {"ok":true}
 ```
 
+`pnpm dev` tự đặt `APP_URL=http://localhost:8787` (qua `--var`) để `redirect_uri` của Strava trỏ về máy local. **Không** ghi `APP_URL` vào `.dev.vars`: vitest cũng đọc file này và các test giả định `APP_URL` prod.
+
+### 6. Đăng nhập Strava cục bộ
+
+1. App Strava dev có Authorization Callback Domain = `localhost` (mọi cổng đều hợp lệ).
+2. Muốn là admin: thêm `ADMIN_ATHLETE_IDS="<athlete id của bạn>"` vào `.dev.vars` rồi chạy lại `pnpm dev`.
+3. Mở http://localhost:8787/auth/strava → Authorize → được đưa về `/` với cookie `sid`.
+4. Kiểm tra D1 local:
+
+```bash
+pnpm exec wrangler d1 execute clb-race --local --command "select id, display_name, role from users"
+```
+
+Lỗi OAuth trả về trang chủ qua `?auth_error=access_denied` (từ chối quyền) hoặc `?auth_error=scope_missing` (bỏ tick quyền xem hoạt động).
+
 ## Kiểm tra chất lượng & Test
 
 ```bash

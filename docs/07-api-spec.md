@@ -7,8 +7,8 @@ Base: `https://race.tenclb.vn`. JSON. Xác thực bằng cookie `sid`. Lỗi: `{
 | Method | Path | Mô tả |
 |--------|------|-------|
 | GET | `/auth/strava` | Redirect sang Strava (set cookie `oauth_state`). |
-| GET | `/auth/strava/callback` | Đổi code → token, tạo user/session, backfill (waitUntil), redirect `/`. |
-| POST | `/auth/logout` | Xoá session. |
+| GET | `/auth/strava/callback` | Kiểm `state` (sai/thiếu → 400 `OAUTH_STATE_INVALID`) và `scope`; đổi code → token, upsert user, lưu token mã hoá, tạo session mới, redirect `/`. Từ chối quyền → redirect `/?auth_error=access_denied`; thiếu `activity:read*` → `/?auth_error=scope_missing` (không tạo user/session). Backfill (waitUntil) thêm ở Sprint 2. |
+| POST | `/auth/logout` | Xoá session phía server + cookie `sid`. `204`. Chặn CSRF. |
 | GET | `/api/me` | `{ id, display_name, avatar_url, sex, role, scope_ok, consent_at }` |
 | POST | `/api/me/consent` | Ghi nhận đồng ý tham gia BXH. |
 | PATCH | `/api/me` | Sửa `sex` (nếu Strava không có), `display_name`. |

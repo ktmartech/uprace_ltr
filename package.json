@@ -9,7 +9,7 @@
 	"scripts": {
 		"ensure:public": "node -e \"const fs=require('node:fs');fs.mkdirSync('public',{recursive:true});if(!fs.existsSync('public/index.html'))fs.writeFileSync('public/index.html','<!doctype html><html lang=vi><head><meta charset=utf-8><title>CLB Race</title></head><body><div id=root></div></body></html>');\"",
 		"predev": "pnpm run ensure:public",
-		"dev": "wrangler dev",
+		"dev": "wrangler dev --var APP_URL:http://localhost:8787",
 		"build": "pnpm run ensure:public && wrangler deploy --dry-run --outdir dist",
 		"lint": "biome check .",
 		"lint:fix": "biome check --write .",

@@ -196,7 +196,7 @@ flowchart LR
 - [x] `POST /auth/logout`: huỷ session + xoá cookie.
 - [x] **Chưa** backfill/đồng bộ hoạt động (sprint 2).
 - **Rules:** 04, 07, 12 · **Skills:** `auth-implementation-patterns`, `api-security-best-practices`, `backend-security-coder`, `zod-validation-expert`, `api-endpoint-builder`
-- **Done khi** test tích hợp (Strava mock) xanh: luồng thành công tạo user + token **đã mã hoá** (đọc D1 thấy không phải chuỗi gốc) + session + redirect; `state` sai/thiếu → 400; thiếu scope → báo cấp lại, **không** tạo session; user cũ đăng nhập lại → cập nhật (không tạo trùng); `ADMIN_ATHLETE_IDS` đặt đúng role; logout huỷ phiên. Thử tay trên máy: đăng nhập bằng tài khoản Strava thật của dev qua tunnel hoặc localhost.
+- **Done khi** test tích hợp (Strava mock) xanh: luồng thành công tạo user + token **đã mã hoá** (đọc D1 thấy không phải chuỗi gốc) + session + redirect; `state` sai/thiếu → 400; thiếu scope → báo cấp lại, **không** tạo session; user cũ đăng nhập lại → cập nhật (không tạo trùng); `ADMIN_ATHLETE_IDS` đặt đúng role; logout huỷ phiên. Thử tay trên máy: đăng nhập bằng tài khoản Strava thật của dev qua tunnel hoặc localhost. **Đã thử tay 2026-12-01** (localhost, tài khoản Strava thật): token trong D1 là ciphertext, giải mã gọi `GET /athlete` → 200.
 
 ### T1.9 — `/api/me` và consent (0,5 ngày)
 

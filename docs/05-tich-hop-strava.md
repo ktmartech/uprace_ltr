@@ -23,6 +23,12 @@ GET https://www.strava.com/oauth/authorize
 
 - `activity:read_all` để thấy cả hoạt động "Only me" (tránh mất km). Nếu muốn tối giản quyền thì dùng `activity:read` và ghi rõ trong thể lệ "hoạt động riêng tư không được tính".
 - Callback nhận `code`, `scope` (người dùng có thể bỏ tick một số quyền → phải kiểm tra).
+- Cài đặt (T1.8, `src/auth/oauth.ts`):
+  - `state` 32 byte lưu cookie `oauth_state` (`HttpOnly`, `SameSite=Lax`, `Path=/auth`, 10 phút, dùng một lần); sai/thiếu → 400 `OAUTH_STATE_INVALID`.
+  - `error=access_denied` → `/?auth_error=access_denied`; `scope` thiếu `activity:read`/`activity:read_all` → `/?auth_error=scope_missing`. Cả hai **không** đổi code, không tạo user/session.
+  - Upsert `users` theo `strava_athlete_id`: cập nhật tên/ảnh/`sex` từ Strava, giữ `display_name` người dùng tự đặt; `revoked` → `active`, `banned` giữ nguyên. Avatar mặc định dạng đường dẫn tương đối của Strava bị bỏ (`avatar_url = NULL`).
+  - `ADMIN_ATHLETE_IDS` (vd `"123,456"`): athlete có trong danh sách được `role='admin'` mỗi lần đăng nhập; không hạ quyền người ngoài danh sách.
+  - Tạo session mới và huỷ phiên cũ trong cookie (chống session fixation).
 
 **Đổi token:**
 
