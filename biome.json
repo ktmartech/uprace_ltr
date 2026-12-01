@@ -13,6 +13,7 @@
 			"!.agents",
 			"!.claude",
 			"!docs",
+			"!web/src/assets/strava",
 			"!pnpm-lock.yaml"
 		]
 	},
@@ -27,6 +28,11 @@
 			"suspicious": {
 				"noExplicitAny": "error"
 			}
+		}
+	},
+	"css": {
+		"parser": {
+			"tailwindDirectives": true
 		}
 	},
 	"javascript": {

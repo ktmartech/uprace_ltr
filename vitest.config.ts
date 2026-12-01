@@ -19,6 +19,10 @@ export default defineConfig(async () => {
 		fileURLToPath(new URL("./migrations/0001_init.sql", import.meta.url)),
 		"utf8",
 	);
+	const staticHeaders = readFileSync(
+		fileURLToPath(new URL("./web/public/_headers", import.meta.url)),
+		"utf8",
+	);
 	const devSeedSql = readFileSync(
 		fileURLToPath(new URL("./seed/dev.sql", import.meta.url)),
 		"utf8",
@@ -35,6 +39,8 @@ export default defineConfig(async () => {
 				miniflare: {
 					compatibilityDate: "2026-08-22",
 					bindings: {
+						// Origin cố định cho test, tách khỏi APP_URL prod trong wrangler.jsonc.
+						APP_URL: "https://race.tenclb.vn",
 						STRAVA_CLIENT_ID: "test-strava-client-id",
 						STRAVA_CLIENT_SECRET: "test-strava-client-secret",
 						STRAVA_VERIFY_TOKEN: "test-strava-verify-token",
@@ -45,6 +51,7 @@ export default defineConfig(async () => {
 						SCHEMA_SQL: schemaSql,
 						MIGRATION_SQL: migrationSql,
 						DEV_SEED_SQL: devSeedSql,
+						STATIC_HEADERS: staticHeaders,
 					},
 				},
 			}),
