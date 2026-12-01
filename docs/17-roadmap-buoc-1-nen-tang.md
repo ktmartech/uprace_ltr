@@ -117,10 +117,10 @@ flowchart LR
 
 ### T1.0 — Chuẩn bị tài khoản, app Strava, secrets (0,5 ngày)
 
-- [ ] Tạo app Strava **dev**: Authorization Callback Domain = `localhost` (hoặc domain tunnel); ghi `client_id`, `client_secret`.
+- [x] Tạo app Strava **dev**: Authorization Callback Domain = `localhost` (hoặc domain tunnel); ghi `client_id`, `client_secret`.
 - [ ] Tạo app Strava **prod**: callback domain = domain thật (hoặc workers.dev tạm).
-- [ ] Sinh `SESSION_SECRET` (`openssl rand -base64 32`), `TOKEN_ENC_KEY` (32 byte base64), `STRAVA_VERIFY_TOKEN` (chuỗi ngẫu nhiên).
-- [ ] Tạo API token Cloudflare (quyền Workers Scripts + D1 + Account Settings read); lưu vào GitHub secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
+- [x] Sinh `SESSION_SECRET` (`openssl rand -base64 32`), `TOKEN_ENC_KEY` (32 byte base64), `STRAVA_VERIFY_TOKEN` (chuỗi ngẫu nhiên).
+- [x] Tạo API token Cloudflare (quyền Workers Scripts + D1 + Account Settings read); lưu vào GitHub secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
 - **Rules:** 02, 07 · **Skills:** `security-and-hardening`
 - **Done khi:** có đủ 5 secrets của Worker ([03 §Secrets](03-kien-truc-ky-thuat.md)) ở nơi lưu an toàn (trình quản lý mật khẩu), 2 app Strava, 2 GitHub secrets; **không** secret nào nằm trong repo.
 
@@ -136,9 +136,9 @@ flowchart LR
 
 ### T1.2 — Kiểu `Env` và kiểm tra cấu hình khi khởi động (0,25 ngày)
 
-- [ ] `src/env.ts`: kiểu `Env` (DB, secrets, vars); `shared/` zod schema `envSchema` kiểm tra secrets tồn tại, `TOKEN_ENC_KEY` giải mã base64 đúng 32 byte.
-- [ ] Middleware đầu tiên parse `env` một lần mỗi isolate; thiếu/lỗi → `500` với mã `CONFIG_ERROR` (không lộ giá trị).
-- [ ] `.dev.vars.example` liệt kê đủ khoá (không giá trị thật); README mục "Chạy cục bộ".
+- [x] `src/env.ts`: kiểu `Env` (DB, secrets, vars); `shared/` zod schema `envSchema` kiểm tra secrets tồn tại, `TOKEN_ENC_KEY` giải mã base64 đúng 32 byte.
+- [x] Middleware đầu tiên parse `env` một lần mỗi isolate; thiếu/lỗi → `500` với mã `CONFIG_ERROR` (không lộ giá trị).
+- [x] `.dev.vars.example` liệt kê đủ khoá (không giá trị thật); README mục "Chạy cục bộ".
 - **Rules:** 02, 07 · **Skills:** `zod-validation-expert`, `error-handling-patterns`
 - **Done khi:** bỏ một secret trong `.dev.vars` → request trả `CONFIG_ERROR` rõ ràng; đủ secrets → chạy bình thường; test cho `envSchema` (đủ/thiếu/key sai độ dài).
 
