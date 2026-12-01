@@ -160,9 +160,9 @@ Phần chậm nhất ở Sprint 1 là chờ thao tác tay (Strava, Cloudflare, G
 
 ### T2.4 — Mapper Strava → `activities` (0,5 ngày)
 
-- [ ] `src/strava/mapper.ts`: zod cho phản hồi `GET /activities/{id}` (chỉ các trường [09 §2](09-chong-gian-lan-va-truong-du-lieu.md)); `mapActivity(detail, { firstSeenAt, now })` → hàng `activities`. `sport_type` fallback `type`; `has_gps` từ `summary_polyline`; `splits_json` rút gọn `[{d,t}]`; `start_lat/lng` làm tròn ~1 km; `polyline_hash` = SHA-256 (Web Crypto) của polyline, **không lưu polyline**; `device_watts`, `gear_id`, HR trung bình/tối đa.
-- [ ] Map bản tóm tắt (`/athlete/activities`) riêng — thiếu splits, đánh dấu cần fetch chi tiết.
-- [ ] `diffActivity(old, new)` → bản ghi `activity_changes` cho `sport_type`, `distance_m`, `visibility`, `manual` (nguồn của `RETYPED`).
+- [x] `src/strava/mapper.ts`: zod cho phản hồi `GET /activities/{id}` (chỉ các trường [09 §2](09-chong-gian-lan-va-truong-du-lieu.md)); `mapActivity(detail, { firstSeenAt, now })` → hàng `activities`. `sport_type` fallback `type`; `has_gps` từ `summary_polyline`; `splits_json` rút gọn `[{d,t}]`; `start_lat/lng` làm tròn ~1 km; `polyline_hash` = SHA-256 (Web Crypto) của polyline, **không lưu polyline**; `device_watts`, `gear_id`, HR trung bình/tối đa.
+- [x] Map bản tóm tắt (`/athlete/activities`) riêng — thiếu splits, đánh dấu cần fetch chi tiết.
+- [x] `diffActivity(old, new)` → bản ghi `activity_changes` cho `sport_type`, `distance_m`, `visibility`, `manual` (nguồn của `RETYPED`).
 - **Rules:** 04, 07, 08 · **Skills:** `zod-validation-expert`
 - **Done khi** test xanh với fixture JSON Strava thật đã ẩn danh (Run đồng hồ, Run điện thoại, nhập tay, Ride, VirtualRun, thiếu polyline): đúng từng cột; không có polyline/tên vượt quá cần thiết trong output; đổi Ride → Run sinh `activity_changes`.
 
