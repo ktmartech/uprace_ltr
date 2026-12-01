@@ -200,11 +200,11 @@ Phần chậm nhất ở Sprint 1 là chờ thao tác tay (Strava, Cloudflare, G
 
 ### T2.9 — Webhook: xử lý (1 ngày)
 
-- [ ] `src/webhooks/process.ts`: đọc bản ghi `pending`, tìm user theo `owner_id`; không phải user của hệ thống/đã revoke → `ignored`.
-- [ ] `activity/create|update`: `getActivity` → kiểm `athlete.id == owner_id` → ngoài cửa sổ mọi sự kiện user tham gia → `ignored` (mục 8 ý 10) → map → batch (upsert + `activity_changes`) → `evaluateUserAllEvents`. 404/403 → xoá mềm → chấm lại. `update` có `updates.type` → ghi `activity_changes` (`RETYPED`).
-- [ ] `activity/delete`: không gọi Strava, xoá mềm → chấm lại.
-- [ ] `athlete/update` + `authorized="false"`: xoá `strava_tokens`, xoá cứng `activities` của user, `users.status='revoked'`, chấm lại các sự kiện liên quan (rule 03 §5, rule 04 §Tuân thủ).
-- [ ] Lỗi: `RateLimitedError` → giữ `pending`; lỗi khác → `failed`, `attempts+1`, `last_error` (mã lỗi, **không** token/payload); `STRAVA_REAUTH_REQUIRED` → `ignored` + user cần kết nối lại.
+- [x] `src/webhooks/process.ts`: đọc bản ghi `pending`, tìm user theo `owner_id`; không phải user của hệ thống/đã revoke → `ignored`.
+- [x] `activity/create|update`: `getActivity` → kiểm `athlete.id == owner_id` → ngoài cửa sổ mọi sự kiện user tham gia → `ignored` (mục 8 ý 10) → map → batch (upsert + `activity_changes`) → `evaluateUserAllEvents`. 404/403 → xoá mềm → chấm lại. `update` có `updates.type` → ghi `activity_changes` (`RETYPED`).
+- [x] `activity/delete`: không gọi Strava, xoá mềm → chấm lại.
+- [x] `athlete/update` + `authorized="false"`: xoá `strava_tokens`, xoá cứng `activities` của user, `users.status='revoked'`, chấm lại các sự kiện liên quan (rule 03 §5, rule 04 §Tuân thủ).
+- [x] Lỗi: `RateLimitedError` → giữ `pending`; lỗi khác → `failed`, `attempts+1`, `last_error` (mã lỗi, **không** token/payload); `STRAVA_REAUTH_REQUIRED` → `ignored` + user cần kết nối lại.
 - **Rules:** 03, 04, 08 · **Skills:** `error-handling-patterns`, `api-rate-limit-handler`
 - **Done khi** test tích hợp (Strava giả): create → `activities` + `activity_results` + stats; update đổi Ride→Run → `RETYPED` rejected; delete → biến mất khỏi stats; deauthorize → không còn token/hoạt động, `revoked`; owner khác người → bỏ qua; 429 → `pending`; xử lý lại cùng sự kiện không nhân đôi.
 

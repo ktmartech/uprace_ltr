@@ -16,6 +16,7 @@ import { type Context, Hono } from "hono";
 import { constantTimeEqual } from "../auth/crypto";
 import { type Env, validateEnvOnce } from "../env";
 import type { AppEnvConfig } from "../middleware/common";
+import { processWebhookEvent } from "../webhooks/process";
 
 export const MAX_WEBHOOK_BODY_BYTES = 16 * 1024;
 const MAX_CHALLENGE_LENGTH = 512;
@@ -23,12 +24,14 @@ const MAX_CHALLENGE_LENGTH = 512;
 export type WebhookEventProcessor = (
 	webhookEventId: number,
 	env: Env,
-) => Promise<void>;
+) => Promise<unknown>;
 
 export interface WebhookRouteOptions {
 	readonly processWebhookEvent?: WebhookEventProcessor;
 	readonly webhookLogSink?: (line: string) => void;
 	readonly nowSeconds?: () => number;
+	now?: () => number;
+	stravaFetch?: typeof fetch;
 }
 
 type BodyReadResult =
@@ -116,9 +119,15 @@ function scheduleWaitUntil(
 export function createWebhookRoutes(options: WebhookRouteOptions = {}) {
 	const router = new Hono<AppEnvConfig>();
 	const logSink = options.webhookLogSink ?? ((line) => console.info(line));
-	const nowFn = options.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
+	const nowFn =
+		options.nowSeconds ?? options.now ?? (() => Math.floor(Date.now() / 1000));
 	const processor: WebhookEventProcessor =
-		options.processWebhookEvent ?? (async () => {});
+		options.processWebhookEvent ??
+		((id, env) =>
+			processWebhookEvent(id, env, {
+				stravaFetch: options.stravaFetch,
+				now: nowFn,
+			}));
 
 	router.get("/strava", async (c) => {
 		const mode = c.req.query("hub.mode");
