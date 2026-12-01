@@ -215,6 +215,48 @@ export function prepareHardDeleteUserActivities(
 	return db.prepare("DELETE FROM activities WHERE user_id = ?1").bind(userId);
 }
 
+export interface UpdateActivityStreamsParams {
+	readonly activityId: number;
+	readonly userId: number;
+	readonly streamHash: string | null;
+	readonly metricsJson: string | null;
+	readonly hrCoverage: number | null;
+	readonly hrSpeedCorr: number | null;
+	readonly hrWarmupRise: number | null;
+	readonly streamsCheckedAt: number;
+}
+
+/**
+ * Chuẩn bị cập nhật chỉ số dẫn xuất từ `/activities/{id}/streams` (T2.11 — rule 07, rule 08).
+ * Chỉ ghi con số dẫn xuất + hash; tuyệt đối không lưu mảng latlng/HR/velocity thô.
+ */
+export function prepareUpdateActivityStreams(
+	db: D1Database,
+	params: UpdateActivityStreamsParams,
+): D1PreparedStatement {
+	return db
+		.prepare(
+			`UPDATE activities
+			 SET stream_hash        = ?1,
+			     metrics_json       = ?2,
+			     hr_coverage        = ?3,
+			     hr_speed_corr      = ?4,
+			     hr_warmup_rise     = ?5,
+			     streams_checked_at = ?6
+			 WHERE id = ?7 AND user_id = ?8`,
+		)
+		.bind(
+			params.streamHash,
+			params.metricsJson,
+			params.hrCoverage,
+			params.hrSpeedCorr,
+			params.hrWarmupRise,
+			params.streamsCheckedAt,
+			params.activityId,
+			params.userId,
+		);
+}
+
 const MAX_CHANGES_PER_STMT = 20; // 20 × 5 cột = 100 biến bind (trần D1)
 
 /**
