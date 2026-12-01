@@ -95,11 +95,17 @@ export class StravaReauthRequiredError extends AppError {
 export class StravaApiError extends AppError {
 	/** HTTP status Strava trả về; `0` = lỗi mạng hoặc phản hồi không hợp lệ. */
 	readonly upstreamStatus: number;
+	readonly rateLimit: RateLimitInfo | null;
 
-	constructor(upstreamStatus: number, message: string) {
+	constructor(
+		upstreamStatus: number,
+		message: string,
+		rateLimit: RateLimitInfo | null = null,
+	) {
 		super("UPSTREAM_ERROR", 502, message);
 		this.name = "StravaApiError";
 		this.upstreamStatus = upstreamStatus;
+		this.rateLimit = rateLimit;
 	}
 }
 
@@ -223,6 +229,7 @@ export class StravaClient {
 			throw new StravaApiError(
 				res.status,
 				`Strava API request failed with status ${res.status}`,
+				rateLimit,
 			);
 		}
 		const data = (await readJson(res)) as T;

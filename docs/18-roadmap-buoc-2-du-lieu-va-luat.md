@@ -168,8 +168,8 @@ Phần chậm nhất ở Sprint 1 là chờ thao tác tay (Strava, Cloudflare, G
 
 ### T2.5 — `StravaActivitySource` (0,25 ngày)
 
-- [ ] Cài đặt interface `ActivitySource` (T1.7) bằng `StravaClient`: `getActivity` (404/403 → `null`), `listActivities({ after, before, page, perPage })`.
-- [ ] Trả kèm `rateLimit` để nơi gọi quyết định hoãn (`isNearLimit`).
+- [x] Cài đặt interface `ActivitySource` (T1.7) bằng `StravaClient`: `getActivity` (404/403 → `null`), `listActivities({ after, before, page, perPage })`.
+- [x] Trả kèm `rateLimit` để nơi gọi quyết định hoãn (`isNearLimit`).
 - **Rules:** 04 · **Skills:** `api-integration`
 - **Done khi** test (fetch giả): map đúng, 404/403 → `null`, 429 → `RateLimitedError` lan ra, phân trang dừng khi trang rỗng.
 
