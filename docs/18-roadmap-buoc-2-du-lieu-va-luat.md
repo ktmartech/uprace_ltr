@@ -132,9 +132,9 @@ Phần chậm nhất ở Sprint 1 là chờ thao tác tay (Strava, Cloudflare, G
 
 ### T2.1 — Schema `rules_json` và bảng mã lý do (0,5 ngày)
 
-- [ ] `shared/rules.ts`: zod `rulesSchema` đúng [06 §2](06-rule-engine.md) + `anti_cheat` [09 §10](09-chong-gian-lan-va-truong-du-lieu.md) + `activity_log`; `DEFAULT_RULES`; `parseRules(json)` trả lỗi rõ từng trường. `suspicion` chỉ khai báo kiểu, chưa dùng (Sprint 4).
-- [ ] `src/rules/reasons.ts`: mỗi mã có `kind` (`reject` | `review` | `duplicate` | `info`), `points` (tín hiệu mềm), nhãn tiếng Việt cho VĐV; gồm mã [06 §3](06-rule-engine.md) + [09 §5–6](09-chong-gian-lan-va-truong-du-lieu.md) + mã thông tin `MULTIPLIER`, `PENDING_CHECKS` (mục 8 ý 4, 9). Mã có tham số (`DUPLICATE_OF:<id>`) có hàm tạo/tách.
-- [ ] `anti_cheat.fetch_streams` nhận `always | on_risk | off`, `DEFAULT_RULES` dùng `"off"` (mục 8 ý 8). Ràng buộc chéo: `pace_min_s < pace_max_s`, `overlap_ratio ∈ (0,1]`, `min_km` có `default`, ngày trong `multipliers.dates` đúng `YYYY-MM-DD`.
+- [x] `shared/rules.ts`: zod `rulesSchema` đúng [06 §2](06-rule-engine.md) + `anti_cheat` [09 §10](09-chong-gian-lan-va-truong-du-lieu.md) + `activity_log`; `DEFAULT_RULES`; `parseRules(json)` trả lỗi rõ từng trường. `suspicion` chỉ khai báo kiểu, chưa dùng (Sprint 4).
+- [x] `src/rules/reasons.ts`: mỗi mã có `kind` (`reject` | `review` | `duplicate` | `info`), `points` (tín hiệu mềm), nhãn tiếng Việt cho VĐV; gồm mã [06 §3](06-rule-engine.md) + [09 §5–6](09-chong-gian-lan-va-truong-du-lieu.md) + mã thông tin `MULTIPLIER`, `PENDING_CHECKS` (mục 8 ý 4, 9). Mã có tham số (`DUPLICATE_OF:<id>`) có hàm tạo/tách.
+- [x] `anti_cheat.fetch_streams` nhận `always | on_risk | off`, `DEFAULT_RULES` dùng `"off"` (mục 8 ý 8). Ràng buộc chéo: `pace_min_s < pace_max_s`, `overlap_ratio ∈ (0,1]`, `min_km` có `default`, ngày trong `multipliers.dates` đúng `YYYY-MM-DD`.
 - **Rules:** 05, 08 · **Skills:** `zod-validation-expert`
 - **Done khi** test xanh: `DEFAULT_RULES` hợp lệ; cấu hình mẫu [09 §10](09-chong-gian-lan-va-truong-du-lieu.md) hợp lệ; từ chối pace ngược, `overlap_ratio` 0, ngày sai định dạng, môn không có `sport_types`; mọi mã trong `reasons.ts` có nhãn và `kind`.
 
