@@ -18,13 +18,13 @@ pnpm install
 
 ### 3. Cấu hình biến môi trường (`.dev.vars`)
 
-Sao chép file mẫu và điền đủ 5 secrets bắt buộc:
+Sao chép file mẫu và điền đủ 6 secrets bắt buộc:
 
 ```bash
 cp .dev.vars.example .dev.vars
 ```
 
-Sinh khoá ngẫu nhiên 32 byte (base64) cho `SESSION_SECRET` và `TOKEN_ENC_KEY`:
+Sinh khoá ngẫu nhiên 32 byte (base64) cho `SESSION_SECRET`, `TOKEN_ENC_KEY` và `ATHLETE_HASH_KEY` (mỗi khoá chạy lệnh một lần, ra giá trị khác nhau):
 
 ```bash
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
@@ -32,15 +32,18 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
 
 Các khoá bắt buộc trong `.dev.vars`:
 
-| Biến                   | Mô tả                                    |
-| ---------------------- | ---------------------------------------- |
-| `STRAVA_CLIENT_ID`     | Client ID của app Strava dev             |
-| `STRAVA_CLIENT_SECRET` | Client Secret của app Strava dev         |
-| `STRAVA_VERIFY_TOKEN`  | Chuỗi ngẫu nhiên xác thực webhook Strava |
-| `SESSION_SECRET`       | Khoá bí mật cho phiên đăng nhập          |
-| `TOKEN_ENC_KEY`        | Khoá AES-GCM **base64 đúng 32 byte**     |
+| Biến                   | Mô tả                                                               |
+| ---------------------- | ------------------------------------------------------------------- |
+| `STRAVA_CLIENT_ID`     | Client ID của app Strava **dev** (không dùng app prod `302438`)     |
+| `STRAVA_CLIENT_SECRET` | Client Secret của app Strava dev                                    |
+| `STRAVA_VERIFY_TOKEN`  | Chuỗi ngẫu nhiên xác thực webhook Strava                            |
+| `SESSION_SECRET`       | Khoá bí mật cho phiên đăng nhập                                     |
+| `TOKEN_ENC_KEY`        | Khoá AES-GCM **base64 đúng 32 byte**                                |
+| `ATHLETE_HASH_KEY`     | Khoá HMAC athlete id, **base64 đúng 32 byte**, khác `TOKEN_ENC_KEY` |
 
-> Nếu thiếu secret hoặc `TOKEN_ENC_KEY` sai độ dài, Worker trả HTTP `500` với mã `CONFIG_ERROR` ngay ở middleware đầu tiên (không lộ giá trị secret).
+Tuỳ chọn: `ADMIN_ATHLETE_IDS`, `COOKIE_SECURE`, `STRAVA_SUBSCRIPTION_ID`, `STRAVA_WEBHOOK_PATH_SECRET` (để trống ở local thì webhook nhận ở `/webhooks/strava`).
+
+> Nếu thiếu secret hoặc khoá sai độ dài, Worker trả HTTP `500` với mã `CONFIG_ERROR` ngay ở middleware đầu tiên (không lộ giá trị secret). **Không bao giờ** chép secret prod vào `.dev.vars`.
 
 ### 4. Khởi tạo D1 local & dữ liệu mẫu
 
@@ -86,6 +89,33 @@ pnpm build:web   # build React/Vite ra public/ (Worker serve tĩnh) — chạy t
 pnpm dev:web     # Vite dev server :5173, proxy /api và /auth sang `pnpm dev` (:8787)
 ```
 
+## Làm việc trên máy khác (sau khi pull `main`)
+
+Code trong git **không** chứa secret, D1 local (`.wrangler/`) hay đăng nhập Cloudflare/GitHub. Mỗi máy mới làm một lần:
+
+```bash
+git clone https://github.com/ktmartech/uprace_ltr.git && cd uprace_ltr   # máy đã có repo: git checkout main && git pull
+pnpm install
+cp .dev.vars.example .dev.vars        # điền theo mục 3 — sinh khoá MỚI cho máy này
+pnpm db:migrate:local                 # áp migrations 0001 → 0005 (máy cũ chỉ áp phần còn thiếu)
+pnpm db:seed:local
+pnpm event:create -- --file events/pilot.json
+pnpm check                            # phải xanh trước khi code
+pnpm dev
+```
+
+Checklist:
+
+- [ ] `node >= 20`, `pnpm` đã cài; chạy `pnpm install` lại mỗi khi `pnpm-lock.yaml` đổi sau khi pull.
+- [ ] `.dev.vars` dùng **app Strava dev** và khoá sinh mới — không chép secret prod, không commit `.dev.vars`.
+- [ ] Đã có D1 local từ trước → `pnpm db:migrate:local` sau mỗi lần pull có migration mới (`migrations/NNNN_*.sql`).
+- [ ] Đăng nhập GitHub CLI (`gh auth login`) nếu cần mở PR từ máy này.
+- [ ] Chỉ `pnpm exec wrangler login` (tài khoản Cloudflare của CLB) khi cần thao tác prod: đặt secret, `wrangler tail`, `d1 execute --remote`. Deploy bình thường do CI làm khi merge vào `main`.
+- [ ] Quy trình Git: `main` được bảo vệ — luôn tạo nhánh `feat/...`/`docs/...` từ `main`, mở PR, chờ check **"Lint · Typecheck · Test · Build"** xanh rồi mới merge; không push thẳng `main`.
+- [ ] PR có file trong `migrations/` → sau khi merge, người duyệt bấm **Approve** job "D1 migrations" trong GitHub Actions.
+
+Việc vận hành còn dở (xem [docs/19 T3.0](docs/19-roadmap-buoc-3-bxh-va-real-time.md)): đăng ký webhook Strava prod + thêm `STRAVA_SUBSCRIPTION_ID` vào `wrangler.jsonc`, E2E hoạt động thật trên prod, nâng capacity app Strava, tạo app Strava dev, gửi email hỏi Strava về BXH.
+
 ## Kiểm tra chất lượng & Test
 
 ```bash
@@ -102,7 +132,7 @@ pnpm build         # Dry-run bundle Worker + Static Assets
 
 ## Đặt Secrets & Deploy Production
 
-Đặt đủ 5 secrets lên Cloudflare Worker (không đặt trong `wrangler.jsonc`):
+Đặt đủ 7 secrets lên Cloudflare Worker (không đặt trong `wrangler.jsonc`; **prod đã đặt đủ** — chỉ chạy lại khi cần roll):
 
 ```bash
 pnpm exec wrangler secret put STRAVA_CLIENT_ID
