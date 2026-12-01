@@ -1,0 +1,33 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "clb-race",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-11-01",
+	"compatibility_flags": ["nodejs_compat"],
+	"observability": {
+		"enabled": true
+	},
+	"assets": {
+		"directory": "./public",
+		"not_found_handling": "single-page-application",
+		"run_worker_first": ["/api/*", "/auth/*", "/webhooks/*"]
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "clb-race",
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "migrations"
+		}
+	],
+	// Durable Objects & Cron Triggers — bật ở Sprint 2–4 (docs/08 §3):
+	// "durable_objects": {
+	//   "bindings": [{ "name": "LEADERBOARD", "class_name": "LeaderboardRoom" }]
+	// },
+	// "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LeaderboardRoom"] }],
+	// "triggers": { "crons": ["*/5 * * * *", "0 */3 * * *", "0 17 * * *"] },
+	"vars": {
+		"APP_URL": "https://race.tenclb.vn",
+		"DEFAULT_TZ": "Asia/Ho_Chi_Minh"
+	}
+}
