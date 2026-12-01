@@ -21,12 +21,14 @@
 			"migrations_dir": "migrations"
 		}
 	],
-	// Durable Objects & Cron Triggers — bật ở Sprint 2–4 (docs/08 §3):
+	// Durable Objects & Cron đối soát 3h — bật ở Sprint 3–4 (docs/08 §3, docs/18 §8.7):
 	// "durable_objects": {
 	//   "bindings": [{ "name": "LEADERBOARD", "class_name": "LeaderboardRoom" }]
 	// },
 	// "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LeaderboardRoom"] }],
-	// "triggers": { "crons": ["*/5 * * * *", "0 */3 * * *", "0 17 * * *"] },
+	"triggers": {
+		"crons": ["*/5 * * * *", "0 17 * * *"]
+	},
 	"vars": {
 		"APP_URL": "https://ltr.uprace.workers.dev",
 		"DEFAULT_TZ": "Asia/Ho_Chi_Minh"

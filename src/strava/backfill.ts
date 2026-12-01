@@ -58,6 +58,8 @@ export interface BackfillOptions {
 	readonly nearLimitRatio?: number;
 	/** Trần số call Strava tối đa cho một lần chạy (dùng bởi cron T2.12). */
 	readonly maxStravaCalls?: number;
+	/** Callback kiểm tra vượt ngân sách thời gian của cron. */
+	readonly shouldStop?: () => boolean;
 }
 
 export interface ResumeBackfillsOptions extends BackfillOptions {
@@ -423,7 +425,7 @@ export async function runUserBackfill(
 	try {
 		// ─── Pha 1: Phân trang danh sách tóm tắt (`per_page = 100`), dừng ở trang rỗng ───
 		while (nextPage >= 1) {
-			if (stravaCalls >= maxStravaCalls) {
+			if (stravaCalls >= maxStravaCalls || options.shouldStop?.() === true) {
 				if (mutatedActivities) {
 					await evaluateUserAllEvents(db, userId, now);
 				}
@@ -575,7 +577,7 @@ export async function runUserBackfill(
 
 		// ─── Pha 2: Lấy chi tiết (`getActivity`) cho các hoạt động môn hợp lệ cần splits/device ───
 		while (pendingDetailIds.length > 0) {
-			if (stravaCalls >= maxStravaCalls) {
+			if (stravaCalls >= maxStravaCalls || options.shouldStop?.() === true) {
 				if (mutatedActivities) {
 					await evaluateUserAllEvents(db, userId, now);
 				}
@@ -788,7 +790,7 @@ export async function resumePendingBackfills(
 
 	for (const job of jobs) {
 		const remainingBudget = maxTotalCalls - totalStravaCalls;
-		if (remainingBudget <= 0) break;
+		if (remainingBudget <= 0 || options.shouldStop?.() === true) break;
 
 		const perUserCap =
 			options.maxStravaCalls !== undefined

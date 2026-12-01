@@ -227,8 +227,8 @@ Phần chậm nhất ở Sprint 1 là chờ thao tác tay (Strava, Cloudflare, G
 
 ### T2.12 — Cron tối thiểu (0,25 ngày)
 
-- [ ] `wrangler.jsonc` `triggers.crons`: `*/5 * * * *` xử lý lại `webhook_events` `pending`/`failed` (`attempts < 5`, lô ≤ 20, cũ nhất trước) + tiếp backfill dở; `0 17 * * *` (00:00 VN) chấm lại mọi user của sự kiện `running/grace`.
-- [ ] `scheduled()` export cùng `fetch`; mỗi lần chạy có giới hạn thời gian và số call Strava.
+- [x] `wrangler.jsonc` `triggers.crons`: `*/5 * * * *` xử lý lại `webhook_events` `pending`/`failed` (`attempts < 5`, lô ≤ 20, cũ nhất trước) + tiếp backfill dở; `0 17 * * *` (00:00 VN) chấm lại mọi user của sự kiện `running/grace`.
+- [x] `scheduled()` export cùng `fetch`; mỗi lần chạy có giới hạn thời gian và số call Strava.
 - **Rules:** 02, 04 · **Skills:** `cloudflare-workers`
 - **Done khi** test gọi `scheduled` trực tiếp: bản ghi `failed` được xử lý lại; quá 5 lần thì dừng; chấm lại hằng đêm không đổi kết quả đã đúng.
 

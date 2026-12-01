@@ -1,6 +1,7 @@
 import { type HealthResponse, healthResponseSchema } from "@shared/health";
 import { Hono } from "hono";
 import { type AuthRouteOptions, createAuthRoutes } from "./auth/oauth";
+import { scheduled as defaultScheduled } from "./cron";
 import { type Env, envConfigMiddleware } from "./env";
 import {
 	type AppEnvConfig,
@@ -61,7 +62,15 @@ export function createApp(options: AppOptions = {}) {
 }
 
 export const app = createApp();
+export const scheduled: ExportedHandlerScheduledHandler<Env> = async (
+	controller,
+	env,
+	ctx,
+) => {
+	await defaultScheduled(controller, env, ctx);
+};
 
 export default {
 	fetch: app.fetch,
+	scheduled,
 } satisfies ExportedHandler<Env>;
