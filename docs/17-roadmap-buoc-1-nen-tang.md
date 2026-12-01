@@ -153,9 +153,9 @@ flowchart LR
 
 ### T1.4 — Middleware chung & định dạng lỗi (0,5 ngày)
 
-- [ ] Middleware: `secureHeaders`, `requestId`, `logger` (không log header Cookie/Authorization), `csrf` cho phương thức ghi, `etag` cho GET.
-- [ ] `shared/errors.ts`: lớp `AppError(code, status, message)`; handler `app.onError` trả `{ "error": { "code", "message" } }` ([06 rule](../.agents/rules/06-api-rules.md)); `app.notFound` cùng định dạng.
-- [ ] Mã lỗi khởi đầu: `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`, `NOT_FOUND`, `CONFIG_ERROR`, `RATE_LIMITED`, `INTERNAL`.
+- [x] Middleware: `secureHeaders`, `requestId`, `logger` (không log header Cookie/Authorization), `csrf` cho phương thức ghi, `etag` cho GET.
+- [x] `shared/errors.ts`: lớp `AppError(code, status, message)`; handler `app.onError` trả `{ "error": { "code", "message" } }` ([06 rule](../.agents/rules/06-api-rules.md)); `app.notFound` cùng định dạng.
+- [x] Mã lỗi khởi đầu: `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`, `NOT_FOUND`, `CONFIG_ERROR`, `RATE_LIMITED`, `INTERNAL`.
 - **Rules:** 06, 07 · **Skills:** `hono`, `api-design-principles`, `error-handling-patterns`, `backend-security-coder`
 - **Done khi:** route không tồn tại, lỗi validate, lỗi ném ra đều trả đúng định dạng và status; response có header bảo mật (CSP/`X-Content-Type-Options`…); test cho 4 trường hợp lỗi; lỗi 500 không lộ stack ra client.
 
