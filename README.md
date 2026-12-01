@@ -90,7 +90,7 @@ pnpm dev:web     # Vite dev server :5173, proxy /api và /auth sang `pnpm dev` (
 
 ```bash
 pnpm lint          # Biome lint + format check
-pnpm check:schema  # Kiểm tra migrations/0001_init.sql khớp tuyệt đối docs/schema.sql
+pnpm check:schema  # Đối chiếu docs/schema.sql với cấu trúc SQLite sau khi áp toàn bộ migrations/*.sql
 pnpm typecheck     # TypeScript strict (Worker + test)
 pnpm test:unit     # Unit tests
 pnpm test          # Test Worker (vitest-pool-workers) + test giao diện (jsdom + msw)
