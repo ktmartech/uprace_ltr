@@ -166,12 +166,24 @@ export function prepareUpsertActivity(
 
 /**
  * Chuẩn bị câu lệnh xoá mềm hoạt động (giữ hàng trong `activities` để audit; bảo toàn `deleted_at` đầu tiên nếu gọi lại).
+ * Truyền `userId` khi xử lý webhook chưa ký để không bao giờ xoá nhầm hoạt động của người khác.
  */
 export function prepareSoftDelete(
 	db: D1Database,
 	activityId: number,
 	now: number,
+	userId?: number,
 ): D1PreparedStatement {
+	if (userId !== undefined) {
+		return db
+			.prepare(
+				`UPDATE activities
+				 SET deleted_at = COALESCE(deleted_at, ?1),
+				     fetched_at = ?1
+				 WHERE id = ?2 AND user_id = ?3`,
+			)
+			.bind(now, activityId, userId);
+	}
 	return db
 		.prepare(
 			`UPDATE activities
@@ -180,6 +192,19 @@ export function prepareSoftDelete(
 			 WHERE id = ?2`,
 		)
 		.bind(now, activityId);
+}
+
+/** Chuẩn bị xoá cứng lịch sử thay đổi hoạt động của user khi huỷ kết nối Strava (`authorized=false`, rule 04). */
+export function prepareHardDeleteUserActivityChanges(
+	db: D1Database,
+	userId: number,
+): D1PreparedStatement {
+	return db
+		.prepare(
+			`DELETE FROM activity_changes
+			 WHERE activity_id IN (SELECT id FROM activities WHERE user_id = ?1)`,
+		)
+		.bind(userId);
 }
 
 /** Chuẩn bị xoá cứng toàn bộ hoạt động của user khi huỷ kết nối Strava (`authorized=false`, rule 04). */
@@ -240,17 +265,21 @@ export function prepareRecordChanges(
 	return stmts;
 }
 
+export interface StoredActivityDiffSnapshot extends DiffableActivitySnapshot {
+	readonly user_id: number;
+}
+
 /** Đọc bản chụp tối thiểu của hoạt động hiện có để `diffActivity` trước khi upsert bản mới (T2.9). */
 export async function getActivitySnapshotForDiff(
 	db: D1Database,
 	activityId: number,
-): Promise<DiffableActivitySnapshot | null> {
+): Promise<StoredActivityDiffSnapshot | null> {
 	return db
 		.prepare(
-			"SELECT id, sport_type, distance_m, visibility, manual FROM activities WHERE id = ?1",
+			"SELECT id, user_id, sport_type, distance_m, visibility, manual FROM activities WHERE id = ?1",
 		)
 		.bind(activityId)
-		.first<DiffableActivitySnapshot>();
+		.first<StoredActivityDiffSnapshot>();
 }
 
 // ───────────── Đọc dữ liệu phục vụ chấm điểm (`evaluateUser`) ─────────────

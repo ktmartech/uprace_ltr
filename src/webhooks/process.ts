@@ -1,0 +1,514 @@
+/**
+ * Bộ xử lý hàng đợi `webhook_events` từ Strava (T2.9 — docs/03 §2.2, docs/05 §3, docs/18 §8.7 & §8.10, rule 03/04/08).
+ * - Không tin payload webhook: luôn tra user theo `owner_id`, gọi `getActivity` lấy chi tiết mới nhất và kiểm `athlete.id == owner_id`.
+ * - Chỉ lưu hoạt động nằm trong cửa sổ `[start_at, end_at]` của ít nhất một sự kiện chưa `finalized` mà user tham gia.
+ * - Ghi nguyên tử `activities` + `activity_changes` bằng `db.batch`, rồi chấm lại bằng `evaluateUserAllEvents`.
+ * - Xử lý xoá mềm (`activity/delete`, `404`/`403`), huỷ kết nối (`athlete/update` + `authorized="false"`),
+ *   giữ `pending` khi gặp `RateLimitedError`, đánh dấu `ignored` khi `STRAVA_REAUTH_REQUIRED`,
+ *   và ghi `failed` + `attempts + 1` + mã lỗi sạch (không lộ token/payload) cho các lỗi khác.
+ */
+
+import { AppError } from "@shared/errors";
+import {
+	getActivitySnapshotForDiff,
+	prepareHardDeleteUserActivities,
+	prepareHardDeleteUserActivityChanges,
+	prepareRecordChanges,
+	prepareSoftDelete,
+	prepareUpsertActivity,
+} from "../activities/repo";
+import type { UserStatus } from "../auth/session";
+import type { Env } from "../env";
+import { evaluateUserAllEvents } from "../scoring/evaluate-user";
+import type { ActivitySource } from "../sources/activity-source";
+import { StravaActivitySource } from "../strava/activity-source";
+import {
+	RateLimitedError,
+	StravaApiError,
+	StravaClient,
+	StravaReauthRequiredError,
+} from "../strava/client";
+import { diffActivity } from "../strava/mapper";
+
+const SAFE_ERROR_CODE_RE = /^[A-Za-z0-9_:-]{1,64}$/;
+
+export type WebhookProcessOutcome =
+	| "not_found"
+	| "already_processed"
+	| "ignored_unknown_user"
+	| "ignored_revoked_user"
+	| "ignored_athlete_event"
+	| "ignored_unsupported_event"
+	| "ignored_owner_mismatch"
+	| "ignored_outside_event_window"
+	| "ignored_reauth_required"
+	| "synced"
+	| "deleted"
+	| "deleted_missing_upstream"
+	| "deauthorized"
+	| "rate_limited_pending"
+	| "failed";
+
+export interface ProcessWebhookResult {
+	readonly webhookEventId: number;
+	readonly outcome: WebhookProcessOutcome;
+	readonly userId: number | null;
+	readonly errorCode?: string;
+}
+
+export interface ProcessWebhookOptions {
+	/** Cho phép tiêm `ActivitySource` giả lập trong unit/integration test. */
+	readonly activitySource?: ActivitySource;
+	/** Cho phép tiêm `fetch` giả lập cho `StravaClient` mặc định. */
+	readonly stravaFetch?: typeof fetch;
+	/** Thời gian hiện tại (Unix giây UTC). */
+	readonly now?: () => number;
+}
+
+interface WebhookEventDbRow {
+	id: number;
+	object_type: string;
+	object_id: number;
+	aspect_type: string;
+	owner_id: number;
+	event_time: number;
+	updates_json: string | null;
+	status: "pending" | "done" | "failed" | "ignored";
+	attempts: number;
+}
+
+interface UserLookupRow {
+	id: number;
+	strava_athlete_id: number;
+	status: UserStatus;
+}
+
+interface EventWindowRow {
+	id: number;
+	start_at: number;
+	end_at: number;
+}
+
+interface SanitizedWebhookUpdates {
+	readonly type?: unknown;
+	readonly authorized?: unknown;
+	readonly private?: unknown;
+}
+
+function parseWebhookUpdates(
+	updatesJson: string | null,
+): SanitizedWebhookUpdates | null {
+	if (!updatesJson) return null;
+	try {
+		const parsed: unknown = JSON.parse(updatesJson);
+		if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+			return parsed as SanitizedWebhookUpdates;
+		}
+		return null;
+	} catch {
+		return null;
+	}
+}
+
+function isDeauthorizeUpdate(
+	row: Pick<WebhookEventDbRow, "object_type" | "aspect_type">,
+	updates: SanitizedWebhookUpdates | null,
+): boolean {
+	if (row.object_type !== "athlete" || row.aspect_type !== "update") {
+		return false;
+	}
+	return updates?.authorized === "false" || updates?.authorized === false;
+}
+
+/**
+ * Chuyển đối tượng lỗi bất kỳ thành mã lỗi ngắn, tuyệt đối không chứa token, secret hay payload phản hồi.
+ */
+export function toSafeWebhookErrorCode(err: unknown): string {
+	if (err instanceof RateLimitedError) {
+		return "RATE_LIMITED";
+	}
+	if (err instanceof StravaReauthRequiredError) {
+		return "STRAVA_REAUTH_REQUIRED";
+	}
+	if (err instanceof StravaApiError) {
+		if (err.upstreamStatus >= 400) {
+			return `STRAVA_HTTP_${err.upstreamStatus}`;
+		}
+		return err.upstreamStatus > 0
+			? "STRAVA_MALFORMED_RESPONSE"
+			: "STRAVA_NETWORK_ERROR";
+	}
+	if (err instanceof AppError) {
+		return err.code;
+	}
+	if (err instanceof Error && SAFE_ERROR_CODE_RE.test(err.name)) {
+		return err.name;
+	}
+	return "INTERNAL_ERROR";
+}
+
+async function markWebhookStatus(
+	db: D1Database,
+	webhookEventId: number,
+	status: "done" | "ignored" | "pending",
+	lastError: string | null = null,
+): Promise<void> {
+	await db
+		.prepare(
+			"UPDATE webhook_events SET status = ?1, last_error = ?2 WHERE id = ?3",
+		)
+		.bind(status, lastError, webhookEventId)
+		.run();
+}
+
+async function markWebhookFailed(
+	db: D1Database,
+	webhookEventId: number,
+	errorCode: string,
+): Promise<void> {
+	await db
+		.prepare(
+			`UPDATE webhook_events
+			 SET status = 'failed',
+			     attempts = attempts + 1,
+			     last_error = ?1
+			 WHERE id = ?2`,
+		)
+		.bind(errorCode, webhookEventId)
+		.run();
+}
+
+function resolveActivitySource(
+	env: Env,
+	nowFn: () => number,
+	options: ProcessWebhookOptions,
+): ActivitySource {
+	if (options.activitySource) {
+		return options.activitySource;
+	}
+	const client = new StravaClient({
+		db: env.DB,
+		clientId: env.STRAVA_CLIENT_ID,
+		clientSecret: env.STRAVA_CLIENT_SECRET,
+		tokenEncKey: env.TOKEN_ENC_KEY,
+		fetch: options.stravaFetch,
+		now: nowFn,
+	});
+	return new StravaActivitySource({
+		client,
+		now: nowFn,
+	});
+}
+
+async function hasRecordedSportTypeChange(
+	db: D1Database,
+	activityId: number,
+	oldSport: string,
+): Promise<boolean> {
+	const existing = await db
+		.prepare(
+			`SELECT 1 AS found
+			 FROM activity_changes
+			 WHERE activity_id = ?1 AND field = 'sport_type' AND old_value = ?2
+			 LIMIT 1`,
+		)
+		.bind(activityId, oldSport)
+		.first<{ found: number }>();
+	return existing !== null;
+}
+
+/**
+ * Xử lý một bản ghi `webhook_events` theo `id`.
+ * An toàn khi gọi lại nhiều lần (idempotent): bản ghi `done`/`ignored` trả ngay không ghi lặp.
+ */
+export async function processWebhookEvent(
+	webhookEventId: number,
+	env: Env,
+	options: ProcessWebhookOptions = {},
+): Promise<ProcessWebhookResult> {
+	const db = env.DB;
+	const nowFn = options.now ?? (() => Math.floor(Date.now() / 1000));
+	const now = nowFn();
+
+	const webhookRow = await db
+		.prepare(
+			`SELECT id, object_type, object_id, aspect_type, owner_id, event_time, updates_json, status, attempts
+			 FROM webhook_events
+			 WHERE id = ?1`,
+		)
+		.bind(webhookEventId)
+		.first<WebhookEventDbRow>();
+
+	if (!webhookRow) {
+		return {
+			webhookEventId,
+			outcome: "not_found",
+			userId: null,
+		};
+	}
+
+	if (webhookRow.status === "done" || webhookRow.status === "ignored") {
+		return {
+			webhookEventId,
+			outcome: "already_processed",
+			userId: null,
+		};
+	}
+
+	const user = await db
+		.prepare(
+			`SELECT id, strava_athlete_id, status
+			 FROM users
+			 WHERE strava_athlete_id = ?1`,
+		)
+		.bind(webhookRow.owner_id)
+		.first<UserLookupRow>();
+
+	if (!user) {
+		await markWebhookStatus(db, webhookRow.id, "ignored");
+		return {
+			webhookEventId,
+			outcome: "ignored_unknown_user",
+			userId: null,
+		};
+	}
+
+	const updates = parseWebhookUpdates(webhookRow.updates_json);
+
+	try {
+		// 1. Luồng athlete/update (huỷ kết nối authorized="false" — rule 03 §5, rule 04 §Tuân thủ)
+		if (webhookRow.object_type === "athlete") {
+			if (!isDeauthorizeUpdate(webhookRow, updates)) {
+				await markWebhookStatus(db, webhookRow.id, "ignored");
+				return {
+					webhookEventId,
+					outcome: "ignored_athlete_event",
+					userId: user.id,
+				};
+			}
+
+			// Xoá token + lịch sử thay đổi + xoá cứng activities + đặt status='revoked' nguyên tử, sau đó chấm lại
+			await db.batch([
+				db
+					.prepare("DELETE FROM strava_tokens WHERE user_id = ?1")
+					.bind(user.id),
+				prepareHardDeleteUserActivityChanges(db, user.id),
+				prepareHardDeleteUserActivities(db, user.id),
+				db
+					.prepare(
+						"UPDATE users SET status = 'revoked', updated_at = ?1 WHERE id = ?2",
+					)
+					.bind(now, user.id),
+			]);
+
+			await evaluateUserAllEvents(db, user.id, now);
+			await markWebhookStatus(db, webhookRow.id, "done");
+
+			return {
+				webhookEventId,
+				outcome: "deauthorized",
+				userId: user.id,
+			};
+		}
+
+		// 2. User đã revoke thì bỏ qua mọi sự kiện hoạt động tiếp theo cho tới khi kết nối lại
+		if (user.status === "revoked") {
+			await markWebhookStatus(db, webhookRow.id, "ignored");
+			return {
+				webhookEventId,
+				outcome: "ignored_revoked_user",
+				userId: user.id,
+			};
+		}
+
+		if (webhookRow.object_type !== "activity") {
+			await markWebhookStatus(db, webhookRow.id, "ignored");
+			return {
+				webhookEventId,
+				outcome: "ignored_unsupported_event",
+				userId: user.id,
+			};
+		}
+
+		// 3. activity/delete: không gọi Strava, xoá mềm (khoá theo user_id) → chấm lại
+		if (webhookRow.aspect_type === "delete") {
+			await prepareSoftDelete(db, webhookRow.object_id, now, user.id).run();
+			await evaluateUserAllEvents(db, user.id, now);
+			await markWebhookStatus(db, webhookRow.id, "done");
+
+			return {
+				webhookEventId,
+				outcome: "deleted",
+				userId: user.id,
+			};
+		}
+
+		if (
+			webhookRow.aspect_type !== "create" &&
+			webhookRow.aspect_type !== "update"
+		) {
+			await markWebhookStatus(db, webhookRow.id, "ignored");
+			return {
+				webhookEventId,
+				outcome: "ignored_unsupported_event",
+				userId: user.id,
+			};
+		}
+
+		// 4. activity/create|update: gọi Strava lấy chi tiết (first_seen_at = min(event_time, now) theo docs/18 §8.2)
+		const source = resolveActivitySource(env, nowFn, options);
+		const firstSeenAt = Math.min(webhookRow.event_time, now);
+		const { activity } = await source.getActivity(
+			user.id,
+			String(webhookRow.object_id),
+			{ firstSeenAt, now },
+		);
+
+		// 4a. 404/403 từ Strava → coi như hoạt động đã xoá hoặc mất quyền truy cập → xoá mềm → chấm lại
+		if (activity === null) {
+			await prepareSoftDelete(db, webhookRow.object_id, now, user.id).run();
+			await evaluateUserAllEvents(db, user.id, now);
+			await markWebhookStatus(db, webhookRow.id, "done");
+
+			return {
+				webhookEventId,
+				outcome: "deleted_missing_upstream",
+				userId: user.id,
+			};
+		}
+
+		// 4b. Không tin payload: đối chiếu `athlete.id` thực tế từ Strava API với `owner_id`
+		if (activity.ownerExternalId !== String(webhookRow.owner_id)) {
+			await markWebhookStatus(db, webhookRow.id, "ignored");
+			return {
+				webhookEventId,
+				outcome: "ignored_owner_mismatch",
+				userId: user.id,
+			};
+		}
+
+		const [existingSnapshot, eventWindowsResult] = await Promise.all([
+			getActivitySnapshotForDiff(db, activity.row.id),
+			db
+				.prepare(
+					`SELECT e.id, e.start_at, e.end_at
+					 FROM event_participants ep
+					 JOIN events e ON e.id = ep.event_id
+					 WHERE ep.user_id = ?1
+					   AND e.status != 'finalized'`,
+				)
+				.bind(user.id)
+				.all<EventWindowRow>(),
+		]);
+
+		if (existingSnapshot && existingSnapshot.user_id !== user.id) {
+			await markWebhookStatus(db, webhookRow.id, "ignored");
+			return {
+				webhookEventId,
+				outcome: "ignored_owner_mismatch",
+				userId: user.id,
+			};
+		}
+
+		// 4c. Kiểm cửa sổ sự kiện chưa finalized mà user đang tham gia (docs/18 §8.10)
+		const inAnyWindow = eventWindowsResult.results.some(
+			(w) =>
+				activity.row.start_at >= w.start_at &&
+				activity.row.start_at <= w.end_at,
+		);
+		if (!inAnyWindow) {
+			// Nếu trước đó hoạt động từng nằm trong giải rồi bị sửa giờ ra ngoài cửa sổ → xoá mềm + chấm lại
+			if (existingSnapshot) {
+				await prepareSoftDelete(db, activity.row.id, now, user.id).run();
+				await evaluateUserAllEvents(db, user.id, now);
+			}
+			await markWebhookStatus(db, webhookRow.id, "ignored");
+			return {
+				webhookEventId,
+				outcome: "ignored_outside_event_window",
+				userId: user.id,
+			};
+		}
+
+		// 4d. So sánh thay đổi (đặc biệt `sport_type` cho `RETYPED`) và gom vào 1 `db.batch`
+		const changes = diffActivity(existingSnapshot, activity.row, now);
+		if (
+			webhookRow.aspect_type === "update" &&
+			typeof updates?.type === "string"
+		) {
+			const hintedSport = updates.type.trim();
+			if (
+				hintedSport.length > 0 &&
+				hintedSport !== activity.row.sport_type &&
+				!changes.some((c) => c.field === "sport_type") &&
+				!(await hasRecordedSportTypeChange(db, activity.row.id, hintedSport))
+			) {
+				changes.push({
+					activity_id: activity.row.id,
+					field: "sport_type",
+					old_value: hintedSport,
+					new_value: activity.row.sport_type,
+					changed_at: now,
+				});
+			}
+		}
+
+		await db.batch([
+			prepareUpsertActivity(db, activity.row),
+			...prepareRecordChanges(db, changes),
+		]);
+
+		await evaluateUserAllEvents(db, user.id, now);
+		await markWebhookStatus(db, webhookRow.id, "done");
+
+		return {
+			webhookEventId,
+			outcome: "synced",
+			userId: user.id,
+		};
+	} catch (err) {
+		if (
+			err instanceof RateLimitedError ||
+			(err instanceof AppError && err.code === "RATE_LIMITED")
+		) {
+			await markWebhookStatus(db, webhookRow.id, "pending", "RATE_LIMITED");
+			return {
+				webhookEventId,
+				outcome: "rate_limited_pending",
+				userId: user.id,
+				errorCode: "RATE_LIMITED",
+			};
+		}
+
+		if (
+			err instanceof StravaReauthRequiredError ||
+			(err instanceof AppError && err.code === "STRAVA_REAUTH_REQUIRED")
+		) {
+			await db.batch([
+				db
+					.prepare("DELETE FROM strava_tokens WHERE user_id = ?1")
+					.bind(user.id),
+				db
+					.prepare(
+						"UPDATE webhook_events SET status = 'ignored', last_error = 'STRAVA_REAUTH_REQUIRED' WHERE id = ?1",
+					)
+					.bind(webhookRow.id),
+			]);
+			return {
+				webhookEventId,
+				outcome: "ignored_reauth_required",
+				userId: user.id,
+				errorCode: "STRAVA_REAUTH_REQUIRED",
+			};
+		}
+
+		const safeCode = toSafeWebhookErrorCode(err);
+		await markWebhookFailed(db, webhookRow.id, safeCode);
+		return {
+			webhookEventId,
+			outcome: "failed",
+			userId: user.id,
+			errorCode: safeCode,
+		};
+	}
+}
