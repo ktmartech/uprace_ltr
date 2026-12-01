@@ -130,3 +130,27 @@ export function randomId(bytes = 32): string {
 	const randomBytes = crypto.getRandomValues(new Uint8Array(bytes));
 	return bytesToBase64Url(randomBytes);
 }
+
+/**
+ * So sánh hai chuỗi theo thời gian hằng (constant-time) bằng Web Crypto SHA-256 + phép XOR 32 byte cố định.
+ * Không rò rỉ độ dài chuỗi đích qua thời gian phản hồi.
+ */
+export async function constantTimeEqual(
+	a: string,
+	b: string,
+): Promise<boolean> {
+	const bytesA = textEncoder.encode(a);
+	const bytesB = textEncoder.encode(b);
+	const [digestA, digestB] = await Promise.all([
+		crypto.subtle.digest("SHA-256", bytesA),
+		crypto.subtle.digest("SHA-256", bytesB),
+	]);
+	const viewA = new Uint8Array(digestA);
+	const viewB = new Uint8Array(digestB);
+
+	let diff = bytesA.byteLength ^ bytesB.byteLength;
+	for (let i = 0; i < viewA.byteLength; i++) {
+		diff |= (viewA[i] ?? 0) ^ (viewB[i] ?? 0);
+	}
+	return diff === 0;
+}

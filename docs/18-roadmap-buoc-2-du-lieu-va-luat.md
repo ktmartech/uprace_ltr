@@ -191,10 +191,10 @@ Phần chậm nhất ở Sprint 1 là chờ thao tác tay (Strava, Cloudflare, G
 
 ### T2.8 — Webhook: nhận (0,5 ngày)
 
-- [ ] `GET /webhooks/strava`: `hub.mode=subscribe` + `hub.verify_token` khớp `STRAVA_VERIFY_TOKEN` (so sánh hằng thời gian) → `200 {"hub.challenge": "..."}`; sai → 403.
-- [ ] `envSchema` thêm `STRAVA_SUBSCRIPTION_ID` (tuỳ chọn, số nguyên dương).
-- [ ] `POST /webhooks/strava`: zod payload; thiếu biến hoặc `subscription_id` ≠ `STRAVA_SUBSCRIPTION_ID` → 200 + `ignored` (không để Strava retry); `INSERT OR IGNORE` vào `webhook_events` (khoá UNIQUE chống trùng) → trả **200 ngay**, `ctx.waitUntil(processWebhookEvent(id))`.
-- [ ] Không qua CSRF/session (đã loại `/webhooks/*`); giới hạn kích thước body; log chỉ `object_type/aspect/object_id`.
+- [x] `GET /webhooks/strava`: `hub.mode=subscribe` + `hub.verify_token` khớp `STRAVA_VERIFY_TOKEN` (so sánh hằng thời gian) → `200 {"hub.challenge": "..."}`; sai → 403.
+- [x] `envSchema` thêm `STRAVA_SUBSCRIPTION_ID` (tuỳ chọn, số nguyên dương).
+- [x] `POST /webhooks/strava`: zod payload; thiếu biến hoặc `subscription_id` ≠ `STRAVA_SUBSCRIPTION_ID` → 200 + `ignored` (không để Strava retry); `INSERT OR IGNORE` vào `webhook_events` (khoá UNIQUE chống trùng) → trả **200 ngay**, `ctx.waitUntil(processWebhookEvent(id))`.
+- [x] Không qua CSRF/session (đã loại `/webhooks/*`); giới hạn kích thước body; log chỉ `object_type/aspect/object_id`.
 - **Rules:** 04, 06, 07 · **Skills:** `hono`, `api-security-best-practices`
 - **Done khi** test: verify đúng/sai token; payload sai → 400; trùng sự kiện → 1 bản ghi; sai `subscription_id` → không xử lý; handler trả trước khi xử lý xong (đo bằng xử lý giả chậm).
 

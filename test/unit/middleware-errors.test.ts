@@ -76,10 +76,6 @@ function buildTestHarness() {
 		throw "unexpected-primitive-string-leak";
 	});
 
-	testApp.post("/webhooks/strava", (c) => {
-		return c.json({ received: true });
-	});
-
 	return testApp;
 }
 
@@ -417,7 +413,14 @@ describe("T1.4 Common middlewares: requestId, safeLogger, csrf, etag (unit)", ()
 			{
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ object_type: "activity" }),
+				body: JSON.stringify({
+					object_type: "activity",
+					object_id: 1,
+					aspect_type: "create",
+					owner_id: 1,
+					subscription_id: 1,
+					event_time: 1_796_000_000,
+				}),
 			},
 			env,
 		);

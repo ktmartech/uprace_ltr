@@ -69,6 +69,38 @@ export const tokenEncKeySchema = z
 		},
 	);
 
+const positiveIntVarSchema = z
+	.union([z.number(), z.string()])
+	.transform((val, ctx) => {
+		if (typeof val === "number") {
+			if (!Number.isSafeInteger(val) || val <= 0) {
+				ctx.addIssue({
+					code: "custom",
+					message: "Must be a positive integer",
+				});
+				return z.NEVER;
+			}
+			return val;
+		}
+		const trimmed = val.trim();
+		if (!/^[1-9]\d*$/.test(trimmed)) {
+			ctx.addIssue({
+				code: "custom",
+				message: "Must be a positive integer",
+			});
+			return z.NEVER;
+		}
+		const parsed = Number(trimmed);
+		if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+			ctx.addIssue({
+				code: "custom",
+				message: "Must be a safe positive integer",
+			});
+			return z.NEVER;
+		}
+		return parsed;
+	});
+
 export const envSchema = z.object({
 	// Secrets bắt buộc (docs/03 §Secrets, rule 02)
 	STRAVA_CLIENT_ID: nonEmptySecret,
@@ -89,9 +121,10 @@ export const envSchema = z.object({
 		.min(1, { error: "Must not be empty" })
 		.refine(isValidIanaTimeZone, { error: "Must be a valid IANA timezone" }),
 
-	// Tuỳ chọn (T1.6 cờ Secure cookie cho localhost HTTP; T1.8 khởi tạo admin theo athlete id)
+	// Tuỳ chọn (T1.6 cờ Secure cookie; T1.8 admin ids; T2.8 Strava webhook subscription id)
 	COOKIE_SECURE: z.enum(["true", "false"]).optional(),
 	ADMIN_ATHLETE_IDS: z.string().optional(),
+	STRAVA_SUBSCRIPTION_ID: positiveIntVarSchema.optional(),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

@@ -22,3 +22,5 @@ TOKEN_ENC_KEY=
 # COOKIE_SECURE=false
 # Strava athlete id (số trong strava.com/athletes/<id>) được làm admin khi đăng nhập
 # ADMIN_ATHLETE_IDS=123456,789012
+# Id subscription webhook của app Strava (số nguyên dương; thiếu thì webhook đánh dấu ignored)
+# STRAVA_SUBSCRIPTION_ID=120475

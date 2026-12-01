@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	AES_GCM_IV_BYTES,
 	bytesToBase64,
+	constantTimeEqual,
 	decrypt,
 	encrypt,
 	randomId,
@@ -174,4 +175,29 @@ describe("src/auth/crypto — randomId (unit)", () => {
 			expect(() => randomId(badBytes)).toThrow(RangeError);
 		},
 	);
+});
+
+describe("src/auth/crypto — constantTimeEqual (unit)", () => {
+	it("returns true for identical ASCII, Unicode, and empty strings", async () => {
+		expect(await constantTimeEqual("", "")).toBe(true);
+		expect(
+			await constantTimeEqual(
+				"strava-verify-token-2026",
+				"strava-verify-token-2026",
+			),
+		).toBe(true);
+		expect(await constantTimeEqual("Đội Tia Chớp ⚡", "Đội Tia Chớp ⚡")).toBe(
+			true,
+		);
+	});
+
+	it.each([
+		["same length, 1 char diff", "verify-token-aaa", "verify-token-aab"],
+		["case difference", "VerifyToken", "verifytoken"],
+		["prefix subset", "verify-token", "verify-token-extra"],
+		["empty vs non-empty", "", "a"],
+		["Unicode mismatch", "Chạy sáng", "Chạy tối"],
+	])("returns false for %s", async (_label, a, b) => {
+		expect(await constantTimeEqual(a, b)).toBe(false);
+	});
 });
