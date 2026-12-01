@@ -89,9 +89,9 @@ Webhook dev: `cloudflared tunnel --url http://localhost:8787` → đăng ký sub
 - [ ] Liên hệ UpRace hỏi về công cụ sự kiện (phương án dự phòng).
 
 ### Sprint 1 (tuần 1) — Nền tảng
-- [ ] Khung repo, wrangler, D1 migration, CI deploy (GitHub Actions + `wrangler deploy`).
-- [ ] OAuth Strava, session, mã hoá token, `/api/me`.
-- [ ] Strava client: refresh token, đọc header rate limit, retry 429/5xx.
+- [x] Khung repo, wrangler, D1 migration, CI deploy (GitHub Actions + `wrangler deploy`). *(workflow có; CI chạy thật sau khi push — [17 §10](17-roadmap-buoc-1-nen-tang.md))*
+- [x] OAuth Strava, session, mã hoá token, `/api/me`.
+- [x] Strava client: refresh token, đọc header rate limit, retry 429/5xx.
 - **Done khi:** login được, token lưu mã hoá, refresh tự động.
 - Chi tiết task, check done, rules, skills: [17](17-roadmap-buoc-1-nen-tang.md).
 
@@ -140,9 +140,9 @@ Huy hiệu/mốc, thông báo Telegram/Zalo bot, biểu đồ tiến độ, BXH 
 
 - [ ] Strava đã duyệt capacity ≥ 100 và (lý tưởng) xác nhận use case BXH.
 - [ ] Webhook prod đăng ký đúng URL, verify thành công.
-- [ ] Secrets prod đã đặt; `TOKEN_ENC_KEY` được sao lưu an toàn (mất key = mọi người phải login lại).
-- [ ] Logo "Powered by Strava", nút "Connect with Strava" chuẩn brand, link "View on Strava".
-- [ ] Privacy Policy + consent.
+- [ ] Secrets prod đã đặt; `TOKEN_ENC_KEY` được sao lưu an toàn (mất key = mọi người phải login lại). *(Đã đặt 2026-12-01; còn chuyển bản sao lưu vào trình quản lý mật khẩu.)*
+- [ ] Logo "Powered by Strava", nút "Connect with Strava" chuẩn brand, link "View on Strava". *(2 asset chính thức đã dùng; link "View on Strava" thêm khi có trang hoạt động — Sprint 3.)*
+- [ ] Privacy Policy + consent. *(Consent + trang `/privacy` tối thiểu đã có; Privacy Policy chính thức cần BTC duyệt.)*
 - [ ] Thể lệ hiển thị trong app khớp `rules_json`.
 - [ ] Admin ≥ 2 người.
 - [ ] Bật Workers Paid ($5) trong mùa giải (tuỳ chọn, khuyến nghị).

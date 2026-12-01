@@ -77,6 +77,13 @@ pnpm exec wrangler d1 execute clb-race --local --command "select id, display_nam
 
 Lỗi OAuth trả về trang chủ qua `?auth_error=access_denied` (từ chối quyền) hoặc `?auth_error=scope_missing` (bỏ tick quyền xem hoạt động).
 
+### 7. Giao diện web (`web/`)
+
+```bash
+pnpm build:web   # build React/Vite ra public/ (Worker serve tĩnh) — chạy trước `pnpm dev` để xem UI ở :8787
+pnpm dev:web     # Vite dev server :5173, proxy /api và /auth sang `pnpm dev` (:8787)
+```
+
 ## Kiểm tra chất lượng & Test
 
 ```bash
@@ -84,7 +91,10 @@ pnpm lint          # Biome lint + format check
 pnpm check:schema  # Kiểm tra migrations/0001_init.sql khớp tuyệt đối docs/schema.sql
 pnpm typecheck     # TypeScript strict (Worker + test)
 pnpm test:unit     # Unit tests
-pnpm test          # Toàn bộ unit + integration tests (vitest-pool-workers)
+pnpm test          # Test Worker (vitest-pool-workers) + test giao diện (jsdom + msw)
+pnpm test:web      # Chỉ test giao diện
+pnpm check:secrets # Quét secret trong các file sẽ commit
+pnpm check         # Chạy tất cả: schema, secrets, lint, typecheck, test, build
 pnpm build         # Dry-run bundle Worker + Static Assets
 ```
 
@@ -100,8 +110,21 @@ pnpm exec wrangler secret put SESSION_SECRET
 pnpm exec wrangler secret put TOKEN_ENC_KEY
 ```
 
-Triển khai Worker:
+Triển khai Worker thủ công (thường không cần — CI/CD tự deploy khi merge vào `main`):
 
 ```bash
 pnpm deploy
 ```
+
+## CI/CD (GitHub Actions)
+
+| Workflow         | Khi nào           | Làm gì                                                                                                                                                      |
+| ---------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`         | Mọi PR            | `check:schema` → `check:secrets` → lint → typecheck → test Worker → test giao diện → build                                                                  |
+| `deploy.yml`     | Push lên `main`   | Gọi CI → nếu `migrations/` đổi: **migration D1 remote, chờ duyệt tay** (environment `production-migrations`) → `wrangler deploy` (environment `production`) |
+| `security.yml`   | Thứ Hai hằng tuần | `pnpm audit` (prod, high+ thì đỏ) + quét secret                                                                                                             |
+| `dependabot.yml` | Thứ Hai hằng tuần | PR cập nhật npm + GitHub Actions (SHA đã khoá)                                                                                                              |
+
+- GitHub secrets: `CLOUDFLARE_API_TOKEN` (quyền Workers Scripts + D1 + Account Settings read), `CLOUDFLARE_ACCOUNT_ID`. Secrets của Worker **không** đi qua CI.
+- Deploy tự bỏ qua (cảnh báo vàng) khi `wrangler.jsonc` còn `database_id` giả — điền ở T1.12.
+- Cấu hình một lần trên GitHub: Environment `production-migrations` có **Required reviewers**; branch protection cho `main` yêu cầu check **"Lint · Typecheck · Test · Build"** xanh trước khi merge.
