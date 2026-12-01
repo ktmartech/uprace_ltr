@@ -395,6 +395,30 @@ ON CONFLICT(event_id, user_id) DO UPDATE SET
   team_id = excluded.team_id;`;
 }
 
+export function buildEventJoinBackfillEnqueueSql(userId: number): string {
+	return `INSERT INTO backfill_jobs (user_id, after_ts, before_ts, next_page, pending_detail_ids_json, status, last_error, updated_at)
+VALUES (${toSqlLiteral(userId)}, NULL, NULL, 1, '[]', 'pending', NULL, unixepoch())
+ON CONFLICT(user_id) DO UPDATE SET
+  after_ts = NULL,
+  before_ts = NULL,
+  next_page = 1,
+  pending_detail_ids_json = '[]',
+  status = 'pending',
+  last_error = NULL,
+  updated_at = unixepoch();`;
+}
+
+export function buildEventJoinStatements(target: {
+	eventId: number;
+	userId: number;
+	teamId: number | null;
+}): string[] {
+	return [
+		buildEventJoinUpsertSql(target),
+		buildEventJoinBackfillEnqueueSql(target.userId),
+	];
+}
+
 /**
  * Trích mảng kết quả JSON từ stdout của `wrangler d1 execute --json`.
  * Ở chế độ `--remote --file`, Wrangler có thể in các dòng tiến trình (`├ Checking...`) trước mảng `[...]`.

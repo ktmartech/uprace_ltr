@@ -217,6 +217,18 @@ CREATE TABLE webhook_events (
 );
 CREATE INDEX idx_webhook_status ON webhook_events(status, received_at);
 
+CREATE TABLE backfill_jobs (
+  user_id                  INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  after_ts                 INTEGER,            -- mốc bắt đầu cửa sổ backfill đang chạy dở
+  before_ts                INTEGER,            -- mốc kết thúc cửa sổ backfill đang chạy dở
+  next_page                INTEGER NOT NULL DEFAULT 1, -- 0 = đã phân trang xong tóm tắt, chỉ còn lấy chi tiết
+  pending_detail_ids_json  TEXT NOT NULL DEFAULT '[]', -- danh sách id hoạt động chờ getActivity chi tiết
+  status                   TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','running','done','failed')),
+  last_error               TEXT,
+  updated_at               INTEGER NOT NULL DEFAULT (unixepoch())
+);
+CREATE INDEX idx_backfill_status ON backfill_jobs(status, updated_at);
+
 -- ───────────── Giám sát & chặn user (docs/10) ─────────────
 CREATE TABLE user_suspicion (
   event_id        INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,

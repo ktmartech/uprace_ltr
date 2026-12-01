@@ -3,7 +3,7 @@
 import { AppError, formatZodErrorMessage } from "../shared/errors.ts";
 import {
 	buildEventJoinLookupStatements,
-	buildEventJoinUpsertSql,
+	buildEventJoinStatements,
 	joinCliOptionsSchema,
 	parseCliFlags,
 	resolveEventJoinTarget,
@@ -58,7 +58,7 @@ function main() {
 		team: teamRow,
 	});
 
-	executeD1Statements([buildEventJoinUpsertSql(target)], {
+	executeD1Statements(buildEventJoinStatements(target), {
 		remote: opts.remote,
 	});
 

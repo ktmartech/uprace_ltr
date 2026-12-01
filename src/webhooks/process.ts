@@ -287,10 +287,13 @@ export async function processWebhookEvent(
 				};
 			}
 
-			// Xoá token + lịch sử thay đổi + xoá cứng activities + đặt status='revoked' nguyên tử, sau đó chấm lại
+			// Xoá token + tiến độ backfill + lịch sử thay đổi + xoá cứng activities + đặt status='revoked' nguyên tử, sau đó chấm lại
 			await db.batch([
 				db
 					.prepare("DELETE FROM strava_tokens WHERE user_id = ?1")
+					.bind(user.id),
+				db
+					.prepare("DELETE FROM backfill_jobs WHERE user_id = ?1")
 					.bind(user.id),
 				prepareHardDeleteUserActivityChanges(db, user.id),
 				prepareHardDeleteUserActivities(db, user.id),

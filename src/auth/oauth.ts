@@ -2,7 +2,9 @@ import { AppError } from "@shared/errors";
 import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
+import type { Env } from "../env";
 import type { AppEnvConfig } from "../middleware/common";
+import { runUserBackfill } from "../strava/backfill";
 import { StravaApiError, StravaClient } from "../strava/client";
 import { randomId } from "./crypto";
 import {
@@ -30,6 +32,8 @@ export interface AuthRouteOptions {
 	stravaFetch?: typeof fetch;
 	/** Thời gian hiện tại, giây. */
 	now?: () => number;
+	/** Inject bộ chạy backfill để test callback (mặc định `runUserBackfill`). */
+	runBackfill?: (userId: number, env: Env) => Promise<unknown>;
 }
 
 // ───────────── Helpers thuần ─────────────
@@ -134,11 +138,44 @@ function stateCookieOptions(c: Context<AppEnvConfig>) {
 	};
 }
 
+function scheduleOAuthWaitUntil(
+	c: Context<AppEnvConfig>,
+	runTask: () => Promise<unknown>,
+): void {
+	let executionCtx: { waitUntil(promise: Promise<unknown>): void } | undefined;
+	try {
+		executionCtx = c.executionCtx;
+	} catch {
+		executionCtx = undefined;
+	}
+	if (!executionCtx) return;
+
+	const guarded = (async () => {
+		await runTask();
+	})().catch((err: unknown) => {
+		console.error(
+			JSON.stringify({
+				level: "error",
+				event: "oauth_backfill_error",
+				errorName: err instanceof Error ? err.name : "UnknownError",
+			}),
+		);
+	});
+	executionCtx.waitUntil(guarded);
+}
+
 // ───────────── Routes ─────────────
 
 export function createAuthRoutes(opts: AuthRouteOptions = {}) {
 	const routes = new Hono<AppEnvConfig>();
 	const now = opts.now ?? (() => Math.floor(Date.now() / 1000));
+	const backfillRunner =
+		opts.runBackfill ??
+		((userId: number, env: Env) =>
+			runUserBackfill(userId, env, {
+				stravaFetch: opts.stravaFetch,
+				now,
+			}));
 
 	routes.get("/strava", (c) => {
 		const state = randomId(OAUTH_STATE_BYTES);
@@ -202,6 +239,14 @@ export function createAuthRoutes(opts: AuthRouteOptions = {}) {
 			athlete.data.id,
 		);
 		const athleteId = athlete.data.id;
+		const existingUser = await c.env.DB.prepare(
+			"SELECT id, status FROM users WHERE strava_athlete_id = ?1",
+		)
+			.bind(athleteId)
+			.first<{ id: number; status: string }>();
+		const isFirstOrReconnectedLogin =
+			existingUser === null || existingUser.status === "revoked";
+
 		const tokenStatement = await client.prepareStoreTokens(
 			{ stravaAthleteId: athleteId },
 			{
@@ -227,7 +272,18 @@ export function createAuthRoutes(opts: AuthRouteOptions = {}) {
 		]);
 		await setSessionCookie(c, session.sessionId);
 
-		// Backfill/đồng bộ hoạt động: Sprint 2.
+		// Kích hoạt backfill sau lần đăng nhập đầu tiên (hoặc kết nối lại sau khi revoke) qua waitUntil (T2.10)
+		if (isFirstOrReconnectedLogin) {
+			const savedUser = await c.env.DB.prepare(
+				"SELECT id FROM users WHERE strava_athlete_id = ?1",
+			)
+				.bind(athleteId)
+				.first<{ id: number }>();
+			if (savedUser) {
+				scheduleOAuthWaitUntil(c, () => backfillRunner(savedUser.id, c.env));
+			}
+		}
+
 		return c.redirect("/", 302);
 	});
 
