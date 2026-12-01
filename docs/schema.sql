@@ -1,6 +1,6 @@
--- Migration 0001_init — D1 (SQLite)
+-- Migration 0001_init + các migration tiếp theo — D1 (SQLite)
 -- Thời gian lưu dạng Unix epoch giây (UTC), trừ cột *_local / local_date.
--- Copy file này vào migrations/0001_init.sql khi khởi tạo repo.
+-- `pnpm check:schema` đối chiếu cấu trúc SQLite của file này với kết quả sau khi áp toàn bộ `migrations/*.sql`.
 
 PRAGMA foreign_keys = ON;
 
@@ -166,6 +166,7 @@ CREATE TABLE activity_results (
   user_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   auto_status      TEXT NOT NULL CHECK (auto_status IN ('valid','rejected','review','duplicate')),
   reasons_json     TEXT NOT NULL DEFAULT '[]',     -- ["PACE_TOO_SLOW", ...]
+  risk_score       INTEGER NOT NULL DEFAULT 0,     -- điểm rủi ro chống gian lận (migration 0002, docs/09 §6)
   override_status  TEXT CHECK (override_status IN ('valid','rejected') OR override_status IS NULL),
   override_reason  TEXT,
   override_by      INTEGER REFERENCES users(id),

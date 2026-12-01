@@ -16,7 +16,7 @@
 		"dev:web": "vite --config web/vite.config.ts",
 		"lint": "biome check .",
 		"lint:fix": "biome check --write .",
-		"check:schema": "node scripts/check-schema.mjs",
+		"check:schema": "node --experimental-strip-types --no-warnings scripts/check-schema.mjs",
 		"check:secrets": "node --experimental-strip-types --no-warnings scripts/check-secrets.mjs",
 		"check": "pnpm run check:schema && pnpm run check:secrets && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build",
 		"db:migrate:local": "wrangler d1 migrations apply clb-race --local",

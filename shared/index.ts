@@ -57,6 +57,14 @@ export {
 	suspicionSchema,
 } from "./rules";
 export {
+	type CatalogComparisonResult,
 	compareSchemaContents,
+	compareSqliteCatalogs,
+	normalizeSqliteDdl,
 	type SchemaComparisonResult,
+	type SqliteCatalogSnapshot,
+	type SqliteColumnSpec,
+	type SqliteForeignKeySpec,
+	type SqliteNamedDdlObject,
+	type SqliteTableSpec,
 } from "./schema-check";

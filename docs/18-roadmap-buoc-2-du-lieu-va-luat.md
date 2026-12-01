@@ -182,10 +182,10 @@ Phần chậm nhất ở Sprint 1 là chờ thao tác tay (Strava, Cloudflare, G
 
 ### T2.7 — `evaluateUser` → một `db.batch` (0,5 ngày)
 
-- [ ] `src/scoring/evaluate-user.ts`: `evaluateUser(db, eventId, userId, now)`: đọc event + `rules_json` (parse T2.1) + participant + activities + override → `evaluate()` → **một batch**: upsert `activity_results` theo mẫu giữ override [04 §4](04-thiet-ke-du-lieu.md), xoá kết quả của hoạt động không còn thuộc sự kiện, upsert `user_event_stats`.
-- [ ] Migration `0002_activity_risk.sql` (`risk_score`) + cập nhật `docs/schema.sql`; viết lại `check:schema` so cấu trúc sau khi áp mọi migration (mục 8 ý 3).
-- [ ] Không còn participant → xoá `activity_results` + `user_event_stats` của user trong sự kiện (ca 15).
-- [ ] `evaluateUserAllEvents(db, userId, now)`: mọi sự kiện `running`/`grace` user tham gia (và `upcoming` để chuẩn bị). Sự kiện `finalized` **không** chấm lại (BR-15).
+- [x] `src/scoring/evaluate-user.ts`: `evaluateUser(db, eventId, userId, now)`: đọc event + `rules_json` (parse T2.1) + participant + activities + override → `evaluate()` → **một batch**: upsert `activity_results` theo mẫu giữ override [04 §4](04-thiet-ke-du-lieu.md), xoá kết quả của hoạt động không còn thuộc sự kiện, upsert `user_event_stats`.
+- [x] Migration `0002_activity_risk.sql` (`risk_score`) + cập nhật `docs/schema.sql`; viết lại `check:schema` so cấu trúc sau khi áp mọi migration (mục 8 ý 3).
+- [x] Không còn participant → xoá `activity_results` + `user_event_stats` của user trong sự kiện (ca 15).
+- [x] `evaluateUserAllEvents(db, userId, now)`: mọi sự kiện `running`/`grace` user tham gia (và `upcoming` để chuẩn bị). Sự kiện `finalized` **không** chấm lại (BR-15).
 - **Rules:** 03, 05, 12 · **Skills:** `database-design`
 - **Done khi** test D1: chạy hai lần → không đổi; override admin giữ nguyên; lỗi giữa batch không để lại kết quả nửa vời; sự kiện đã chốt không đổi; số câu lệnh/lần chấm được ghi lại (quota ghi D1).
 
