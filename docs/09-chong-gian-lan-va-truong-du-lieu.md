@@ -213,9 +213,9 @@ Chạy khi chấm lại toàn bộ hoạt động của VĐV:
 
 ## 11. Việc cần làm trong code
 
-- Mapper Strava ([05 §4](05-tich-hop-strava.md)): thêm các trường ở §2; suy ra `gear_type` từ tiền tố `gear_id`.
-- Worker `streams.ts`: gọi streams, tính chỉ số §3, **bỏ luồng thô**, lưu `metrics_json`.
-- `evaluate()` ([06](06-rule-engine.md)): thêm bước B1b (luật cứng mới + điểm rủi ro) trước dedupe.
-- Webhook `update`: nếu `updates.type` có → ghi vào `activity_changes` và chấm lại.
-- Admin: cột điểm rủi ro, hiển thị chỉ số dẫn xuất, lịch sử đổi môn.
-- Test: thêm ca cho `RETYPED`, `GEAR_IS_BIKE`, `COPIED_ROUTE`, `SPEED_IMPOSSIBLE`, `AUTO_PAUSE_ABUSE`, cùng ca "người chạy nhanh thật không bị loại".
+- [x] Mapper Strava ([05 §4](05-tich-hop-strava.md)): `src/strava/mapper.ts` map đầy đủ trường §2, băm SHA-256 `summary_polyline`, làm tròn toạ độ ~1 km (Sprint 2 — T2.4).
+- [x] Worker `src/strava/streams.ts`: gọi `/streams`, tính chỉ số §3 + HR dẫn xuất §6b, **bỏ luồng thô**, lưu `metrics_json` + `stream_hash`, mặc định `fetch_streams: "off"` trên prod (Sprint 2 — T2.11).
+- [x] `evaluate()` ([06](06-rule-engine.md)): bước B1b (luật cứng + điểm rủi ro + `PENDING_CHECKS`) trước dedupe (Sprint 2 — T2.3).
+- [x] Webhook `update`: ghi `activity_changes` (`RETYPED`) và chấm lại (Sprint 2 — T2.9).
+- [ ] Admin: cột điểm rủi ro, hiển thị chỉ số dẫn xuất, lịch sử đổi môn (Sprint 4).
+- [x] Test: đủ các ca `RETYPED`, `GEAR_IS_BIKE`, `COPIED_ROUTE`, `SPEED_IMPOSSIBLE`, `AUTO_PAUSE_ABUSE`, và ca "người chạy nhanh thật không bị loại" (Sprint 2 — T2.2/T2.11).

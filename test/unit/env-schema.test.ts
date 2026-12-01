@@ -33,6 +33,7 @@ function createValidEnvInput(
 		STRAVA_VERIFY_TOKEN: "verify-token-xyz",
 		SESSION_SECRET: "session-secret-xyz",
 		TOKEN_ENC_KEY: VALID_32B_KEY,
+		ATHLETE_HASH_KEY: VALID_32B_KEY,
 		APP_URL: "https://race.tenclb.vn",
 		DEFAULT_TZ: "Asia/Ho_Chi_Minh",
 		...overrides,
@@ -116,6 +117,7 @@ describe("envSchema (unit)", () => {
 			STRAVA_VERIFY_TOKEN: "verify-token-xyz",
 			SESSION_SECRET: "session-secret-xyz",
 			TOKEN_ENC_KEY: VALID_32B_KEY,
+			ATHLETE_HASH_KEY: VALID_32B_KEY,
 			APP_URL: "http://localhost:8787",
 			DEFAULT_TZ: "Asia/Ho_Chi_Minh",
 			ADMIN_ATHLETE_IDS: "1001,1002",
@@ -176,6 +178,7 @@ describe("envSchema (unit)", () => {
 		"STRAVA_VERIFY_TOKEN",
 		"SESSION_SECRET",
 		"TOKEN_ENC_KEY",
+		"ATHLETE_HASH_KEY",
 		"APP_URL",
 		"DEFAULT_TZ",
 	])("rejects missing required field %s", (key) => {
@@ -195,6 +198,7 @@ describe("envSchema (unit)", () => {
 		"STRAVA_VERIFY_TOKEN",
 		"SESSION_SECRET",
 		"TOKEN_ENC_KEY",
+		"ATHLETE_HASH_KEY",
 		"APP_URL",
 		"DEFAULT_TZ",
 	])("rejects whitespace-only value for %s", (key) => {

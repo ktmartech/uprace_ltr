@@ -57,7 +57,7 @@ export const copy = {
 		intro:
 			"CLB Race chỉ dùng dữ liệu Strava để tính kết quả giải chạy của CLB. Dữ liệu không được bán, chia sẻ cho bên thứ ba hay dùng để huấn luyện AI.",
 		revoke:
-			"Bạn có thể thu hồi quyền tại Strava → Cài đặt → Ứng dụng của tôi. Khi thu hồi, dữ liệu Strava của bạn sẽ bị xoá khỏi hệ thống.",
+			"Bạn có thể thu hồi quyền tại Strava → Cài đặt → Ứng dụng của tôi. Khi thu hồi, toàn bộ dữ liệu Strava của bạn (hoạt động, tên, ảnh, giới tính) bị xoá khỏi hệ thống; kết quả chính thức của các giải đã chốt chỉ còn ở dạng ẩn danh (“VĐV đã rời”).",
 	},
 	common: {
 		loading: "Đang tải…",

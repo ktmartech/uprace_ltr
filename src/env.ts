@@ -15,11 +15,13 @@ interface EnvSnapshot {
 	readonly STRAVA_VERIFY_TOKEN: unknown;
 	readonly SESSION_SECRET: unknown;
 	readonly TOKEN_ENC_KEY: unknown;
+	readonly ATHLETE_HASH_KEY: unknown;
 	readonly APP_URL: unknown;
 	readonly DEFAULT_TZ: unknown;
 	readonly COOKIE_SECURE: unknown;
 	readonly ADMIN_ATHLETE_IDS: unknown;
 	readonly STRAVA_SUBSCRIPTION_ID: unknown;
+	readonly STRAVA_WEBHOOK_PATH_SECRET: unknown;
 	readonly DB: unknown;
 	readonly config: EnvConfig;
 }
@@ -36,11 +38,13 @@ function isSameEnvSnapshot(
 		snapshot.STRAVA_VERIFY_TOKEN === raw.STRAVA_VERIFY_TOKEN &&
 		snapshot.SESSION_SECRET === raw.SESSION_SECRET &&
 		snapshot.TOKEN_ENC_KEY === raw.TOKEN_ENC_KEY &&
+		snapshot.ATHLETE_HASH_KEY === raw.ATHLETE_HASH_KEY &&
 		snapshot.APP_URL === raw.APP_URL &&
 		snapshot.DEFAULT_TZ === raw.DEFAULT_TZ &&
 		snapshot.COOKIE_SECURE === raw.COOKIE_SECURE &&
 		snapshot.ADMIN_ATHLETE_IDS === raw.ADMIN_ATHLETE_IDS &&
 		snapshot.STRAVA_SUBSCRIPTION_ID === raw.STRAVA_SUBSCRIPTION_ID &&
+		snapshot.STRAVA_WEBHOOK_PATH_SECRET === raw.STRAVA_WEBHOOK_PATH_SECRET &&
 		snapshot.DB === raw.DB
 	);
 }
@@ -107,11 +111,13 @@ export function validateEnvOnce(rawEnv: unknown): EnvValidationResult {
 		STRAVA_VERIFY_TOKEN: record.STRAVA_VERIFY_TOKEN,
 		SESSION_SECRET: record.SESSION_SECRET,
 		TOKEN_ENC_KEY: record.TOKEN_ENC_KEY,
+		ATHLETE_HASH_KEY: record.ATHLETE_HASH_KEY,
 		APP_URL: record.APP_URL,
 		DEFAULT_TZ: record.DEFAULT_TZ,
 		COOKIE_SECURE: record.COOKIE_SECURE,
 		ADMIN_ATHLETE_IDS: record.ADMIN_ATHLETE_IDS,
 		STRAVA_SUBSCRIPTION_ID: record.STRAVA_SUBSCRIPTION_ID,
+		STRAVA_WEBHOOK_PATH_SECRET: record.STRAVA_WEBHOOK_PATH_SECRET,
 		DB: record.DB,
 		config: parsed.data,
 	};

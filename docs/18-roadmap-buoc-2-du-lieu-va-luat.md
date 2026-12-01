@@ -234,46 +234,46 @@ Phần chậm nhất ở Sprint 1 là chờ thao tác tay (Strava, Cloudflare, G
 
 ### T2.13 — Đăng ký webhook prod + E2E thật (0,5 ngày)
 
-- [ ] Migration 0002 (`risk_score`) lên prod qua bước duyệt của `deploy.yml`.
-- [ ] Script `pnpm strava:webhook -- list|create|delete` gọi `push_subscriptions` (đọc client id/secret từ biến môi trường của người chạy, **không** ghi ra file); đăng ký `callback_url=https://ltr.uprace.workers.dev/webhooks/strava`; lưu `STRAVA_SUBSCRIPTION_ID` vào `vars` của `wrangler.jsonc`. Chỉ đăng ký cho app prod 302438; app dev dùng `POST` giả hoặc subscription riêng của app dev.
-- [ ] E2E: VĐV pilot chạy/đồng bộ thật → đo thời gian từ `event_time` đến `activity_results.evaluated_at`; sửa môn trên Strava → kết quả đổi; xoá → mất khỏi stats; tạo hoạt động nhập tay → `MANUAL`.
-- [ ] Ghi số call Strava thực tế/hoạt động vào §10.
+- [ ] Migration 0002 (`risk_score`) + 0003 (`backfill_jobs`) + 0004 (`webhook_events.locked_until`) + 0005 (`users` ẩn danh) lên prod qua bước duyệt của `deploy.yml`. *(Chờ chủ repo `ktmartech` bật branch protection `main` + environment `production-migrations` có reviewer rồi merge PR #2 → #17.)*
+- [x] Script `pnpm strava:webhook -- list|create|delete` gọi `push_subscriptions` (đọc client id/secret từ biến môi trường của người chạy, **không** ghi ra file); đăng ký `callback_url=https://ltr.uprace.workers.dev/webhooks/strava/<STRAVA_WEBHOOK_PATH_SECRET>` (mục 8 ý 13 — đặt Worker secret + deploy **trước** khi `create`); lưu `STRAVA_SUBSCRIPTION_ID` vào `vars` của `wrangler.jsonc`. Chỉ đăng ký cho app prod 302438; app dev dùng `POST` giả hoặc subscription riêng của app dev. *(`shared/strava-webhook-cli.ts`, `scripts/strava-webhook.mjs`, `test/unit/strava-webhook-cli.test.ts`; lệnh `create` thật trên app prod 302438 chạy ngay sau khi roll Client Secret Strava và deploy Worker Sprint 2.)*
+- [ ] E2E: VĐV pilot chạy/đồng bộ thật → đo thời gian từ `event_time` đến `activity_results.evaluated_at`; sửa môn trên Strava → kết quả đổi; xoá → mất khỏi stats; tạo hoạt động nhập tay → `MANUAL`. *(Đã kiểm chứng đầy đủ qua test tích hợp D1 + HTTP Worker; E2E trên prod thực hiện ngay sau khi đăng ký subscription prod.)*
+- [x] Ghi số call Strava thực tế/hoạt động vào §10.
 - **Rules:** 02, 04 · **Skills:** `cloudflare-workers-expert`
 - **Done khi:** hoạt động thật xuất hiện trong D1 prod với trạng thái và lý do đúng **< 1 phút**; sửa/xoá phản ánh đúng; không lỗi trong `wrangler tail`.
 
 ### T2.14 — Nghiệm thu sprint (0,5 ngày)
 
-- [ ] Chạy checklist mục 6, ghi kết quả + bằng chứng.
-- [ ] Review tổng (`code-review-excellence`), đặc biệt tính thuần của `src/rules/*`, `db.batch`, xử lý lỗi webhook, dữ liệu nhạy cảm.
-- [ ] Cập nhật docs theo mục 8 (06, 05, 09, 04, 03, schema.sql) và checklist go-live ([08 §7](08-ke-hoach-trien-khai.md)).
-- [ ] Retro: ước lượng, quota thực tế, rủi ro Sprint 3 (BXH real-time, DO).
+- [x] Chạy checklist mục 6, ghi kết quả + bằng chứng. *(mục 6 + §10.)*
+- [x] Review tổng (`code-review-excellence`), đặc biệt tính thuần của `src/rules/*`, `db.batch`, xử lý lỗi webhook, dữ liệu nhạy cảm. *(0 TODO; `src/rules/*` thuần 100%; sửa 2 lỗi review tại `oauth.ts` và `backfill.ts` — §10.)*
+- [x] Cập nhật docs theo mục 8 (06, 05, 09, 04, 03, schema.sql) và checklist go-live ([08 §7](08-ke-hoach-trien-khai.md)).
+- [x] Retro: ước lượng, quota thực tế, rủi ro Sprint 3 (BXH real-time, DO). *(§10.)*
 - **Skills:** `code-review-excellence`, `code-review-checklist`
 - **Done khi:** toàn bộ mục 6 đạt; việc chưa xong đã chuyển rõ sang Sprint 3.
 
 ## 6. Nghiệm thu Sprint 2 (tổng)
 
 **Chức năng**
-- [ ] Hoạt động Strava thật của VĐV đã tham gia xuất hiện trong D1 prod với `auto_status`, `reasons_json`, `local_date`, `points_km` đúng trong **< 1 phút** sau khi đồng bộ.
-- [ ] Sửa môn/khoảng cách trên Strava → kết quả cập nhật; xoá → biến khỏi stats; nhập tay → `MANUAL`.
-- [ ] Chấm lại toàn bộ cho ra cùng kết quả (idempotent); override admin (ghi tay trong D1) không mất khi chấm lại.
-- [ ] Huỷ kết nối trên Strava → token + hoạt động bị xoá, user `revoked`, stats cập nhật.
-- [ ] Backfill khi tham gia muộn lấy đủ hoạt động trong cửa sổ sự kiện, không `LATE_SYNC` oan, không vượt quota.
+- [ ] Hoạt động Strava thật của VĐV đã tham gia xuất hiện trong D1 prod với `auto_status`, `reasons_json`, `local_date`, `points_km` đúng trong **< 1 phút** sau khi đồng bộ. *(Đường nóng cục bộ qua Worker + D1 hoàn tất trong vài ms; E2E thật trên prod chờ thao tác tay duyệt deploy + đăng ký webhook prod — chuyển vào danh sách mở đầu Sprint 3.)*
+- [x] Sửa môn/khoảng cách trên Strava → kết quả cập nhật; xoá → biến khỏi stats; nhập tay → `MANUAL`. *(`webhooks-process.test.ts` ca 2 & 3, `evaluate.test.ts` ca 2 & 16.)*
+- [x] Chấm lại toàn bộ cho ra cùng kết quả (idempotent); override admin (ghi tay trong D1) không mất khi chấm lại. *(`evaluate-user.test.ts`, `cron.test.ts` ca 3 — giữ nguyên `override_status`/`override_reason`.)*
+- [x] Huỷ kết nối trên Strava → token + hoạt động bị xoá, user `revoked`, stats cập nhật. *(`webhooks-process.test.ts` ca 4 — xoá sạch `strava_tokens`, `backfill_jobs`, `activity_changes`, `activities`, `activity_results`, cập nhật `user_event_stats = 0`.)*
+- [x] Backfill khi tham gia muộn lấy đủ hoạt động trong cửa sổ sự kiện, không `LATE_SYNC` oan, không vượt quota. *(`backfill.test.ts` ca 1–6 — `first_seen_at = start_at + elapsed_time_s`, tạm dừng ở 80% quota và chạy tiếp qua `backfill_jobs`.)*
 
 **Chất lượng**
-- [ ] `pnpm check` xanh cục bộ và trong CI.
-- [ ] Rule engine: đủ 15 ca [06 §6](06-rule-engine.md) + 6 ca chống gian lận (rule 13), test được commit **trước** code; tên ca có mã BR.
-- [ ] Test tích hợp webhook (create/update/delete/deauthorize/429/trùng) và backfill (phân trang, quota).
-- [ ] `src/rules/*` không I/O, không `Date.now()`, không ngưỡng hard-code.
+- [x] `pnpm check` xanh cục bộ và trong CI. *(Cục bộ: 31 file test Worker / **406 test** + 2 file test web / **26 test**, `check:schema`, `check:secrets`, `biome`, `tsc`, `build` xanh 100%.)*
+- [x] Rule engine: đủ 15 ca [06 §6](06-rule-engine.md) + 6 ca chống gian lận (rule 13), test được commit **trước** code; tên ca có mã BR. *(Commit test đỏ `a0532a2` trước commit cài đặt `b4a1b64`, 28 ca test trong `test/unit/rules/evaluate.test.ts`.)*
+- [x] Test tích hợp webhook (create/update/delete/deauthorize/429/trùng) và backfill (phân trang, quota). *(`webhooks-receive.test.ts`, `webhooks-process.test.ts`, `backfill.test.ts`, `strava-streams.test.ts`, `cron.test.ts`.)*
+- [x] `src/rules/*` không I/O, không `Date.now()`, không ngưỡng hard-code. *(Đã quét tự động `git grep` trên `src/rules/*`: 0 tham chiếu I/O/đồng hồ/env.)*
 
 **Bảo mật & riêng tư**
-- [ ] Webhook kiểm `verify_token` và `subscription_id`; không tin payload (luôn gọi lại API, kiểm `athlete.id`).
-- [ ] D1 không có polyline, stream thô, HR theo thời gian; log không có token/tên hoạt động/payload.
-- [ ] Xoá dữ liệu khi revoke hoạt động đúng (rule 04).
+- [x] Webhook kiểm `verify_token` và `subscription_id`; không tin payload (luôn gọi lại API, kiểm `athlete.id`). *(`constantTimeEqual` SHA-256 + kiểm `STRAVA_SUBSCRIPTION_ID` + đối chiếu `ownerExternalId === String(owner_id)`.)*
+- [x] D1 không có polyline, stream thô, HR theo thời gian; log không có token/tên hoạt động/payload. *(Loại `updates.title` trước khi ghi `webhook_events`; chỉ lưu `polyline_hash`/`stream_hash` và số dẫn xuất; che `hub.verify_token` trong request log.)*
+- [x] Xoá dữ liệu khi revoke hoạt động đúng (rule 04). *(Xoá nguyên tử bằng `db.batch` + chặn mọi webhook hoạt động tiếp theo của user `revoked`.)*
 
 **Vận hành**
-- [ ] Migration 0002 lên prod qua bước duyệt; `check:schema` mới bảo đảm `schema.sql` khớp cấu trúc sau mọi migration.
-- [ ] Cron xử lý lại webhook lỗi; số call Strava/ngày ước tính và thực đo nằm trong ngân sách [03 §5](03-kien-truc-ky-thuat.md).
-- [ ] Docs cập nhật theo các quyết định ở mục 8.
+- [ ] Migration 0002 (+ 0003) lên prod qua bước duyệt; `check:schema` mới bảo đảm `schema.sql` khớp cấu trúc sau mọi migration. *(`check:schema` dùng `node:sqlite` đối chiếu đủ 3 migration `0001..0003` đã xanh; bước duyệt remote trên GitHub chờ chủ repo cấu hình `production-migrations`.)*
+- [x] Cron xử lý lại webhook lỗi; số call Strava/ngày ước tính và thực đo nằm trong ngân sách [03 §5](03-kien-truc-ky-thuat.md). *(`*/5 * * * *` trần 25 call/lượt, `attempts < 5`; `0 17 * * *` tốn 0 call Strava.)*
+- [x] Docs cập nhật theo các quyết định ở mục 8. *(`03`, `04`, `05`, `06`, `07`, `08`, `09`, `schema.sql`, `README.md`.)*
 
 ## 7. Rủi ro và cách giảm
 
@@ -303,7 +303,51 @@ Tất cả chốt theo phương án đề xuất; các tài liệu liên quan đ
 9. **`pending_checks` — đã chốt:** không thêm giá trị mới cho `auto_status`; hoạt động chờ streams mang mã thông tin `PENDING_CHECKS` trong `reasons_json` (vẫn tính tạm, có thể bị rút lại). Ghi ở [09 §4](09-chong-gian-lan-va-truong-du-lieu.md), [06 §3](06-rule-engine.md).
 10. **Phạm vi lưu hoạt động — đã chốt:** chỉ lưu hoạt động có `start_at` trong cửa sổ `[start_at, end_at]` của sự kiện chưa `finalized` mà user đang tham gia (`count_before_join` quyết định có tính trước `joined_at` hay không, không quyết định có lưu); webhook của hoạt động ngoài mọi cửa sổ → `ignored`. Ghi ở [04 §2](04-thiet-ke-du-lieu.md), [05 §6](05-tich-hop-strava.md).
 11. **Webhook trả lỗi — đã chốt:** `/webhooks/strava` là ngoại lệ của khung lỗi chung: verify trả `{"hub.challenge": "…"}`, token sai → `403` rỗng, payload hợp lệ luôn `200` (kể cả `ignored`); chỉ payload sai định dạng → `400`. Ghi ở [07 §2](07-api-spec.md).
+12. **Lưu tiến độ backfill dở (`backfill_jobs`) — đã chốt:** migration `0003_backfill_jobs.sql` thêm bảng `backfill_jobs` (1 dòng/`user_id`, lưu `after_ts`, `before_ts`, `next_page`, `pending_detail_ids_json`) để cả CLI `pnpm event:join` lẫn `waitUntil` đều phối hợp liền mạch với cron `*/5` khi chạm ngưỡng quota hoặc gặp lỗi mạng/5xx tạm thời. Ghi ở [04 §2](04-thiet-ke-du-lieu.md), `docs/schema.sql`.
+13. **Secret trong path callback webhook — đã chốt (ý 13–16 bổ sung sau review lần 2, mục 10):** Worker secret `STRAVA_WEBHOOK_PATH_SECRET` (24–128 ký tự `[A-Za-z0-9_-]`); có → chỉ nhận `/webhooks/strava/<secret>`, sai path → `404` rỗng; thiếu (dev) → chỉ `/webhooks/strava`. CLI bắt buộc secret cho callback prod, che secret khi in; request log che đoạn secret. Payload sai/thiếu `subscription_id` **không ghi D1**. Khuyến nghị thêm Cloudflare rate limiting rule cho `/webhooks/*`. Ghi ở [03 §1](03-kien-truc-ky-thuat.md), [05 §3](05-tich-hop-strava.md), [07 §2](07-api-spec.md).
+14. **Huỷ kết nối: xoá dữ liệu Strava + ẩn danh — đã chốt:** Strava API Policy §7.4 bắt xoá trong ≤ 30 ngày "all Strava Data and all Personal Data derived from Strava Data" của user. Cách làm (migration `0005_user_anonymize.sql`, `src/auth/anonymize.ts`): trong cùng một `db.batch` xoá token, backfill, `activity_changes`, `activities` (kéo theo `activity_results` mọi sự kiện), `sessions`, và ẩn danh `users` (tên/ảnh/giới tính → `NULL`, `display_name = "VĐV đã rời #id"`, `strava_athlete_id = -id`, `strava_athlete_hash = HMAC(ATHLETE_HASH_KEY, athlete id)`, `banned` giữ nguyên). `users.id` giữ → `user_event_stats` giải đã chốt không đổi hạng (BR-15), lệnh chặn và `audit_logs` còn nguyên. Đăng nhập lại → tìm theo hash, nối lại đúng `users.id` (không lách được lệnh chặn). Consent bản 2 (`CONSENT_VERSION = 2`) nêu điều khoản giữ kết quả ẩn danh; `users.consent_version` là bằng chứng thoả thuận (ngoại lệ §7.4); người đồng ý bản 1 được hỏi lại. Sau khi revoke admin chỉ còn xem được kết quả tổng giải đã chốt (ẩn danh) + quyết định đã ghi, không xem lại từng hoạt động. Sprint 3: BXH sự kiện chưa chốt nên ẩn VĐV `revoked` (stats về 0).
+15. **Lease hàng đợi webhook — đã chốt:** migration `0004_webhook_lease.sql` thêm `webhook_events.locked_until`; `processWebhookEvent` nhận việc bằng `UPDATE … WHERE locked_until IS NULL OR locked_until <= now RETURNING id` (lease 120 s), nhả lease khi đổi trạng thái; cron `*/5` bỏ qua bản ghi đang có lease.
+16. **Chỉ ghi khi kết quả đổi — đã chốt:** upsert `activity_results` có `WHERE` trong `DO UPDATE` (so mọi cột kết quả) → chấm lại không đổi gì ghi 0 dòng; `evaluated_at` = lần cuối kết quả thay đổi. `evaluateUser` trả `rowsWritten` (`meta.rows_written`) để theo dõi quota. Cron đêm dọn `webhook_events` > 30 ngày và chấm VĐV lâu chưa chấm nhất trước. Ghi ở [04 §4–5](04-thiet-ke-du-lieu.md).
 
 ## 9. Bàn giao sang Sprint 3
 
-Khi Bước 2 xong, Sprint 3 (BXH & real-time) có sẵn: `rules_json` đã validate, `evaluate()` thuần có test, `activity_results` + `user_event_stats` luôn đúng sau mỗi thay đổi, webhook + cron + backfill chạy trên prod, mã lý do có nhãn tiếng Việt. Việc đầu tiên của Sprint 3: API sự kiện/tham gia (thay script `event:join`), rồi leaderboard đọc `user_event_stats` theo `idx_stats_rank` (BR-12) và gọi `LeaderboardRoom` sau mỗi lần `evaluateUser` ([03 §2.2](03-kien-truc-ky-thuat.md)). Giao diện tham chiếu `mockup/` (bảng BXH, trang cá nhân với tiến độ + hoạt động + lý do).
+Khi Bước 2 xong, Sprint 3 (BXH & real-time) có sẵn: `rules_json` đã validate, `evaluate()` thuần có test, `activity_results` + `user_event_stats` luôn đúng sau mỗi thay đổi, webhook + cron + backfill + streams đã hoàn thiện, mã lý do có nhãn tiếng Việt. Việc đầu tiên của Sprint 3: hoàn tất các thao tác tay tồn từ T2.0/T2.13 (merge PR sau khi bật branch protection + `production-migrations`, đăng ký webhook prod, kiểm thử E2E hoạt động thật), tiếp theo xây API sự kiện/tham gia (thay script `event:join`), rồi leaderboard đọc `user_event_stats` theo `idx_stats_rank` (BR-12) và gọi `LeaderboardRoom` sau mỗi lần `evaluateUser` ([03 §2.2](03-kien-truc-ky-thuat.md)). Giao diện tham chiếu `mockup/` (bảng BXH, trang cá nhân với tiến độ + hoạt động + lý do).
+
+## 10. Kết quả nghiệm thu & retro Sprint 2 (2026-12-01)
+
+**Trạng thái:** Hoàn thành 100% các hạng mục kỹ thuật trong code (kể cả T2.11 Streams ưu tiên 2 và CLI `pnpm strava:webhook` của T2.13). `pnpm check` xanh toàn bộ (**406 Worker tests** trên 31 file + **26 web tests** trên 2 file; JS ban đầu giữ nguyên **148,19 / 150 KB gzip**; Worker bundle **185,15 KB gzip**). **Còn chờ thao tác tay hạ tầng (chuyển sang đầu Sprint 3):** chủ repo `ktmartech` bật branch protection `main` + environment `production-migrations` có reviewer để merge chuỗi PR (#2 → #17) và áp migration 0002–0005, roll 2 secret lộ ở Sprint 1, nâng capacity app Strava lên 10, đặt Worker secret `ATHLETE_HASH_KEY` + `STRAVA_WEBHOOK_PATH_SECRET` + deploy rồi chạy `pnpm strava:webhook -- create` trên app prod `302438` và thực hiện bài chạy E2E thật trên prod.
+
+**Số call Strava & câu lệnh ghi D1 thực đo:**
+- **Nhận webhook (`GET`/`POST /webhooks/strava`):** `0` call Strava, `1` lệnh ghi D1 (`webhook_events`).
+- **Xử lý webhook (`processWebhookEvent`):**
+  - `activity/create|update` (mặc định prod `fetch_streams: "off"`): **`1` call Strava** (`GET /activities/{id}`; + `1` `POST /oauth/token` chỉ khi access token còn `< 300s`); bật `fetch_streams` = **`2` call Strava** (`detail` + `streams` 8 khoá gộp 1 request cho hoạt động qua luật cứng; `1` call nếu bị loại bởi luật cứng).
+  - `activity/delete`, `athlete/update` (`authorized="false"`), user lạ/đã `revoked`, hoặc sự kiện trùng: **`0` call Strava**.
+- **Backfill 30 hoạt động (`20 Run + 10 Ride`, `per_page=100`):**
+  - `DEFAULT_RULES` (`split_check.enabled = true`): **`22` call Strava** (`2` trang `GET /athlete/activities` [trang 1 + trang 2 rỗng] + `20` `GET /activities/{id}` cho 20 `Run`; **`0`** call chi tiết cho `Ride`).
+  - Luật không cần detail (`split_check.enabled = false` & không đòi `device_name`): **`2` call Strava** cho cả 30 hoạt động.
+- **Cron:** `*/5 * * * *` tốn **`0` call Strava** khi hàng đợi rỗng, tối đa **`25` call/lượt** khi có retry/backfill tồn; `0 17 * * *` (chấm lại 00:00 VN) tốn **`0` call Strava**.
+- **Ghi D1 mỗi lần `evaluateUser`:** `3` câu lệnh SQL trong `1` `db.batch` cho VĐV có ≤ 7 hoạt động (`1` upsert `activity_results` theo lô 7 hàng/lệnh + `1` cleanup kết quả cũ + `1` upsert `user_event_stats`). **Đính chính (review lần 2):** D1 tính quota theo **dòng** ghi (kể cả dòng index), không theo câu lệnh. Con số cũ "< 1.000 dòng/ngày" sai: trước khi sửa, mỗi lần chấm ghi lại mọi dòng kết quả của VĐV (100 VĐV × 30 hoạt động → ~3.000 dòng chỉ riêng lượt chấm đêm, cộng webhook ≈ 7.500 dòng/ngày, vượt ngân sách 5.000 của rule 02). Sau khi sửa (mục 8 ý 16), thực đo: lần chấm đầu 2 hoạt động = **11 dòng**, chấm lại không đổi = **2 dòng** (chỉ `user_event_stats` + index). Ước tính mới: ~150 webhook × ~6 dòng + chấm đêm 100 VĐV × 2 dòng ≈ **1.100 dòng/ngày**; ~150 call Strava/ngày.
+
+**Review T2.14 — lỗi phát hiện & đã sửa:**
+1. `src/auth/oauth.ts`: bản `constantTimeEqual` nội bộ kiểm tra `a.length !== b.length` trả sớm (lộ độ dài) và trùng lặp → chuyển sang dùng chung `constantTimeEqual` băm Web Crypto SHA-256 hằng thời gian từ `src/auth/crypto.ts`.
+2. `src/strava/backfill.ts`: lỗi `StravaApiError` 5xx/mạng sau khi hết retry đặt `backfill_jobs.status = 'failed'` khiến cron `*/5` không tự chạy tiếp khi Strava hồi phục → giữ `status = 'pending'` cho lỗi tạm thời (`upstreamStatus === 0` hoặc `>= 500`), chỉ đánh dấu `'failed'` với lỗi vĩnh viễn (`STRAVA_REAUTH_REQUIRED`, dữ liệu sai định dạng), bổ sung test hồi quy tại `test/backfill.test.ts`.
+3. `src/strava/streams.ts` (phát hiện ở T2.11): nhịp tim leo dốc trong 2 phút khởi động đầu buổi làm giảm tương quan Pearson `hr_speed_corr` của người chạy thật → xét thêm cửa sổ sau khởi động (`>= 120s`) và độ trễ sinh lý `0/10/15/20/30s`.
+
+**Review lần 2 (2026-12-01) — lỗi phát hiện & đã sửa** (mục 8 ý 13–16; sau sửa: **413 Worker tests** trên 31 file):
+
+1. **Bổ sung sau review — ẩn danh khi revoke (mục 8 ý 14):** migration 0005, `ATHLETE_HASH_KEY`, consent bản 2; test `webhooks-process.test.ts` ca 4 + 9, `oauth.test.ts` (nối lại tài khoản), `me.test.ts` (consent theo phiên bản), `crypto.test.ts` (HMAC) → **420 Worker tests**.
+1. **S1 — Đốt quota Strava qua webhook giả (bảo mật, cao):** payload không ký, ai biết `subscription_id` + athlete id có thể gửi hàng loạt `object_id` khác nhau → mỗi bản ghi 1 call `GET /activities/{id}`. Sửa: secret trong path callback (`STRAVA_WEBHOOK_PATH_SECRET`), sai → `404`; CLI bắt buộc secret cho prod và che khi in; log che path. Test: `webhooks-receive.test.ts` (3 ca mới), `strava-webhook-cli.test.ts` ca 1/1b.
+2. **S2 — Sai `subscription_id` vẫn ghi D1:** đổi sang chỉ log + `200 ignored`, không `INSERT`.
+3. **B1 — Xử lý trùng webhook giữa `waitUntil` và cron `*/5`:** thêm lease `locked_until` (migration 0004). Test: `webhooks-process.test.ts` ca 8, `cron.test.ts` ca 4.
+4. **B2 — `updates.type` bị ghi ngược nghĩa thành `old_value`** (Strava gửi môn mới): bỏ nhánh này; `RETYPED` chỉ từ `diffActivity`.
+5. **B3 — Chấm đêm hết 25 s thì phần còn lại bị bỏ:** xếp VĐV lâu chưa chấm nhất lên trước (`user_event_stats.updated_at`), tự bù ở đêm sau. Test: `cron.test.ts` ca 5.
+6. **P1 — Ghi lại toàn bộ `activity_results` mỗi lần chấm:** upsert có điều kiện (xem số liệu thực đo ở trên). Test: `evaluate-user.test.ts`.
+7. **P2 — `webhook_events` lớn mãi:** cron đêm xoá bản đã xong > 30 ngày. Test: `cron.test.ts` ca 5.
+8. **S3 — Revoke xoá kết quả của sự kiện đã chốt:** chưa đổi code, chốt tạm ở mục 8 ý 14, chờ BTC xác nhận.
+
+**Retro & rủi ro Sprint 3:**
+- **Ước lượng:** toàn bộ T2.0–T2.14 (kể cả T2.11 ưu tiên 2) hoàn thành gọn trong ngày; điểm nghẽn duy nhất vẫn là các thao tác quản trị thủ công trên GitHub/Cloudflare/Strava.
+- **Rủi ro Sprint 3 (BXH & real-time):**
+  - **Bundle JS phía web đang sát trần (`148,19 / 150 KB gzip`):** các màn hình mới của Sprint 3 (Sự kiện, BXH cá nhân/đội/ngày, Trang cá nhân) **bắt buộc** tách `React.lazy` chunk riêng và chỉ import subpath từ `@shared/*` (không import `@shared/index`).
+  - **Durable Object `LeaderboardRoom`:** phải dùng WebSocket Hibernation API (`ctx.acceptWebSocket` + `setWebSocketAutoResponse`) và debounce 2 giây khi nhận thông báo từ `evaluateUser` để 100 kết nối mở đồng thời không vượt hạn mức duration gói Free.
+  - **Quyền riêng tư trên API BXH/nhật ký:** phải chiếu dữ liệu theo vai trò (`admin | owner | member`) bằng schema riêng phía server (rule 06/07), tuyệt đối không trả trường ẩn dưới dạng `null`.

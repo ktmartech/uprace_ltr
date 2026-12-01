@@ -3,6 +3,7 @@ import { errorResponseSchema } from "@shared/errors";
 import * as sharedBarrel from "@shared/index";
 import {
 	CONSENT_COPY_VI,
+	CONSENT_VERSION,
 	displayNameSchema,
 	meResponseSchema,
 	patchMeSchema,
@@ -251,6 +252,33 @@ describe("POST /api/me/consent", () => {
 			.bind(userId)
 			.first<{ consent_at: number }>();
 		expect(row?.consent_at).toBe(me1.consent_at);
+	});
+
+	it("re-asks users who consented to an older CONSENT_VERSION and records the new version as proof [docs/18 §8 ý 14]", async () => {
+		const app = buildApp();
+		const userId = await seedUser({ consentAt: 1_700_000_000 });
+		await env.DB.prepare("UPDATE users SET consent_version = 1 WHERE id = ?")
+			.bind(userId)
+			.run();
+		const cookie = await signIn(app, userId);
+
+		const before = meResponseSchema.parse(
+			await (await call(app, "GET", "/api/me", { cookie })).json(),
+		);
+		expect(before.consent_at).toBeNull();
+
+		const after = meResponseSchema.parse(
+			await (await call(app, "POST", "/api/me/consent", { cookie })).json(),
+		);
+		expect(after.consent_at).toEqual(expect.any(Number));
+		expect(after.consent_at).not.toBe(1_700_000_000);
+
+		const row = await env.DB.prepare(
+			"SELECT consent_version FROM users WHERE id = ?",
+		)
+			.bind(userId)
+			.first<{ consent_version: number }>();
+		expect(row?.consent_version).toBe(CONSENT_VERSION);
 	});
 
 	it("requires authentication", async () => {

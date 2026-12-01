@@ -503,12 +503,24 @@ describe("T2.9 — Strava Webhook background processing (src/webhooks/process.ts
 			.first<{ cnt: number }>();
 		expect(resCount?.cnt).toBe(0);
 
+		// Strava API Policy §7.4 (docs/18 §8 ý 14): ẩn danh users — không còn tên/ảnh/giới tính/athlete id gốc,
+		// chỉ còn HMAC để nối lại khi đăng nhập lại; users.id giữ nguyên.
 		const userRow = await env.DB.prepare(
-			"SELECT status FROM users WHERE id = ?1",
+			"SELECT status, strava_athlete_id, strava_athlete_hash, firstname, lastname, avatar_url, sex, display_name FROM users WHERE id = ?1",
 		)
 			.bind(userId)
-			.first<{ status: string }>();
-		expect(userRow?.status).toBe("revoked");
+			.first<Record<string, unknown>>();
+		expect(userRow).toEqual({
+			status: "revoked",
+			strava_athlete_id: -userId,
+			strava_athlete_hash: expect.stringMatching(/^[0-9a-f]{64}$/),
+			firstname: null,
+			lastname: null,
+			avatar_url: null,
+			sex: null,
+			display_name: `VĐV đã rời #${userId}`,
+		});
+		expect(JSON.stringify(userRow)).not.toContain(String(athleteId));
 
 		const stats = await env.DB.prepare(
 			"SELECT total_km, points_km, valid_days, valid_activities FROM user_event_stats WHERE event_id = ?1 AND user_id = ?2",
@@ -527,7 +539,8 @@ describe("T2.9 — Strava Webhook background processing (src/webhooks/process.ts
 			valid_activities: 0,
 		});
 
-		// Webhook hoạt động đến sau khi user đã revoke -> ignored, không gọi Strava
+		// Webhook hoạt động đến sau khi user đã revoke -> athlete id gốc đã bị xoá nên không còn khớp user nào
+		// -> ignored, không gọi Strava
 		let calledAfterRevoke = false;
 		const postRevokeWhId = await insertWebhookRow({
 			objectType: "activity",
@@ -546,7 +559,7 @@ describe("T2.9 — Strava Webhook background processing (src/webhooks/process.ts
 				now: () => NOW + 120,
 			},
 		);
-		expect(postRevokeRes.outcome).toBe("ignored_revoked_user");
+		expect(postRevokeRes.outcome).toBe("ignored_unknown_user");
 		expect(calledAfterRevoke).toBe(false);
 	});
 
@@ -815,5 +828,129 @@ describe("T2.9 — Strava Webhook background processing (src/webhooks/process.ts
 		expect(stats?.points_km).toBeCloseTo(5.2406, 5);
 		expect(stats?.valid_days).toBe(1);
 		expect(stats?.valid_activities).toBe(1);
+	});
+
+	it("8) lease (review B1): a webhook held by another worker returns 'locked' without calling Strava; an expired lease is reclaimed and released on completion", async () => {
+		const { athleteId } = await seedConnectedParticipant();
+		const activityId = seq + 901;
+		let fetchCount = 0;
+		const stravaFetch: typeof fetch = async () => {
+			fetchCount += 1;
+			return Response.json({
+				...WATCH_RUN_DETAIL,
+				id: activityId,
+				athlete: { id: athleteId, resource_state: 1 },
+			});
+		};
+
+		const whId = await insertWebhookRow({
+			objectType: "activity",
+			objectId: activityId,
+			aspectType: "create",
+			ownerId: athleteId,
+		});
+		// Mô phỏng waitUntil khác đang giữ lease tới NOW + 60
+		await env.DB.prepare(
+			"UPDATE webhook_events SET locked_until = ?1 WHERE id = ?2",
+		)
+			.bind(NOW + 60, whId)
+			.run();
+
+		const blocked = await processWebhookEvent(whId, buildTestEnv(), {
+			stravaFetch,
+			now: () => NOW,
+		});
+		expect(blocked.outcome).toBe("locked");
+		expect(fetchCount).toBe(0);
+
+		// Lease hết hạn (isolate cũ chết giữa chừng) → tiến trình mới nhận lại được
+		const reclaimed = await processWebhookEvent(whId, buildTestEnv(), {
+			stravaFetch,
+			now: () => NOW + 61,
+		});
+		expect(reclaimed.outcome).toBe("synced");
+		expect(fetchCount).toBe(1);
+
+		const row = await env.DB.prepare(
+			"SELECT status, locked_until FROM webhook_events WHERE id = ?1",
+		)
+			.bind(whId)
+			.first<{ status: string; locked_until: number | null }>();
+		expect(row).toEqual({ status: "done", locked_until: null });
+	});
+
+	it("9) deauthorize keeps finalized-event results under the anonymized user (BR-15), keeps a ban, and drops sessions [docs/18 §8 ý 14]", async () => {
+		const { userId, athleteId } = await seedConnectedParticipant();
+
+		const finalized = await env.DB.prepare(
+			`INSERT INTO events (
+			   slug, name, timezone, registration_open_at, start_at, end_at,
+			   status, rules_json, published, finalized_at
+			 ) VALUES (?1, 'Giải đã chốt', 'Asia/Ho_Chi_Minh', ?2, ?3, ?4, 'finalized', ?5, 1, ?6)
+			 RETURNING id`,
+		)
+			.bind(
+				`ev-final-${seq}`,
+				START_AT - 200_000,
+				START_AT - 100_000,
+				START_AT - 10,
+				JSON.stringify(DEFAULT_RULES),
+				START_AT,
+			)
+			.first<{ id: number }>();
+		const finalizedId = finalized?.id ?? 0;
+
+		await env.DB.batch([
+			env.DB.prepare(
+				"INSERT INTO event_participants (event_id, user_id, joined_at) VALUES (?1, ?2, ?3)",
+			).bind(finalizedId, userId, START_AT - 150_000),
+			env.DB.prepare(
+				`INSERT INTO user_event_stats (
+				   event_id, user_id, total_km, points_km, valid_days, valid_activities, finished, blocked, reached_at, updated_at
+				 ) VALUES (?1, ?2, 42.5, 42.5, 6, 7, 1, 0, ?3, ?3)`,
+			).bind(finalizedId, userId, START_AT - 20),
+			env.DB.prepare(
+				"INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES (?1, ?2, ?3, ?4)",
+			).bind(`sess-revoke-${seq}`, userId, NOW + 86_400, NOW),
+			env.DB.prepare("UPDATE users SET status = 'banned' WHERE id = ?1").bind(
+				userId,
+			),
+		]);
+
+		const deauthWhId = await insertWebhookRow({
+			objectType: "athlete",
+			objectId: athleteId,
+			aspectType: "update",
+			ownerId: athleteId,
+			updates: { authorized: "false" },
+		});
+		const res = await processWebhookEvent(deauthWhId, buildTestEnv(), {
+			now: () => NOW,
+		});
+		expect(res.outcome).toBe("deauthorized");
+
+		const finalStats = await env.DB.prepare(
+			"SELECT points_km, valid_days, finished FROM user_event_stats WHERE event_id = ?1 AND user_id = ?2",
+		)
+			.bind(finalizedId, userId)
+			.first<{ points_km: number; valid_days: number; finished: number }>();
+		expect(finalStats).toEqual({ points_km: 42.5, valid_days: 6, finished: 1 });
+
+		const userRow = await env.DB.prepare(
+			"SELECT status, display_name FROM users WHERE id = ?1",
+		)
+			.bind(userId)
+			.first<{ status: string; display_name: string }>();
+		expect(userRow).toEqual({
+			status: "banned",
+			display_name: `VĐV đã rời #${userId}`,
+		});
+
+		const sessions = await env.DB.prepare(
+			"SELECT COUNT(*) AS cnt FROM sessions WHERE user_id = ?1",
+		)
+			.bind(userId)
+			.first<{ cnt: number }>();
+		expect(sessions?.cnt).toBe(0);
 	});
 });

@@ -6,6 +6,7 @@ import {
 	constantTimeEqual,
 	decrypt,
 	encrypt,
+	hmacAthleteId,
 	randomId,
 } from "../../src/auth/crypto";
 
@@ -199,5 +200,25 @@ describe("src/auth/crypto — constantTimeEqual (unit)", () => {
 		["Unicode mismatch", "Chạy sáng", "Chạy tối"],
 	])("returns false for %s", async (_label, a, b) => {
 		expect(await constantTimeEqual(a, b)).toBe(false);
+	});
+});
+
+describe("src/auth/crypto — hmacAthleteId (unit, docs/18 §8 ý 14)", () => {
+	const KEY_A = "//////////////////////////////////////////8=";
+	const KEY_B = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+
+	it("is deterministic per key, differs across keys and athletes, and never contains the raw id", async () => {
+		const a1 = await hmacAthleteId(100341838, KEY_A);
+		expect(a1).toMatch(/^[0-9a-f]{64}$/);
+		expect(await hmacAthleteId(100341838, KEY_A)).toBe(a1);
+		expect(await hmacAthleteId(100341838, KEY_B)).not.toBe(a1);
+		expect(await hmacAthleteId(100341839, KEY_A)).not.toBe(a1);
+		expect(a1).not.toContain("100341838");
+	});
+
+	it("rejects a key that is not 32-byte base64 with CONFIG_ERROR", async () => {
+		await expect(hmacAthleteId(1, "short")).rejects.toMatchObject({
+			code: "CONFIG_ERROR",
+		});
 	});
 });

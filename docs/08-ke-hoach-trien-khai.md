@@ -96,12 +96,12 @@ Webhook dev: `cloudflared tunnel --url http://localhost:8787` → đăng ký sub
 - Chi tiết task, check done, rules, skills: [17](17-roadmap-buoc-1-nen-tang.md).
 
 ### Sprint 2 (tuần 2) — Dữ liệu & luật
-- [ ] `rules/evaluate.ts` + 15 ca test ([06 §6](06-rule-engine.md#6-ca-kiểm-thử-bắt-buộc-unit-test)) — **viết test trước**.
-- [ ] Webhook GET/POST, `webhook_events`, xử lý `waitUntil`.
-- [ ] `sync.ts`: fetch chi tiết, map, upsert; backfill.
-- [ ] `scoring.ts`: `evaluateUser` → D1 batch.
-- [ ] *(kéo sớm từ Sprint 4, chốt 2026-12-01)* Cron `*/5` xử lý lại webhook lỗi + chấm lại hằng đêm; xử lý `authorized=false` → xoá dữ liệu Strava.
-- **Done khi:** chạy thật trên Strava → hoạt động xuất hiện kèm trạng thái đúng trong D1 < 1 phút.
+- [x] `rules/evaluate.ts` + 15 ca test ([06 §6](06-rule-engine.md#6-ca-kiểm-thử-bắt-buộc-unit-test)) — **viết test trước** (+ 6 ca chống gian lận, tổng 28 ca unit test).
+- [x] Webhook GET/POST, `webhook_events`, xử lý `waitUntil` (`src/routes/webhooks.ts`, `src/webhooks/process.ts`, CLI `pnpm strava:webhook`).
+- [x] Đồng bộ Strava: `mapper.ts`, `activity-source.ts`, `backfill.ts` (`0003_backfill_jobs.sql`), `streams.ts` (mặc định `fetch_streams: "off"` trên prod).
+- [x] Chấm điểm atomic: `src/scoring/evaluate-user.ts` → một `db.batch` giữ `override_*` (`0002_activity_risk.sql`).
+- [x] *(kéo sớm từ Sprint 4, chốt 2026-12-01)* Cron `*/5` xử lý lại webhook lỗi + tiếp tục backfill dở, chấm lại hằng đêm `0 17 * * *`; xử lý `authorized=false` → xoá dữ liệu Strava.
+- **Done khi:** chạy thật trên Strava → hoạt động xuất hiện kèm trạng thái đúng trong D1 < 1 phút. *(Code & 406 test Worker + 26 test web đã hoàn tất; phần áp migration prod + đăng ký webhook prod + chạy thật chờ chủ repo duyệt `production-migrations` — [18 §10](18-roadmap-buoc-2-du-lieu-va-luat.md))*
 - Chi tiết task, check done, rules, skills: [18](18-roadmap-buoc-2-du-lieu-va-luat.md).
 
 ### Sprint 3 (tuần 3) — BXH & real-time
@@ -110,6 +110,7 @@ Webhook dev: `cloudflared tunnel --url http://localhost:8787` → đăng ký sub
 - [ ] `LeaderboardRoom` DO: snapshot, debounce, broadcast; client WebSocket + fallback poll.
 - [ ] Frontend: trang chủ, BXH, đội, trang cá nhân (tiến độ + hoạt động + lý do).
 - **Done khi:** 2 trình duyệt mở BXH, upload hoạt động → cả hai cập nhật không cần F5.
+- Chi tiết task, check done, rules, skills: [19](19-roadmap-buoc-3-bxh-va-real-time.md).
 
 ### Sprint 4 (tuần 4) — Admin & vận hành
 - [ ] Nhật ký hoạt động + trang chi tiết hoạt động theo vai trò (API chiếu dữ liệu phía server, audit khi admin xem dữ liệu chủ-sở-hữu-only; xem [13](13-chi-tiet-hoat-dong-va-nhat-ky.md)).
@@ -141,7 +142,7 @@ Huy hiệu/mốc, thông báo Telegram/Zalo bot, biểu đồ tiến độ, BXH 
 ## 7. Checklist go-live
 
 - [ ] Strava đã duyệt capacity ≥ 100 và (lý tưởng) xác nhận use case BXH.
-- [ ] Webhook prod đăng ký đúng URL, verify thành công.
+- [ ] Webhook prod đăng ký đúng URL, verify thành công. *(Route `/webhooks/strava` + CLI `pnpm strava:webhook` đã sẵn sàng; chạy `create` ngay sau khi deploy Sprint 2 lên prod.)*
 - [ ] Secrets prod đã đặt; `TOKEN_ENC_KEY` được sao lưu an toàn (mất key = mọi người phải login lại). *(Đã đặt 2026-12-01; còn chuyển bản sao lưu vào trình quản lý mật khẩu.)*
 - [ ] Logo "Powered by Strava", nút "Connect with Strava" chuẩn brand, link "View on Strava". *(2 asset chính thức đã dùng; link "View on Strava" thêm khi có trang hoạt động — Sprint 3.)*
 - [ ] Privacy Policy + consent. *(Consent + trang `/privacy` tối thiểu đã có; Privacy Policy chính thức cần BTC duyệt.)*

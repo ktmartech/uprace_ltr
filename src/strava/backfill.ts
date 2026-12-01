@@ -21,6 +21,7 @@ import {
 	isNearLimit,
 	NEAR_LIMIT_RATIO,
 	RateLimitedError,
+	StravaApiError,
 	StravaClient,
 	StravaReauthRequiredError,
 } from "./client";
@@ -741,13 +742,16 @@ export async function runUserBackfill(
 		}
 
 		const safeCode = toSafeWebhookErrorCode(err);
+		const isTransientUpstream =
+			err instanceof StravaApiError &&
+			(err.upstreamStatus === 0 || err.upstreamStatus >= 500);
 		await saveBackfillProgress(db, {
 			userId,
 			afterTs,
 			beforeTs,
 			nextPage,
 			pendingDetailIds,
-			status: "failed",
+			status: isTransientUpstream ? "pending" : "failed",
 			lastError: safeCode,
 			now,
 		});

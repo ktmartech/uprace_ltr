@@ -1,7 +1,8 @@
 // Bộ điều phối Cron Triggers tối thiểu của Sprint 2 (T2.12 — docs/03 §2.3, docs/18 §5 & §8.7, rule 02, rule 04):
 // - Mỗi 5 phút ("*/5 * * * *"): xử lý lại `webhook_events` đang `pending`/`failed` (`attempts < 5`, lô ≤ 20, cũ nhất trước)
 //   và chạy tiếp `backfill_jobs` còn dở, dưới giới hạn thời gian (`maxDurationMs`) và số call Strava (`maxStravaCalls`).
-// - 00:00 giờ Việt Nam ("0 17 * * *"): chấm lại toàn bộ VĐV thuộc các sự kiện `running`/`grace` chưa bị khoá.
+// - 00:00 giờ Việt Nam ("0 17 * * *"): dọn `webhook_events` cũ hơn 30 ngày, rồi chấm lại toàn bộ VĐV thuộc các
+//   sự kiện `running`/`grace` chưa bị khoá (VĐV lâu chưa chấm nhất trước).
 
 import { type Env, validateEnvOnce } from "./env";
 import { evaluateUser } from "./scoring/evaluate-user";
@@ -18,6 +19,8 @@ export const MAX_WEBHOOK_RETRY_ATTEMPTS = 5;
 export const MAX_WEBHOOK_RETRY_BATCH = 20;
 export const DEFAULT_CRON_MAX_DURATION_MS = 25_000;
 export const DEFAULT_CRON_MAX_STRAVA_CALLS = 25;
+/** Giữ `webhook_events` đã xong/bỏ qua/hết lượt thử trong 30 ngày rồi xoá (review P2). */
+export const WEBHOOK_RETENTION_SECONDS = 30 * 24 * 60 * 60;
 
 export interface CronRunOptions {
 	readonly stravaFetch?: typeof fetch;
@@ -49,6 +52,8 @@ export interface NightlyCronSummary {
 	readonly participantsSelected: number;
 	readonly participantsEvaluated: number;
 	readonly totalBatchStatements: number;
+	readonly totalRowsWritten: number;
+	readonly webhookEventsPurged: number;
 	readonly stoppedByBudget: boolean;
 }
 
@@ -105,15 +110,17 @@ async function runFiveMinuteQueueCron(
 	const isOverCallBudget = () => stravaCallsUsed >= maxStravaCalls;
 
 	// 1. Lấy tối đa 20 bản ghi `pending`/`failed` có `attempts < 5`, cũ nhất trước (`idx_webhook_status`)
+	//    Bỏ qua bản ghi đang có lease (waitUntil đang xử lý) để không gọi Strava trùng (review B1).
 	const { results: candidateRows } = await env.DB.prepare(
 		`SELECT id
 		 FROM webhook_events
 		 WHERE status IN ('pending', 'failed')
 		   AND attempts < ?1
+		   AND (locked_until IS NULL OR locked_until <= ?3)
 		 ORDER BY received_at ASC, id ASC
 		 LIMIT ?2`,
 	)
-		.bind(MAX_WEBHOOK_RETRY_ATTEMPTS, batchLimit)
+		.bind(MAX_WEBHOOK_RETRY_ATTEMPTS, batchLimit, nowFn())
 		.all<{ id: number }>();
 
 	const webhookOutcomes: ProcessWebhookResult[] = [];
@@ -184,17 +191,33 @@ async function runNightlyRescoreCron(
 	const startedAtMs = clockMs();
 	const maxDurationMs = options.maxDurationMs ?? DEFAULT_CRON_MAX_DURATION_MS;
 
+	// 1. Dọn hàng đợi webhook đã kết thúc quá hạn lưu (dùng `idx_webhook_status`), tránh bảng phình mãi (review P2)
+	const purge = await env.DB.prepare(
+		`DELETE FROM webhook_events
+		 WHERE received_at < ?1
+		   AND (status IN ('done', 'ignored')
+		        OR (status = 'failed' AND attempts >= ?2))`,
+	)
+		.bind(now - WEBHOOK_RETENTION_SECONDS, MAX_WEBHOOK_RETRY_ATTEMPTS)
+		.run();
+	const webhookEventsPurged = purge.meta.changes ?? 0;
+
+	// 2. VĐV lâu chưa chấm nhất đi trước (chưa có stats → đầu tiên): nếu đêm nay hết ngân sách thời gian,
+	//    phần còn lại tự lên đầu hàng đêm sau thay vì bị bỏ mãi (review B3).
 	const { results: participants } = await env.DB.prepare(
 		`SELECT ep.event_id, ep.user_id
 		 FROM events e
 		 JOIN event_participants ep ON ep.event_id = e.id
+		 LEFT JOIN user_event_stats s
+		   ON s.event_id = ep.event_id AND s.user_id = ep.user_id
 		 WHERE e.status IN ('running', 'grace')
 		   AND e.blocked_at IS NULL
-		 ORDER BY e.id ASC, ep.user_id ASC`,
+		 ORDER BY s.updated_at IS NOT NULL, s.updated_at ASC, e.id ASC, ep.user_id ASC`,
 	).all<{ event_id: number; user_id: number }>();
 
 	let participantsEvaluated = 0;
 	let totalBatchStatements = 0;
+	let totalRowsWritten = 0;
 	let stoppedByBudget = false;
 
 	for (const pair of participants) {
@@ -211,6 +234,7 @@ async function runNightlyRescoreCron(
 		);
 		participantsEvaluated += 1;
 		totalBatchStatements += evalRes.batchStatements;
+		totalRowsWritten += evalRes.rowsWritten;
 	}
 
 	return {
@@ -218,6 +242,8 @@ async function runNightlyRescoreCron(
 		participantsSelected: participants.length,
 		participantsEvaluated,
 		totalBatchStatements,
+		totalRowsWritten,
+		webhookEventsPurged,
 		stoppedByBudget,
 	};
 }
@@ -264,8 +290,11 @@ export async function runCronSchedule(
 					}
 				: summary.kind === "nightly_rescore"
 					? {
+							participantsSelected: summary.participantsSelected,
 							participantsEvaluated: summary.participantsEvaluated,
 							totalBatchStatements: summary.totalBatchStatements,
+							totalRowsWritten: summary.totalRowsWritten,
+							webhookEventsPurged: summary.webhookEventsPurged,
 							stoppedByBudget: summary.stoppedByBudget,
 						}
 					: {}),

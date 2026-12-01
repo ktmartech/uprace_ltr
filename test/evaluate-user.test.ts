@@ -101,6 +101,17 @@ describe("src/scoring/evaluate-user.ts — atomic db.batch scoring (T2.7)", () =
 		const second = await evaluateUser(env.DB, eventId, userId, NOW);
 		expect(second.batchStatements).toBe(3);
 
+		// Review P1: chấm lại không đổi gì → không ghi lại activity_results (D1 tính quota theo dòng ghi)
+		expect(first.rowsWritten).toBeGreaterThan(second.rowsWritten);
+		const third = await evaluateUser(env.DB, eventId, userId, NOW + 100);
+		const { results: evaluatedAts } = await env.DB.prepare(
+			"SELECT evaluated_at FROM activity_results WHERE event_id = ? AND user_id = ?",
+		)
+			.bind(eventId, userId)
+			.all<{ evaluated_at: number }>();
+		expect(evaluatedAts.map((r) => r.evaluated_at)).toEqual([NOW, NOW]);
+		expect(third.rowsWritten).toBe(second.rowsWritten);
+
 		const { results: savedResults } = await env.DB.prepare(
 			`SELECT activity_id, auto_status, final_status, risk_score, counted_km, points_km
 			 FROM activity_results

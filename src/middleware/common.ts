@@ -5,6 +5,7 @@ import {
 	type ErrorHttpStatus,
 	formatZodErrorMessage,
 } from "@shared/errors";
+import { redactWebhookPathSecret } from "@shared/webhooks";
 import type { ErrorHandler, MiddlewareHandler, NotFoundHandler } from "hono";
 import { csrf } from "hono/csrf";
 import { etag, RETAINED_304_HEADERS } from "hono/etag";
@@ -48,8 +49,10 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 export function sanitizeRequestPathForLog(rawUrl: string): string {
 	try {
 		const parsed = new URL(rawUrl);
+		// Che đoạn secret của callback webhook (`/webhooks/strava/<secret>`, review S1)
+		const safePathname = redactWebhookPathSecret(parsed.pathname);
 		if (parsed.searchParams.size === 0) {
-			return parsed.pathname;
+			return safePathname;
 		}
 		const safeParams = new URLSearchParams();
 		for (const [key, value] of parsed.searchParams.entries()) {
@@ -58,7 +61,7 @@ export function sanitizeRequestPathForLog(rawUrl: string): string {
 				SENSITIVE_QUERY_KEYS.has(key.toLowerCase()) ? "[REDACTED]" : value,
 			);
 		}
-		return `${parsed.pathname}?${safeParams.toString()}`;
+		return `${safePathname}?${safeParams.toString()}`;
 	} catch {
 		return "[invalid-url]";
 	}

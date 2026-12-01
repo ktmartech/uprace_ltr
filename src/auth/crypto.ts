@@ -154,3 +154,43 @@ export async function constantTimeEqual(
 	}
 	return diff === 0;
 }
+
+/**
+ * HMAC-SHA256 của Strava athlete id bằng `ATHLETE_HASH_KEY` (32 byte base64), trả hex.
+ * Dùng để nối lại đúng `users.id` khi VĐV đã huỷ kết nối (đã ẩn danh) đăng nhập lại,
+ * mà không phải giữ athlete id gốc sau khi revoke (Strava API Policy §7.4, docs/18 §8 ý 14).
+ */
+export async function hmacAthleteId(
+	athleteId: number,
+	keyB64: string,
+): Promise<string> {
+	const keyBytes = decodeBase64Strict(keyB64.trim());
+	if (keyBytes === null || keyBytes.byteLength !== TOKEN_ENC_KEY_BYTES) {
+		throw new AppError(
+			"CONFIG_ERROR",
+			500,
+			"Invalid ATHLETE_HASH_KEY: expected 32-byte base64",
+		);
+	}
+	const keyBuffer = keyBytes.buffer.slice(
+		keyBytes.byteOffset,
+		keyBytes.byteOffset + keyBytes.byteLength,
+	) as ArrayBuffer;
+	const key = await crypto.subtle.importKey(
+		"raw",
+		keyBuffer,
+		{ name: "HMAC", hash: "SHA-256" },
+		false,
+		["sign"],
+	);
+	const mac = new Uint8Array(
+		await crypto.subtle.sign(
+			"HMAC",
+			key,
+			textEncoder.encode(`strava-athlete:${athleteId}`),
+		),
+	);
+	let hex = "";
+	for (const byte of mac) hex += byte.toString(16).padStart(2, "0");
+	return hex;
+}

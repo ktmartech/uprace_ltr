@@ -57,6 +57,13 @@ export const meResponseSchema = z
 export type MeResponse = z.infer<typeof meResponseSchema>;
 
 /**
+ * Phiên bản nội dung consent. Tăng khi đổi điều khoản → người đã đồng ý bản cũ được hỏi lại
+ * (`GET /api/me` trả `consent_at: null` khi `users.consent_version` khác bản này).
+ * Bản 2: thêm điều khoản giữ kết quả giải đã chốt ở dạng ẩn danh khi ngắt kết nối (docs/18 §8 ý 14).
+ */
+export const CONSENT_VERSION = 2;
+
+/**
  * Nội dung hộp thoại consent (rule 07, docs/13 §Đồng ý rõ ràng).
  * Giao diện (T1.10) hiển thị nguyên văn; chỉ khi người dùng đồng ý mới gọi `POST /api/me/consent`.
  */
@@ -72,5 +79,5 @@ export const CONSENT_COPY_VI = {
 		"Nhịp tim, cadence",
 		"Tên hoạt động và ảnh",
 	],
-	note: "Hoạt động riêng tư (Only me) vẫn được tính điểm nhưng người khác chỉ thấy “Hoạt động riêng tư”. Bạn có thể ngắt kết nối Strava bất cứ lúc nào; dữ liệu Strava sẽ bị xoá.",
+	note: "Hoạt động riêng tư (Only me) vẫn được tính điểm nhưng người khác chỉ thấy “Hoạt động riêng tư”. Bạn có thể ngắt kết nối Strava bất cứ lúc nào. Khi bạn ngắt kết nối Strava, toàn bộ dữ liệu Strava của bạn (hoạt động, tên, ảnh, giới tính) bị xoá; kết quả chính thức của các giải đã chốt được giữ ở dạng ẩn danh (“VĐV đã rời”) và hồ sơ chặn (nếu có) được lưu theo điều lệ CLB.",
 } as const;

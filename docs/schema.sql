@@ -17,8 +17,11 @@ CREATE TABLE users (
   status            TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','revoked','banned')),
   consent_at        INTEGER,               -- đồng ý chia sẻ số liệu tổng hợp trong CLB
   created_at        INTEGER NOT NULL DEFAULT (unixepoch()),
-  updated_at        INTEGER NOT NULL DEFAULT (unixepoch())
+  updated_at        INTEGER NOT NULL DEFAULT (unixepoch()),
+  strava_athlete_hash TEXT,                -- HMAC athlete id, chỉ có khi đã revoke + ẩn danh (migration 0005)
+  consent_version   INTEGER                -- phiên bản consent đã đồng ý (shared/me.ts CONSENT_VERSION)
 );
+CREATE UNIQUE INDEX idx_users_athlete_hash ON users(strava_athlete_hash) WHERE strava_athlete_hash IS NOT NULL;
 
 CREATE TABLE strava_tokens (
   user_id           INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -213,6 +216,7 @@ CREATE TABLE webhook_events (
   attempts      INTEGER NOT NULL DEFAULT 0,
   last_error    TEXT,
   received_at   INTEGER NOT NULL DEFAULT (unixepoch()),
+  locked_until  INTEGER,            -- lease xử lý (epoch giây); NULL = rảnh (migration 0004)
   UNIQUE (object_type, object_id, aspect_type, event_time)
 );
 CREATE INDEX idx_webhook_status ON webhook_events(status, received_at);

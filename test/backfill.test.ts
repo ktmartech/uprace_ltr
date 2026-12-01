@@ -13,7 +13,11 @@ import {
 	resumePendingBackfills,
 	runUserBackfill,
 } from "../src/strava/backfill";
-import { STRAVA_TOKEN_URL, StravaClient } from "../src/strava/client";
+import {
+	STRAVA_TOKEN_URL,
+	StravaApiError,
+	StravaClient,
+} from "../src/strava/client";
 import {
 	RIDE_DETAIL,
 	WATCH_RUN_DETAIL,
@@ -679,5 +683,62 @@ describe("T2.10 — Strava Backfill pagination, quota pause/resume & LATE_SYNC p
 		});
 		expect(joinResume.processedUsers).toBe(1);
 		expect(observedAfterParam).toBe(String(START_AT - 86_400));
+	});
+
+	it("6) keeps backfill_jobs in pending on transient Strava 5xx/network failure so cron resumes it later (T2.14 review fix)", async () => {
+		const { userId, athleteId } = await seedParticipantAndEvent();
+		let failWith503 = true;
+
+		const transientSource = {
+			name: "strava" as const,
+			async listActivities() {
+				if (failWith503) {
+					throw new StravaApiError(503, "Strava returned 503 after 3 retries");
+				}
+				return { activities: [], rateLimit: null };
+			},
+			async getActivity() {
+				return { activity: null, rateLimit: null };
+			},
+			async listAllActivities() {
+				return {
+					activities: [],
+					nextPage: null,
+					stoppedEarly: false,
+					rateLimit: null,
+				};
+			},
+		};
+
+		const firstRes = await runUserBackfill(userId, env, {
+			activitySource: transientSource,
+			now: () => LATE_JOIN_NOW,
+		});
+		expect(firstRes.outcome).toBe("failed");
+		expect(firstRes.errorCode).toBe("STRAVA_HTTP_503");
+
+		const jobAfterOutage = await env.DB.prepare(
+			"SELECT status, next_page, last_error FROM backfill_jobs WHERE user_id = ?1",
+		)
+			.bind(userId)
+			.first<{
+				status: string;
+				next_page: number;
+				last_error: string | null;
+			}>();
+		expect(jobAfterOutage).toEqual({
+			status: "pending",
+			next_page: 1,
+			last_error: "STRAVA_HTTP_503",
+		});
+
+		failWith503 = false;
+		const recovered = await resumePendingBackfills(env, {
+			activitySource: transientSource,
+			now: () => LATE_JOIN_NOW + 300,
+		});
+		expect(recovered.processedUsers).toBe(1);
+		expect(recovered.results[0]?.outcome).toBe("completed");
+		expect(athleteId).toBeGreaterThan(0);
 	});
 });

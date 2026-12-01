@@ -23,6 +23,7 @@
 		"db:seed:local": "wrangler d1 execute clb-race --local --file=seed/dev.sql",
 		"event:create": "node --experimental-strip-types --no-warnings scripts/event-create.mjs",
 		"event:join": "node --experimental-strip-types --no-warnings scripts/event-join.mjs",
+		"strava:webhook": "node --experimental-strip-types --no-warnings scripts/strava-webhook.mjs",
 		"typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json && tsc --noEmit -p web/tsconfig.json",
 		"pretest": "pnpm run ensure:public",
 		"test": "vitest run && pnpm run test:web",

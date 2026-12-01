@@ -22,6 +22,6 @@
 - Không cho thành viên thường xuất CSV.
 
 ## Consent & vòng đời dữ liệu
-- Màn hình consent nêu rõ người khác thấy được gì.
-- Revoke/xoá tài khoản → xoá dữ liệu Strava; bản ghi chặn vẫn giữ (không chứa dữ liệu Strava).
+- Màn hình consent nêu rõ người khác thấy được gì và điều gì được giữ (ẩn danh) khi ngắt kết nối; lưu `consent_version` làm bằng chứng, tăng `CONSENT_VERSION` khi đổi điều khoản.
+- Revoke/xoá tài khoản → xoá dữ liệu Strava (token, hoạt động, kết quả từng hoạt động, phiên) **và ẩn danh `users`** (xoá tên/ảnh/giới tính, athlete id gốc → `-id`, chỉ giữ HMAC `ATHLETE_HASH_KEY` để nối lại khi đăng nhập lại); giữ `users.id` để kết quả giải đã chốt (ẩn danh "VĐV đã rời #id"), bản ghi chặn và `audit_logs` còn khoá ngoại. Không ghi dữ liệu Strava vào bản ghi chặn/audit (Strava API Policy §7.4, docs/18 §8 ý 14).
 - `audit_logs` chỉ thêm, không sửa/xoá.

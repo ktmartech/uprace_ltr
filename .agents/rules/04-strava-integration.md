@@ -31,7 +31,7 @@
 - **Cấm hiển thị dữ liệu Strava của user cho user khác** (kể cả public).
 - BXH chỉ hiển thị số tổng hợp (km, số ngày), KHÔNG bản đồ/tên hoạt động/ảnh.
 - BXH chỉ sau đăng nhập + consent.
-- Xoá dữ liệu khi revoke.
+- Xoá dữ liệu khi revoke (≤ 30 ngày, Policy §7.4): xoá dữ liệu Strava + ẩn danh `users`; chỉ giữ kết quả giải đã chốt ở dạng ẩn danh (xem rule 07).
 - Logo "Powered by Strava", nút "Connect with Strava" chuẩn brand, link "View on Strava".
 - Nhật ký hoạt động: theo cấu hình `activity_log.visibility` (off/summary/full).
 - Interface `ActivitySource` trừu tượng để có thể thêm Garmin/GPX nếu Strava từ chối.
