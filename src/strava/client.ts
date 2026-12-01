@@ -247,14 +247,29 @@ export class StravaClient {
 
 	/** Upsert token đã mã hoá cho user (sau khi đăng nhập OAuth). */
 	async storeTokens(userId: number, tokens: StoredTokens): Promise<void> {
+		await (await this.prepareStoreTokens({ userId }, tokens)).run();
+	}
+
+	/**
+	 * Mã hoá token và trả câu upsert (chưa chạy) để gom vào `db.batch` cùng các write khác (rule 03).
+	 * `{ stravaAthleteId }`: lấy `user_id` bằng subquery — dùng khi user được upsert trong cùng batch.
+	 */
+	async prepareStoreTokens(
+		owner: { userId: number } | { stravaAthleteId: number },
+		tokens: StoredTokens,
+	): Promise<D1PreparedStatement> {
 		const [accessEnc, refreshEnc] = await Promise.all([
 			encrypt(tokens.access_token, this.key),
 			encrypt(tokens.refresh_token, this.key),
 		]);
-		await this.db
+		const userIdSql =
+			"userId" in owner
+				? "?1"
+				: "(SELECT id FROM users WHERE strava_athlete_id = ?1)";
+		return this.db
 			.prepare(
 				`INSERT INTO strava_tokens (user_id, access_token_enc, refresh_token_enc, expires_at, scope, updated_at)
-				 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+				 VALUES (${userIdSql}, ?2, ?3, ?4, ?5, ?6)
 				 ON CONFLICT(user_id) DO UPDATE SET
 				   access_token_enc  = excluded.access_token_enc,
 				   refresh_token_enc = excluded.refresh_token_enc,
@@ -263,14 +278,13 @@ export class StravaClient {
 				   updated_at        = max(excluded.updated_at, strava_tokens.updated_at + 1)`,
 			)
 			.bind(
-				userId,
+				"userId" in owner ? owner.userId : owner.stravaAthleteId,
 				accessEnc,
 				refreshEnc,
 				tokens.expires_at,
 				tokens.scope,
 				this.now(),
-			)
-			.run();
+			);
 	}
 
 	// ───────────── Refresh ─────────────

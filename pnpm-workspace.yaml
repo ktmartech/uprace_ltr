@@ -1,3 +1,5 @@
 allowBuilds:
   esbuild: true
   workerd: true
+  # Script postinstall của msw chỉ chép service worker cho trình duyệt — test dùng msw/node, không cần.
+  msw: false

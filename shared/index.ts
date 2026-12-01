@@ -17,6 +17,17 @@ export {
 } from "./errors";
 export { type HealthResponse, healthResponseSchema } from "./health";
 export {
+	CONSENT_COPY_VI,
+	DISPLAY_NAME_MAX,
+	DISPLAY_NAME_MIN,
+	displayNameSchema,
+	type MeResponse,
+	meResponseSchema,
+	type PatchMeRequest,
+	patchMeSchema,
+	sexSchema,
+} from "./me";
+export {
 	compareSchemaContents,
 	type SchemaComparisonResult,
 } from "./schema-check";

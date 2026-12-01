@@ -8,6 +8,7 @@ declare global {
 			SCHEMA_SQL: string;
 			MIGRATION_SQL: string;
 			DEV_SEED_SQL: string;
+			STATIC_HEADERS: string;
 		}
 	}
 }

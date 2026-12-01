@@ -13,6 +13,8 @@ export const ERROR_CODES = [
 	"UPSTREAM_ERROR",
 	// T1.8 — OAuth
 	"OAUTH_STATE_INVALID",
+	// T1.9 — route chừa sẵn cho sprint sau
+	"NOT_IMPLEMENTED",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

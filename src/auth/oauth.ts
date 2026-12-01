@@ -7,8 +7,8 @@ import { StravaApiError, StravaClient } from "../strava/client";
 import { randomId } from "./crypto";
 import {
 	clearSessionCookie,
-	createSession,
 	destroySession,
+	prepareSessionForAthlete,
 	readSessionIdFromCookie,
 	setSessionCookie,
 	shouldUseSecureCookie,
@@ -96,12 +96,12 @@ function displayNameOf(athlete: StravaAthlete): string {
  * GIỮ `display_name` người dùng đã tự đặt, `revoked` → `active`, `banned` giữ nguyên.
  * Có trong `ADMIN_ATHLETE_IDS` → `admin`; không có thì không hạ quyền (admin có thể được cấp cách khác).
  */
-async function upsertUser(
+function prepareUpsertUser(
 	db: D1Database,
 	athlete: StravaAthlete,
 	isAdmin: boolean,
-): Promise<number> {
-	const row = await db
+): D1PreparedStatement {
+	return db
 		.prepare(
 			`INSERT INTO users (strava_athlete_id, firstname, lastname, display_name, avatar_url, sex, role, status)
 			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, CASE WHEN ?7 = 1 THEN 'admin' ELSE 'member' END, 'active')
@@ -112,8 +112,7 @@ async function upsertUser(
 			   sex        = COALESCE(excluded.sex, users.sex),
 			   role       = CASE WHEN ?7 = 1 THEN 'admin' ELSE users.role END,
 			   status     = CASE WHEN users.status = 'revoked' THEN 'active' ELSE users.status END,
-			   updated_at = unixepoch()
-			 RETURNING id`,
+			   updated_at = unixepoch()`,
 		)
 		.bind(
 			athlete.id,
@@ -123,12 +122,7 @@ async function upsertUser(
 			athlete.profile,
 			athlete.sex,
 			isAdmin ? 1 : 0,
-		)
-		.first<{ id: number }>();
-	if (!row) {
-		throw new AppError("INTERNAL", 500, "Failed to save user");
-	}
-	return row.id;
+		);
 }
 
 function stateCookieOptions(c: Context<AppEnvConfig>) {
@@ -207,19 +201,31 @@ export function createAuthRoutes(opts: AuthRouteOptions = {}) {
 		const isAdmin = parseAdminAthleteIds(c.env.ADMIN_ATHLETE_IDS).has(
 			athlete.data.id,
 		);
-		const userId = await upsertUser(c.env.DB, athlete.data, isAdmin);
-		await client.storeTokens(userId, {
-			access_token: tokens.access_token,
-			refresh_token: tokens.refresh_token,
-			expires_at: tokens.expires_at,
-			scope: grantedScope,
-		});
-
+		const athleteId = athlete.data.id;
+		const tokenStatement = await client.prepareStoreTokens(
+			{ stravaAthleteId: athleteId },
+			{
+				access_token: tokens.access_token,
+				refresh_token: tokens.refresh_token,
+				expires_at: tokens.expires_at,
+				scope: grantedScope,
+			},
+		);
 		// Chống session fixation: huỷ phiên cũ (nếu có) rồi cấp id mới.
 		const previous = await readSessionIdFromCookie(c);
-		if (previous) await destroySession(c.env.DB, previous);
-		const session = await createSession(c.env.DB, userId, now());
-		await setSessionCookie(c, session.id);
+		const session = prepareSessionForAthlete(c.env.DB, athleteId, now());
+
+		// Một batch (D1 chạy như transaction): upsert user + token + đổi phiên — lỗi giữa chừng
+		// không để lại user thiếu token hay phiên mồ côi (rule 03).
+		await c.env.DB.batch([
+			prepareUpsertUser(c.env.DB, athlete.data, isAdmin),
+			tokenStatement,
+			...(previous
+				? [c.env.DB.prepare("DELETE FROM sessions WHERE id = ?").bind(previous)]
+				: []),
+			session.statement,
+		]);
+		await setSessionCookie(c, session.sessionId);
 
 		// Backfill/đồng bộ hoạt động: Sprint 2.
 		return c.redirect("/", 302);

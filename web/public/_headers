@@ -1,0 +1,10 @@
+# Header bảo mật cho tài nguyên tĩnh (Workers Static Assets không đi qua middleware Hono).
+# Giữ khớp CSP với appSecureHeaders trong src/middleware/common.ts.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.cloudfront.net https://*.strava.com; font-src 'self'; connect-src 'self' wss: ws:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

@@ -9,10 +9,10 @@ Base: `https://race.tenclb.vn`. JSON. Xác thực bằng cookie `sid`. Lỗi: `{
 | GET | `/auth/strava` | Redirect sang Strava (set cookie `oauth_state`). |
 | GET | `/auth/strava/callback` | Kiểm `state` (sai/thiếu → 400 `OAUTH_STATE_INVALID`) và `scope`; đổi code → token, upsert user, lưu token mã hoá, tạo session mới, redirect `/`. Từ chối quyền → redirect `/?auth_error=access_denied`; thiếu `activity:read*` → `/?auth_error=scope_missing` (không tạo user/session). Backfill (waitUntil) thêm ở Sprint 2. |
 | POST | `/auth/logout` | Xoá session phía server + cookie `sid`. `204`. Chặn CSRF. |
-| GET | `/api/me` | `{ id, display_name, avatar_url, sex, role, scope_ok, consent_at }` |
-| POST | `/api/me/consent` | Ghi nhận đồng ý tham gia BXH. |
-| PATCH | `/api/me` | Sửa `sex` (nếu Strava không có), `display_name`. |
-| DELETE | `/api/me` | Xoá tài khoản + deauthorize Strava (`POST https://www.strava.com/oauth/deauthorize`). |
+| GET | `/api/me` | `{ id, display_name, avatar_url, sex, role, scope_ok, consent_at }` — đúng 7 trường (`meResponseSchema` strict trong `shared/me.ts`), `Cache-Control: private, no-store`. `scope_ok` = có token Strava với `activity:read*`. Khách → 401. |
+| POST | `/api/me/consent` | Ghi nhận đồng ý tham gia BXH; idempotent (giữ mốc `consent_at` đầu tiên). Trả hồ sơ như `GET /api/me`. Nội dung hộp thoại: `CONSENT_COPY_VI`. |
+| PATCH | `/api/me` | Body `{ display_name?, sex? }`, trường lạ → 400. `display_name` 2–40 ký tự, chuẩn hoá khoảng trắng/NFC, chặn ký tự điều khiển/vô hình. `sex` (`M`/`F`) chỉ đặt được khi Strava không có, ngược lại 400. |
+| DELETE | `/api/me` | Xoá tài khoản + deauthorize Strava (`POST https://www.strava.com/oauth/deauthorize`). **Sprint 4** — hiện trả `501 NOT_IMPLEMENTED`. |
 
 ## 2. Webhook
 
@@ -88,7 +88,7 @@ Client → server: `{ "type": "ping" }` (DO dùng `setWebSocketAutoResponse` đ�
 
 ## 5. Admin (`role = admin`)
 
-> **Quy tắc chung:** mọi endpoint phê duyệt (override, chặn/gỡ chặn, kháng nghị, bỏ qua nghi vấn, chốt/mở khoá/chấm lại, khoá/mở khoá/kết thúc sớm sự kiện) **bắt buộc có `reason`** (hoặc `note`) tối thiểu 10 ký tự. Thiếu → `400 { "error": "REASON_REQUIRED", "min_length": 10 }`. Thay đổi trạng thái và ghi `audit_logs` cùng một giao dịch. Chi tiết: [15](15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md).
+> **Quy tắc chung:** mọi endpoint phê duyệt (override, chặn/gỡ chặn, kháng nghị, bỏ qua nghi vấn, chốt/mở khoá/chấm lại, khoá/mở khoá/kết thúc sớm sự kiện) **bắt buộc có `reason`** (hoặc `note`) tối thiểu 10 ký tự. Thiếu, rỗng sau khi `trim()` hoặc ngắn hơn 10 ký tự → `400 { "error": { "code": "REASON_REQUIRED", "message": "..." } }` (cùng định dạng lỗi chung; độ dài tối thiểu là hằng `REASON_MIN_LENGTH = 10` trong `shared/`, frontend dùng chung để kiểm trước khi gửi). Lỗi validate khác của body vẫn là `400 VALIDATION_ERROR`. Thay đổi trạng thái và ghi `audit_logs` cùng một giao dịch. Chi tiết: [15](15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md).
 
 > Không có `DELETE /api/admin/events/:id`: sự kiện không bao giờ bị xoá (BR-21).
 

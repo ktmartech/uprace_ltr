@@ -1,0 +1,58 @@
+# CI (T1.11, docs/17): lint → typecheck → test (pool-workers + giao diện) → build.
+# Chạy trên mọi PR; trên main được deploy.yml gọi lại trước khi deploy (không chạy trùng).
+name: CI
+
+on:
+  pull_request:
+  workflow_call: # deploy.yml gọi trước khi deploy main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Lint · Typecheck · Test · Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Action khoá theo commit SHA (comment = tag) để tránh bị thay đổi ngầm.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        # phiên bản pnpm lấy từ "packageManager" trong package.json
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Schema sync (docs/schema.sql ↔ migrations)
+        run: pnpm check:schema
+
+      - name: Secret scan
+        run: pnpm check:secrets
+
+      - name: Lint (Biome)
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test Worker (vitest-pool-workers)
+        run: pnpm test:worker
+
+      - name: Test giao diện (jsdom + msw)
+        run: pnpm test:web
+
+      - name: Build (web → public/, Worker dry-run)
+        run: pnpm build

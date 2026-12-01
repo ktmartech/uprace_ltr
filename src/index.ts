@@ -12,6 +12,7 @@ import {
 	handleAppError,
 	handleNotFound,
 } from "./middleware/common";
+import { createMeRoutes } from "./routes/me";
 
 export type AppOptions = AuthRouteOptions;
 
@@ -43,6 +44,9 @@ export function createApp(options: AppOptions = {}) {
 
 	// 5. Đăng nhập Strava OAuth + đăng xuất (T1.8)
 	instance.route("/auth", createAuthRoutes(options));
+
+	// 6. Hồ sơ người dùng & consent (T1.9)
+	instance.route("/api/me", createMeRoutes());
 
 	return instance;
 }

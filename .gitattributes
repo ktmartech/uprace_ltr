@@ -1,0 +1,5 @@
+# Luôn dùng LF trong working tree (Biome yêu cầu LF; tránh lỗi format khi core.autocrlf=true trên Windows).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.woff2 binary

@@ -121,6 +121,24 @@ export async function createSession(
 }
 
 /**
+ * Như `createSession` nhưng trả câu INSERT (chưa chạy) với `user_id` lấy theo `strava_athlete_id`,
+ * để gom vào cùng `db.batch` với upsert user khi đăng nhập OAuth (rule 03).
+ */
+export function prepareSessionForAthlete(
+	db: D1Database,
+	stravaAthleteId: number,
+	nowSec = Math.floor(Date.now() / 1000),
+): { sessionId: string; statement: D1PreparedStatement } {
+	const sessionId = randomId(SESSION_ID_BYTES);
+	const statement = db
+		.prepare(
+			"INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES (?1, (SELECT id FROM users WHERE strava_athlete_id = ?2), ?3, ?4)",
+		)
+		.bind(sessionId, stravaAthleteId, nowSec + SESSION_TTL_SECONDS, nowSec);
+	return { sessionId, statement };
+}
+
+/**
  * Đọc phiên còn hạn (`expires_at > nowSec`) kèm thông tin `users` trong 1 truy vấn JOIN.
  * Trả `null` nếu không tồn tại hoặc đã hết hạn.
  */

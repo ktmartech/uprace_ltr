@@ -50,7 +50,7 @@ Phương án nhẹ hơn nếu muốn bỏ SPA: **Hono JSX (SSR) + htmx**, gần 
 | Utility CSS | **tailwindcss** (v4) + **@tailwindcss/vite** | Design token bằng CSS variables (`@theme`), dark mode |
 | Component | **shadcn/ui** (mã chép vào repo) trên **Radix UI** primitives | Dialog, Tooltip, Dropdown, Tabs, Select đạt chuẩn a11y; sở hữu mã nguồn, không khoá vào thư viện |
 | Biến thể class | **class-variance-authority**, **clsx**, **tailwind-merge** | Đi kèm shadcn |
-| Font | **@fontsource-variable/be-vietnam-pro** (hoặc Inter) | **Tự host, có subset tiếng Việt**, tránh font hệ thống làm vỡ dấu; không phụ thuộc Google Fonts |
+| Font | **@fontsource-variable/inter** (đã chốt, xem [17 §8](17-roadmap-buoc-1-nen-tang.md)) | **Tự host, có subset tiếng Việt**, tránh font hệ thống làm vỡ dấu; không phụ thuộc Google Fonts |
 | Reset | Preflight của Tailwind | |
 | Hỗ trợ trình duyệt | Tailwind v4 yêu cầu trình duyệt hiện đại | Chấp nhận được cho CLB; kiểm tra nếu có người dùng máy/đời trình duyệt cũ |
 
