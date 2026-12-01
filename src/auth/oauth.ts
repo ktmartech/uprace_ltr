@@ -1,0 +1,236 @@
+import { AppError } from "@shared/errors";
+import { type Context, Hono } from "hono";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { z } from "zod";
+import type { AppEnvConfig } from "../middleware/common";
+import { StravaApiError, StravaClient } from "../strava/client";
+import { randomId } from "./crypto";
+import {
+	clearSessionCookie,
+	createSession,
+	destroySession,
+	readSessionIdFromCookie,
+	setSessionCookie,
+	shouldUseSecureCookie,
+} from "./session";
+
+export const STRAVA_AUTHORIZE_URL = "https://www.strava.com/oauth/authorize";
+/** `activity:read_all` để thấy cả hoạt động "Only me" (docs/05 §2). */
+export const STRAVA_OAUTH_SCOPE = "read,activity:read_all";
+export const OAUTH_STATE_COOKIE = "oauth_state";
+export const OAUTH_STATE_TTL_SECONDS = 600;
+const OAUTH_STATE_BYTES = 32;
+const CALLBACK_PATH = "/auth/strava/callback";
+
+/** Mã lỗi gửi về trang chủ qua `?auth_error=` để giao diện (T1.10) hiển thị thông báo. */
+export type AuthErrorReason = "access_denied" | "scope_missing";
+
+export interface AuthRouteOptions {
+	/** Inject `fetch` để test (Strava mock). */
+	stravaFetch?: typeof fetch;
+	/** Thời gian hiện tại, giây. */
+	now?: () => number;
+}
+
+// ───────────── Helpers thuần ─────────────
+
+/** Strava trả `scope` dạng "read,activity:read_all"; cần ít nhất quyền đọc hoạt động. */
+export function hasActivityReadScope(scope: string): boolean {
+	const granted = new Set(scope.split(",").map((s) => s.trim()));
+	return granted.has("activity:read") || granted.has("activity:read_all");
+}
+
+/** `ADMIN_ATHLETE_IDS="123, 456"` → Set{123, 456}; bỏ qua mục rỗng/không phải số nguyên dương. */
+export function parseAdminAthleteIds(raw: string | undefined): Set<number> {
+	const ids = new Set<number>();
+	for (const part of (raw ?? "").split(",")) {
+		const trimmed = part.trim();
+		if (/^\d+$/.test(trimmed)) ids.add(Number(trimmed));
+	}
+	return ids;
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+	if (a.length !== b.length) return false;
+	let diff = 0;
+	for (let i = 0; i < a.length; i++) {
+		diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+	}
+	return diff === 0;
+}
+
+const nullableText = z
+	.string()
+	.nullish()
+	.transform((v) => {
+		const t = v?.trim();
+		return t ? t : null;
+	});
+
+const athleteSchema = z.object({
+	id: z.number().int().positive(),
+	firstname: nullableText,
+	lastname: nullableText,
+	// Strava trả đường dẫn tương đối ("avatar/athlete/large.png") khi chưa có ảnh → bỏ.
+	profile: nullableText.transform((v) =>
+		v?.startsWith("https://") ? v : null,
+	),
+	sex: z
+		.string()
+		.nullish()
+		.transform((v) => (v === "M" || v === "F" ? v : null)),
+});
+
+type StravaAthlete = z.infer<typeof athleteSchema>;
+
+function displayNameOf(athlete: StravaAthlete): string {
+	const name = [athlete.firstname, athlete.lastname]
+		.filter(Boolean)
+		.join(" ")
+		.slice(0, 40);
+	return name || `Athlete ${athlete.id}`;
+}
+
+/**
+ * Upsert `users` theo `strava_athlete_id`. Đăng nhập lại: cập nhật tên/ảnh/giới tính từ Strava,
+ * GIỮ `display_name` người dùng đã tự đặt, `revoked` → `active`, `banned` giữ nguyên.
+ * Có trong `ADMIN_ATHLETE_IDS` → `admin`; không có thì không hạ quyền (admin có thể được cấp cách khác).
+ */
+async function upsertUser(
+	db: D1Database,
+	athlete: StravaAthlete,
+	isAdmin: boolean,
+): Promise<number> {
+	const row = await db
+		.prepare(
+			`INSERT INTO users (strava_athlete_id, firstname, lastname, display_name, avatar_url, sex, role, status)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, CASE WHEN ?7 = 1 THEN 'admin' ELSE 'member' END, 'active')
+			 ON CONFLICT(strava_athlete_id) DO UPDATE SET
+			   firstname  = excluded.firstname,
+			   lastname   = excluded.lastname,
+			   avatar_url = excluded.avatar_url,
+			   sex        = COALESCE(excluded.sex, users.sex),
+			   role       = CASE WHEN ?7 = 1 THEN 'admin' ELSE users.role END,
+			   status     = CASE WHEN users.status = 'revoked' THEN 'active' ELSE users.status END,
+			   updated_at = unixepoch()
+			 RETURNING id`,
+		)
+		.bind(
+			athlete.id,
+			athlete.firstname,
+			athlete.lastname,
+			displayNameOf(athlete),
+			athlete.profile,
+			athlete.sex,
+			isAdmin ? 1 : 0,
+		)
+		.first<{ id: number }>();
+	if (!row) {
+		throw new AppError("INTERNAL", 500, "Failed to save user");
+	}
+	return row.id;
+}
+
+function stateCookieOptions(c: Context<AppEnvConfig>) {
+	return {
+		httpOnly: true,
+		secure: shouldUseSecureCookie(c.env),
+		sameSite: "Lax" as const,
+		path: "/auth",
+	};
+}
+
+// ───────────── Routes ─────────────
+
+export function createAuthRoutes(opts: AuthRouteOptions = {}) {
+	const routes = new Hono<AppEnvConfig>();
+	const now = opts.now ?? (() => Math.floor(Date.now() / 1000));
+
+	routes.get("/strava", (c) => {
+		const state = randomId(OAUTH_STATE_BYTES);
+		setCookie(c, OAUTH_STATE_COOKIE, state, {
+			...stateCookieOptions(c),
+			maxAge: OAUTH_STATE_TTL_SECONDS,
+		});
+
+		const url = new URL(STRAVA_AUTHORIZE_URL);
+		url.searchParams.set("client_id", c.env.STRAVA_CLIENT_ID);
+		url.searchParams.set(
+			"redirect_uri",
+			new URL(CALLBACK_PATH, c.env.APP_URL).toString(),
+		);
+		url.searchParams.set("response_type", "code");
+		url.searchParams.set("approval_prompt", "auto");
+		url.searchParams.set("scope", STRAVA_OAUTH_SCOPE);
+		url.searchParams.set("state", state);
+		return c.redirect(url.toString(), 302);
+	});
+
+	routes.get("/strava/callback", async (c) => {
+		// state dùng một lần: luôn xoá cookie, kể cả khi lỗi.
+		const expectedState = getCookie(c, OAUTH_STATE_COOKIE);
+		deleteCookie(c, OAUTH_STATE_COOKIE, stateCookieOptions(c));
+
+		const { state, error, code, scope } = c.req.query();
+		if (!expectedState || !state || !constantTimeEqual(state, expectedState)) {
+			throw new AppError(
+				"OAUTH_STATE_INVALID",
+				400,
+				"OAuth state is missing or does not match, please try signing in again",
+			);
+		}
+
+		const failWith = (reason: AuthErrorReason) =>
+			c.redirect(`/?auth_error=${reason}`, 302);
+		if (error) return failWith("access_denied");
+		if (!code) {
+			throw new AppError("VALIDATION_ERROR", 400, "Missing authorization code");
+		}
+		// Người dùng có thể bỏ tick quyền → phải kiểm tra trước khi tạo gì.
+		const grantedScope = scope ?? "";
+		if (!hasActivityReadScope(grantedScope)) return failWith("scope_missing");
+
+		const client = new StravaClient({
+			db: c.env.DB,
+			clientId: c.env.STRAVA_CLIENT_ID,
+			clientSecret: c.env.STRAVA_CLIENT_SECRET,
+			tokenEncKey: c.env.TOKEN_ENC_KEY,
+			fetch: opts.stravaFetch,
+			now,
+		});
+		const tokens = await client.exchangeAuthorizationCode(code);
+		const athlete = athleteSchema.safeParse(tokens.athlete);
+		if (!athlete.success) {
+			throw new StravaApiError(200, "Strava returned no valid athlete profile");
+		}
+
+		const isAdmin = parseAdminAthleteIds(c.env.ADMIN_ATHLETE_IDS).has(
+			athlete.data.id,
+		);
+		const userId = await upsertUser(c.env.DB, athlete.data, isAdmin);
+		await client.storeTokens(userId, {
+			access_token: tokens.access_token,
+			refresh_token: tokens.refresh_token,
+			expires_at: tokens.expires_at,
+			scope: grantedScope,
+		});
+
+		// Chống session fixation: huỷ phiên cũ (nếu có) rồi cấp id mới.
+		const previous = await readSessionIdFromCookie(c);
+		if (previous) await destroySession(c.env.DB, previous);
+		const session = await createSession(c.env.DB, userId, now());
+		await setSessionCookie(c, session.id);
+
+		// Backfill/đồng bộ hoạt động: Sprint 2.
+		return c.redirect("/", 302);
+	});
+
+	routes.post("/logout", async (c) => {
+		const sessionId = await readSessionIdFromCookie(c);
+		if (sessionId) await destroySession(c.env.DB, sessionId);
+		clearSessionCookie(c);
+		return c.body(null, 204);
+	});
+
+	return routes;
+}

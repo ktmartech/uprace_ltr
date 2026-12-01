@@ -1,5 +1,6 @@
 import { type HealthResponse, healthResponseSchema } from "@shared/health";
 import { Hono } from "hono";
+import { type AuthRouteOptions, createAuthRoutes } from "./auth/oauth";
 import { type Env, envConfigMiddleware } from "./env";
 import {
 	type AppEnvConfig,
@@ -12,7 +13,9 @@ import {
 	handleNotFound,
 } from "./middleware/common";
 
-export function createApp() {
+export type AppOptions = AuthRouteOptions;
+
+export function createApp(options: AppOptions = {}) {
 	const instance = new Hono<AppEnvConfig>();
 
 	// 1. Header bảo mật (CSP, X-Content-Type-Options...), Request ID & Safe Logger bọc ngoài cùng
@@ -37,6 +40,9 @@ export function createApp() {
 		const payload: HealthResponse = healthResponseSchema.parse({ ok: true });
 		return c.json(payload);
 	});
+
+	// 5. Đăng nhập Strava OAuth + đăng xuất (T1.8)
+	instance.route("/auth", createAuthRoutes(options));
 
 	return instance;
 }

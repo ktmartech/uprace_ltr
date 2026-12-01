@@ -22,6 +22,7 @@ flowchart LR
 | **Durable Object `StravaGate`** (tuỳ chọn) | 1 instance toàn cục: đếm rate limit từ header Strava, tuần tự hoá refresh token để tránh 2 request cùng refresh. Có thể bỏ ở MVP. |
 | **Cron Trigger** | Đối soát định kỳ, refresh snapshot, tự chuyển trạng thái sự kiện. |
 | **Secrets** | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_VERIFY_TOKEN`, `SESSION_SECRET`, `TOKEN_ENC_KEY`. |
+| **Vars tuỳ chọn** | `ADMIN_ATHLETE_IDS` (Strava athlete id phân tách dấu phẩy → `role='admin'` khi đăng nhập; không hạ quyền người không có trong danh sách), `COOKIE_SECURE` (`true`/`false`, mặc định tự suy từ `APP_URL`). |
 
 Frontend: React + Vite (SPA) build vào `public/`, Worker serve tĩnh. Có thể thay bằng Hono JSX SSR nếu muốn tối giản.
 

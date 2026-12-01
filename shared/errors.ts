@@ -11,6 +11,8 @@ export const ERROR_CODES = [
 	// T1.7 — Strava client
 	"STRAVA_REAUTH_REQUIRED",
 	"UPSTREAM_ERROR",
+	// T1.8 — OAuth
+	"OAUTH_STATE_INVALID",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

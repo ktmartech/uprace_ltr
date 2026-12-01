@@ -190,11 +190,11 @@ flowchart LR
 
 ### T1.8 — Đăng nhập OAuth Strava (1 ngày)
 
-- [ ] `GET /auth/strava`: sinh `state` ngẫu nhiên, lưu cookie ngắn hạn (`HttpOnly`, 10 phút), redirect tới Strava với `scope=read,activity:read_all`, `approval_prompt=auto`, `redirect_uri` theo `APP_URL` ([05 §2](05-tich-hop-strava.md)).
-- [ ] `GET /auth/strava/callback`: kiểm `state` khớp cookie (sai → 400 `OAUTH_STATE_INVALID`); xử lý `error=access_denied`; **kiểm `scope` trả về** — thiếu `activity:read` → trang/thông báo yêu cầu cấp lại quyền; đổi `code` lấy token; upsert `users` (từ `athlete`: id, tên, avatar, `sex`) và `strava_tokens` (mã hoá); tạo session; redirect `/`.
-- [ ] Khởi tạo admin: biến `ADMIN_ATHLETE_IDS` (danh sách Strava athlete id, phân tách bằng dấu phẩy) → user có id trong danh sách được đặt `role='admin'` khi đăng nhập (xem mục 8; thay cho sửa SQL tay). Admin ≥ 2 người ([08 checklist go-live](08-ke-hoach-trien-khai.md)).
-- [ ] `POST /auth/logout`: huỷ session + xoá cookie.
-- [ ] **Chưa** backfill/đồng bộ hoạt động (sprint 2).
+- [x] `GET /auth/strava`: sinh `state` ngẫu nhiên, lưu cookie ngắn hạn (`HttpOnly`, 10 phút), redirect tới Strava với `scope=read,activity:read_all`, `approval_prompt=auto`, `redirect_uri` theo `APP_URL` ([05 §2](05-tich-hop-strava.md)).
+- [x] `GET /auth/strava/callback`: kiểm `state` khớp cookie (sai → 400 `OAUTH_STATE_INVALID`); xử lý `error=access_denied`; **kiểm `scope` trả về** — thiếu `activity:read` → trang/thông báo yêu cầu cấp lại quyền; đổi `code` lấy token; upsert `users` (từ `athlete`: id, tên, avatar, `sex`) và `strava_tokens` (mã hoá); tạo session; redirect `/`.
+- [x] Khởi tạo admin: biến `ADMIN_ATHLETE_IDS` (danh sách Strava athlete id, phân tách bằng dấu phẩy) → user có id trong danh sách được đặt `role='admin'` khi đăng nhập (xem mục 8; thay cho sửa SQL tay). Admin ≥ 2 người ([08 checklist go-live](08-ke-hoach-trien-khai.md)).
+- [x] `POST /auth/logout`: huỷ session + xoá cookie.
+- [x] **Chưa** backfill/đồng bộ hoạt động (sprint 2).
 - **Rules:** 04, 07, 12 · **Skills:** `auth-implementation-patterns`, `api-security-best-practices`, `backend-security-coder`, `zod-validation-expert`, `api-endpoint-builder`
 - **Done khi** test tích hợp (Strava mock) xanh: luồng thành công tạo user + token **đã mã hoá** (đọc D1 thấy không phải chuỗi gốc) + session + redirect; `state` sai/thiếu → 400; thiếu scope → báo cấp lại, **không** tạo session; user cũ đăng nhập lại → cập nhật (không tạo trùng); `ADMIN_ATHLETE_IDS` đặt đúng role; logout huỷ phiên. Thử tay trên máy: đăng nhập bằng tài khoản Strava thật của dev qua tunnel hoặc localhost.
 
@@ -285,7 +285,7 @@ flowchart LR
 
 1. **Package manager:** [08 §4](08-ke-hoach-trien-khai.md) dùng `npm`, rule 01 yêu cầu `pnpm` → **đã chốt theo rule (`pnpm`) và cập nhật [08 §4](08-ke-hoach-trien-khai.md) ở T1.1**.
 2. **Font:** rule 01/11 ghi Be Vietnam Pro self-host, nhưng mockup đã đổi sang Inter theo yêu cầu gần đây → chốt font chính thức (và cập nhật rule hoặc mockup) trước T1.10.
-3. **Admin đầu tiên:** đề xuất biến `ADMIN_ATHLETE_IDS`; chưa có trong docs → bổ sung vào [03 §Secrets/Env](03-kien-truc-ky-thuat.md) và [05](05-tich-hop-strava.md) nếu chấp thuận.
+3. **Admin đầu tiên:** dùng biến `ADMIN_ATHLETE_IDS` — **đã làm ở T1.8** và ghi vào [03 §1](03-kien-truc-ky-thuat.md). Có trong danh sách → `admin` mỗi lần đăng nhập; không có thì không hạ quyền.
 4. **Cờ "cần kết nối lại":** `strava_tokens`/`users` hiện chưa có cột chuyên dụng (`reauth_required`); chọn thêm cột trong migration 0001 hoặc dùng trạng thái hiện có; cập nhật `schema.sql` nếu thêm.
 5. **CAS hay DO `StravaGate`:** Sprint 1 dùng CAS (đơn giản); chuyển DO khi bắt đầu đồng bộ hàng loạt (Sprint 2–3) nếu thấy tranh chấp.
 6. **Domain:** dùng domain thật hay `workers.dev` tạm cho giai đoạn pilot — ảnh hưởng callback domain Strava và cookie.
@@ -294,6 +294,8 @@ flowchart LR
 9. **T1.7 — đánh dấu "cần kết nối lại":** chọn **xoá dòng `strava_tokens`** (không thêm cột `reauth_required`). Không có token = phải đăng nhập Strava lại; `/api/me` (T1.9) suy ra `scope_ok=false`. Xoá có CAS theo `updated_at` khi refresh bị từ chối, để không xoá token vừa được tiến trình khác làm mới.
 10. **T1.7 — mock Strava trong test:** `fetchMock` đã bị bỏ khỏi `@cloudflare/vitest-pool-workers@0.23`; `StravaClient` nhận `fetch`, `now`, `sleep`, `random` qua tham số (dependency injection) và test truyền bản giả. Không gọi Strava thật.
 11. **T1.7 — mã lỗi mới:** thêm `STRAVA_REAUTH_REQUIRED` (401) và `UPSTREAM_ERROR` (502, kèm `upstreamStatus`) vào `shared/errors.ts`. Chống refresh song song = single-flight trong isolate + CAS `updated_at` (giá trị mới `max(now, cũ+1)`) giữa các isolate.
+12. **T1.8 — lỗi OAuth trả về giao diện:** từ chối quyền / thiếu scope `activity:read*` → redirect `/?auth_error=access_denied|scope_missing` (T1.10 hiển thị thông báo), **không** đổi code, không tạo user/session. `state` sai/thiếu → 400 `OAUTH_STATE_INVALID` (mã lỗi mới). Cookie `oauth_state` dùng một lần, `Path=/auth`, 10 phút.
+13. **T1.8 — đăng nhập lại:** giữ `display_name` người dùng tự đặt (T1.9), cập nhật tên/ảnh/giới tính từ Strava (giữ `sex` cũ nếu Strava trả rỗng); `revoked` → `active`, `banned` giữ nguyên. Huỷ phiên cũ trước khi cấp `sid` mới (chống session fixation). `POST /auth/logout` trả `204`.
 
 ## 9. Bàn giao sang Sprint 2
 
