@@ -134,6 +134,42 @@ describe("envSchema (unit)", () => {
 		expect(invalidAdmins.success).toBe(false);
 	});
 
+	it("accepts optional positive integer STRAVA_SUBSCRIPTION_ID (number or canonical numeric string)", () => {
+		const omitted = envSchema.parse(createValidEnvInput());
+		expect(omitted.STRAVA_SUBSCRIPTION_ID).toBeUndefined();
+
+		const fromNumber = envSchema.parse(
+			createValidEnvInput({ STRAVA_SUBSCRIPTION_ID: 120475 }),
+		);
+		expect(fromNumber.STRAVA_SUBSCRIPTION_ID).toBe(120475);
+
+		const fromString = envSchema.parse(
+			createValidEnvInput({ STRAVA_SUBSCRIPTION_ID: "  120475  " }),
+		);
+		expect(fromString.STRAVA_SUBSCRIPTION_ID).toBe(120475);
+	});
+
+	it.each([
+		["zero number", 0],
+		["negative number", -12],
+		["float number", 12.5],
+		["unsafe integer", Number.MAX_SAFE_INTEGER + 1],
+		["empty string", ""],
+		["zero string", "0"],
+		["leading zero string", "0120475"],
+		["alphanumeric string", "120475abc"],
+	])("rejects invalid STRAVA_SUBSCRIPTION_ID (%s)", (_label, badValue) => {
+		const result = envSchema.safeParse(
+			createValidEnvInput({ STRAVA_SUBSCRIPTION_ID: badValue }),
+		);
+		expect(result.success).toBe(false);
+		if (!result.success) {
+			expect(result.error.issues.map((i) => i.path[0])).toContain(
+				"STRAVA_SUBSCRIPTION_ID",
+			);
+		}
+	});
+
 	it.each([
 		"STRAVA_CLIENT_ID",
 		"STRAVA_CLIENT_SECRET",

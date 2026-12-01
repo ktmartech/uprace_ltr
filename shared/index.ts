@@ -68,3 +68,10 @@ export {
 	type SqliteNamedDdlObject,
 	type SqliteTableSpec,
 } from "./schema-check";
+export {
+	type StravaWebhookEventPayload,
+	sanitizeWebhookUpdatesJson,
+	stravaWebhookEventSchema,
+	WEBHOOK_ASPECT_TYPES,
+	WEBHOOK_OBJECT_TYPES,
+} from "./webhooks";

@@ -13,8 +13,14 @@ import {
 	handleNotFound,
 } from "./middleware/common";
 import { createMeRoutes } from "./routes/me";
+import {
+	createWebhookRoutes,
+	type WebhookRouteOptions,
+} from "./routes/webhooks";
 
-export type AppOptions = AuthRouteOptions;
+export interface AppOptions extends AuthRouteOptions, WebhookRouteOptions {
+	readonly requestLogSink?: (line: string) => void;
+}
 
 export function createApp(options: AppOptions = {}) {
 	const instance = new Hono<AppEnvConfig>();
@@ -22,7 +28,7 @@ export function createApp(options: AppOptions = {}) {
 	// 1. Header bảo mật (CSP, X-Content-Type-Options...), Request ID & Safe Logger bọc ngoài cùng
 	instance.use("*", appSecureHeaders);
 	instance.use("*", appRequestId);
-	instance.use("*", createSafeLogger());
+	instance.use("*", createSafeLogger(options.requestLogSink));
 
 	// 2. Kiểm tra cấu hình/secrets một lần mỗi isolate trước khi chạy logic nghiệp vụ (T1.2)
 	instance.use("*", envConfigMiddleware);
@@ -47,6 +53,9 @@ export function createApp(options: AppOptions = {}) {
 
 	// 6. Hồ sơ người dùng & consent (T1.9)
 	instance.route("/api/me", createMeRoutes());
+
+	// 7. Strava Webhook — ngoài CSRF/session (T2.8)
+	instance.route("/webhooks", createWebhookRoutes(options));
 
 	return instance;
 }

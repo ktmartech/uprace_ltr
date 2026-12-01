@@ -1,9 +1,11 @@
 import { type EnvConfig, envSchema } from "@shared/env";
 import type { MiddlewareHandler } from "hono";
 
-export interface Env extends EnvConfig {
+export interface Env extends Omit<EnvConfig, "STRAVA_SUBSCRIPTION_ID"> {
 	DB: D1Database;
 	ASSETS?: Fetcher;
+	/** Trong `wrangler.jsonc` / `.dev.vars` có thể truyền số hoặc chuỗi số nguyên dương; đọc qua `validateEnvOnce` để nhận `number | undefined`. */
+	STRAVA_SUBSCRIPTION_ID?: number | string;
 }
 
 interface EnvSnapshot {
@@ -17,6 +19,7 @@ interface EnvSnapshot {
 	readonly DEFAULT_TZ: unknown;
 	readonly COOKIE_SECURE: unknown;
 	readonly ADMIN_ATHLETE_IDS: unknown;
+	readonly STRAVA_SUBSCRIPTION_ID: unknown;
 	readonly DB: unknown;
 	readonly config: EnvConfig;
 }
@@ -37,6 +40,7 @@ function isSameEnvSnapshot(
 		snapshot.DEFAULT_TZ === raw.DEFAULT_TZ &&
 		snapshot.COOKIE_SECURE === raw.COOKIE_SECURE &&
 		snapshot.ADMIN_ATHLETE_IDS === raw.ADMIN_ATHLETE_IDS &&
+		snapshot.STRAVA_SUBSCRIPTION_ID === raw.STRAVA_SUBSCRIPTION_ID &&
 		snapshot.DB === raw.DB
 	);
 }
@@ -107,6 +111,7 @@ export function validateEnvOnce(rawEnv: unknown): EnvValidationResult {
 		DEFAULT_TZ: record.DEFAULT_TZ,
 		COOKIE_SECURE: record.COOKIE_SECURE,
 		ADMIN_ATHLETE_IDS: record.ADMIN_ATHLETE_IDS,
+		STRAVA_SUBSCRIPTION_ID: record.STRAVA_SUBSCRIPTION_ID,
 		DB: record.DB,
 		config: parsed.data,
 	};
