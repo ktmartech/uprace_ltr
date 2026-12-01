@@ -175,8 +175,8 @@ Phần chậm nhất ở Sprint 1 là chờ thao tác tay (Strava, Cloudflare, G
 
 ### T2.6 — Kho `activities` (0,25 ngày)
 
-- [ ] `src/activities/repo.ts`: `prepareUpsertActivity(row)` (giữ `first_seen_at` nhỏ nhất, cập nhật `fetched_at`), `prepareSoftDelete(id, now)`, `prepareRecordChanges(changes)`; tất cả trả statement để gom `db.batch`.
-- [ ] Đọc cho chấm điểm: hoạt động của user trong cửa sổ sự kiện (dùng `idx_activities_user_start`), hash của người khác cùng sự kiện cho `COPIED_ROUTE`.
+- [x] `src/activities/repo.ts`: `prepareUpsertActivity(row)` (giữ `first_seen_at` nhỏ nhất, cập nhật `fetched_at`), `prepareSoftDelete(id, now)`, `prepareRecordChanges(changes)`; tất cả trả statement để gom `db.batch`.
+- [x] Đọc cho chấm điểm: hoạt động của user trong cửa sổ sự kiện (dùng `idx_activities_user_start`), hash của người khác cùng sự kiện cho `COPIED_ROUTE`.
 - **Rules:** 03 · **Skills:** `database-design`, `sql-optimization-patterns`
 - **Done khi** test D1: upsert hai lần không nhân bản, `first_seen_at` không bị đẩy lên, xoá mềm giữ hàng, `EXPLAIN QUERY PLAN` dùng index.
 
