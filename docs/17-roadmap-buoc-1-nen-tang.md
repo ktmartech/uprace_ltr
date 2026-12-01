@@ -126,11 +126,11 @@ flowchart LR
 
 ### T1.1 — Khung repo (0,5 ngày)
 
-- [ ] `pnpm create cloudflare` (hello-world, TypeScript) → chỉnh theo cấu trúc [08 §2](08-ke-hoach-trien-khai.md) / rule 01: `src/`, `shared/`, `test/`, `migrations/`, `web/`.
-- [ ] Cài `hono zod @hono/zod-validator`; dev: `vitest @cloudflare/vitest-pool-workers wrangler @biomejs/biome typescript`.
-- [ ] `tsconfig.json` strict, path alias `@shared/*`; `biome.json`; scripts `dev`, `build`, `lint`, `typecheck`, `test`, `deploy`.
-- [ ] `wrangler.jsonc` theo [08 §3](08-ke-hoach-trien-khai.md) (assets, `run_worker_first` cho `/api/*`, `/auth/*`, `/webhooks/*`; D1 binding; vars `APP_URL`, `DEFAULT_TZ`). Chưa khai báo Durable Object/cron (sprint sau); chỉ để chú thích.
-- [ ] `src/index.ts`: Hono app, `GET /api/health` → `{ ok: true }`.
+- [x] `pnpm create cloudflare` (hello-world, TypeScript) → chỉnh theo cấu trúc [08 §2](08-ke-hoach-trien-khai.md) / rule 01: `src/`, `shared/`, `test/`, `migrations/`, `web/`.
+- [x] Cài `hono zod @hono/zod-validator`; dev: `vitest @cloudflare/vitest-pool-workers wrangler @biomejs/biome typescript`.
+- [x] `tsconfig.json` strict, path alias `@shared/*`; `biome.json`; scripts `dev`, `build`, `lint`, `typecheck`, `test`, `deploy`.
+- [x] `wrangler.jsonc` theo [08 §3](08-ke-hoach-trien-khai.md) (assets, `run_worker_first` cho `/api/*`, `/auth/*`, `/webhooks/*`; D1 binding; vars `APP_URL`, `DEFAULT_TZ`). Chưa khai báo Durable Object/cron (sprint sau); chỉ để chú thích.
+- [x] `src/index.ts`: Hono app, `GET /api/health` → `{ ok: true }`.
 - **Rules:** 01, 02 · **Skills:** `cloudflare-workers`, `hono`, `typescript-expert`, `github-actions-templates`
 - **Done khi:** `pnpm dev` chạy; `curl localhost:8787/api/health` → `{"ok":true}`; `pnpm lint && pnpm typecheck && pnpm test` chạy xanh (kể cả khi mới có 1 test mẫu).
 
@@ -282,13 +282,14 @@ flowchart LR
 
 ## 8. Điểm lệch/quyết định cần chốt (trước hoặc trong sprint)
 
-1. **Package manager:** [08 §4](08-ke-hoach-trien-khai.md) dùng `npm`, rule 01 yêu cầu `pnpm` → làm theo rule (pnpm) và sửa lệnh trong 08.
+1. **Package manager:** [08 §4](08-ke-hoach-trien-khai.md) dùng `npm`, rule 01 yêu cầu `pnpm` → **đã chốt theo rule (`pnpm`) và cập nhật [08 §4](08-ke-hoach-trien-khai.md) ở T1.1**.
 2. **Font:** rule 01/11 ghi Be Vietnam Pro self-host, nhưng mockup đã đổi sang Inter theo yêu cầu gần đây → chốt font chính thức (và cập nhật rule hoặc mockup) trước T1.10.
 3. **Admin đầu tiên:** đề xuất biến `ADMIN_ATHLETE_IDS`; chưa có trong docs → bổ sung vào [03 §Secrets/Env](03-kien-truc-ky-thuat.md) và [05](05-tich-hop-strava.md) nếu chấp thuận.
 4. **Cờ "cần kết nối lại":** `strava_tokens`/`users` hiện chưa có cột chuyên dụng (`reauth_required`); chọn thêm cột trong migration 0001 hoặc dùng trạng thái hiện có; cập nhật `schema.sql` nếu thêm.
 5. **CAS hay DO `StravaGate`:** Sprint 1 dùng CAS (đơn giản); chuyển DO khi bắt đầu đồng bộ hàng loạt (Sprint 2–3) nếu thấy tranh chấp.
 6. **Domain:** dùng domain thật hay `workers.dev` tạm cho giai đoạn pilot — ảnh hưởng callback domain Strava và cookie.
 7. **Phạm vi UI sprint 1:** mức tối thiểu (nút + consent + `/me`) hay tái dùng mockup toàn bộ; đề xuất tối thiểu, UI đầy đủ từ Sprint 3.
+8. **Vitest pool-workers:** `@cloudflare/vitest-pool-workers@0.23.0` yêu cầu `vitest@^4.1.0` và đóng gói `workerd` tối đa `2026-08-22` (gói đã được Cloudflare đổi tên sang `@cloudflare/vitest-plugin`). T1.1 giữ `@cloudflare/vitest-pool-workers` theo rule 01/13 và đặt `miniflare.compatibilityDate = "2026-08-22"` trong `vitest.config.ts` (giữ `wrangler.jsonc` ở `2026-11-01`).
 
 ## 9. Bàn giao sang Sprint 2
 

@@ -59,22 +59,22 @@ TOOL_UPRACE/
 ## 4. Lệnh khởi tạo
 
 ```bash
-npm create cloudflare@latest clb-race -- --type=hello-world --lang=ts
-npm i hono zod
-npm i -D vitest @cloudflare/vitest-pool-workers wrangler
+pnpm create cloudflare@latest clb-race -- --type=hello-world --lang=ts
+pnpm add hono zod @hono/zod-validator
+pnpm add -D vitest@^4.1.0 @cloudflare/vitest-pool-workers @cloudflare/workers-types wrangler @biomejs/biome typescript
 
-npx wrangler d1 create clb-race                      # chép database_id vào wrangler.jsonc
-npx wrangler d1 migrations apply clb-race --local
-npx wrangler d1 migrations apply clb-race --remote
+pnpm exec wrangler d1 create clb-race                      # chép database_id vào wrangler.jsonc
+pnpm exec wrangler d1 migrations apply clb-race --local
+pnpm exec wrangler d1 migrations apply clb-race --remote
 
-npx wrangler secret put STRAVA_CLIENT_ID
-npx wrangler secret put STRAVA_CLIENT_SECRET
-npx wrangler secret put STRAVA_VERIFY_TOKEN
-npx wrangler secret put SESSION_SECRET
-npx wrangler secret put TOKEN_ENC_KEY                # 32 byte base64: openssl rand -base64 32
+pnpm exec wrangler secret put STRAVA_CLIENT_ID
+pnpm exec wrangler secret put STRAVA_CLIENT_SECRET
+pnpm exec wrangler secret put STRAVA_VERIFY_TOKEN
+pnpm exec wrangler secret put SESSION_SECRET
+pnpm exec wrangler secret put TOKEN_ENC_KEY                # 32 byte base64: openssl rand -base64 32
 
-npx wrangler dev                                     # local; dùng .dev.vars cho secrets
-npx wrangler deploy
+pnpm dev                                                   # local; dùng .dev.vars cho secrets
+pnpm deploy
 ```
 
 Webhook dev: `cloudflared tunnel --url http://localhost:8787` → đăng ký subscription của app **dev** vào URL tunnel.
