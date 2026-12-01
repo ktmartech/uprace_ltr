@@ -42,7 +42,14 @@ Các khoá bắt buộc trong `.dev.vars`:
 
 > Nếu thiếu secret hoặc `TOKEN_ENC_KEY` sai độ dài, Worker trả HTTP `500` với mã `CONFIG_ERROR` ngay ở middleware đầu tiên (không lộ giá trị secret).
 
-### 4. Khởi chạy server phát triển
+### 4. Khởi tạo D1 local & dữ liệu mẫu
+
+```bash
+pnpm db:migrate:local   # áp dụng migrations/0001_init.sql vào D1 local
+pnpm db:seed:local      # nạp 1 admin giả + 1 sự kiện mẫu từ seed/dev.sql (idempotent)
+```
+
+### 5. Khởi chạy server phát triển
 
 ```bash
 pnpm dev
@@ -58,11 +65,12 @@ curl http://localhost:8787/api/health
 ## Kiểm tra chất lượng & Test
 
 ```bash
-pnpm lint        # Biome lint + format check
-pnpm typecheck   # TypeScript strict (Worker + test)
-pnpm test:unit   # Unit tests
-pnpm test        # Toàn bộ unit + integration tests (vitest-pool-workers)
-pnpm build       # Dry-run bundle Worker + Static Assets
+pnpm lint          # Biome lint + format check
+pnpm check:schema  # Kiểm tra migrations/0001_init.sql khớp tuyệt đối docs/schema.sql
+pnpm typecheck     # TypeScript strict (Worker + test)
+pnpm test:unit     # Unit tests
+pnpm test          # Toàn bộ unit + integration tests (vitest-pool-workers)
+pnpm build         # Dry-run bundle Worker + Static Assets
 ```
 
 ## Đặt Secrets & Deploy Production

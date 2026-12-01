@@ -144,10 +144,10 @@ flowchart LR
 
 ### T1.3 — Migration D1 (0,5 ngày)
 
-- [ ] `migrations/0001_init.sql` = `docs/schema.sql` (không sửa tay một bên). Thêm script kiểm `pnpm check:schema` so sánh hai file (hoặc ghi chú rõ nguồn).
-- [ ] `wrangler d1 create clb-race`, điền `database_id`; `wrangler d1 migrations apply clb-race --local`.
-- [ ] Seed phát triển `migrations/dev-seed.sql` (không chạy ở prod): 1 admin giả, 1 sự kiện mẫu. Đặt ngoài thư mục `migrations/` để wrangler không áp dụng ở prod (vd `seed/dev.sql`).
-- [ ] Kiểm tra ràng buộc quan trọng: `users.role`, `sessions` FK, `audit_logs` (chỉ INSERT — trigger chặn UPDATE/DELETE nếu đã đưa vào schema).
+- [x] `migrations/0001_init.sql` = `docs/schema.sql` (không sửa tay một bên). Thêm script kiểm `pnpm check:schema` so sánh hai file (hoặc ghi chú rõ nguồn).
+- [x] `wrangler d1 create clb-race`, điền `database_id`; `wrangler d1 migrations apply clb-race --local` *(D1 local đã áp dụng sạch; tạo DB remote & điền `database_id` prod thực hiện cùng bước đăng nhập Cloudflare ở T1.12)*.
+- [x] Seed phát triển `migrations/dev-seed.sql` (không chạy ở prod): 1 admin giả, 1 sự kiện mẫu. Đặt ngoài thư mục `migrations/` để wrangler không áp dụng ở prod (`seed/dev.sql`).
+- [x] Kiểm tra ràng buộc quan trọng: `users.role`, `sessions` FK, `audit_logs` (chỉ INSERT — trigger chặn UPDATE/DELETE đã đưa vào `docs/schema.sql` & `migrations/0001_init.sql`).
 - **Rules:** 02, 03 · **Skills:** `database-design`, `database-migration`
 - **Done khi:** migration áp dụng sạch trên D1 local từ DB rỗng; `wrangler d1 execute --local --command "select name from sqlite_master where type='table'"` liệt kê đủ bảng của schema; test mở D1 qua pool-workers và insert/select `users` thành công; chạy migration lần hai không lỗi (idempotent theo cơ chế wrangler).
 
