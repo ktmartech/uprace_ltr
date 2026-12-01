@@ -149,12 +149,12 @@ Phần chậm nhất ở Sprint 1 là chờ thao tác tay (Strava, Cloudflare, G
 
 ### T2.3 — `evaluate()` thuần: B1–B6 + B1b (1 ngày)
 
-- [ ] `src/rules/evaluate.ts`: `evaluate({ event, rules, activities, overrides, participant, now }) → { results, stats }` đúng thuật toán [06 §4](06-rule-engine.md); không I/O, không `Date.now()`.
-- [ ] B1 luật [06](06-rule-engine.md): môn, `manual`, GPS, máy chạy bộ, cự ly tối thiểu, pace theo `pace_basis`, `LATE_SYNC` (`first_seen_at` vs `start_at + sync_deadline_hours` và `end_at + grace`), split/max speed → `review`.
-- [ ] B1b [09 §5–6](09-chong-gian-lan-va-truong-du-lieu.md): luật cứng (`RETYPED`, `GEAR_IS_BIKE`, `POWER_METER`, `SPEED_IMPOSSIBLE`, `COPIED_ROUTE` — cần danh sách hash của người khác truyền vào) → `rejected`; tín hiệu mềm cộng `risk_score` → `review` khi ≥ `risk_review_threshold`. Tín hiệu thiếu dữ liệu (không có stream/HR) **không** bị coi là gian lận.
-- [ ] B2 dedupe (đồng hồ > app > không rõ theo `device_priority`, rồi cự ly, rồi id nhỏ) · B3 override · B4 `local_date` theo `event.timezone` bằng `Intl.DateTimeFormat`, daily cap **trước** hệ số · B5 stats (`finished` theo `min_km[sex]`, `km_basis`) · B6 `wearable_required_above_km`.
-- [ ] Kết quả mỗi hoạt động có `risk_score`; ngày có hệ số ≠ 1 thêm mã `MULTIPLIER`.
-- [ ] Đo: 100 hoạt động/VĐV < 2 ms trên Workers (test benchmark đơn giản, chỉ cảnh báo).
+- [x] `src/rules/evaluate.ts`: `evaluate({ event, rules, activities, overrides, participant, now }) → { results, stats }` đúng thuật toán [06 §4](06-rule-engine.md); không I/O, không `Date.now()`.
+- [x] B1 luật [06](06-rule-engine.md): môn, `manual`, GPS, máy chạy bộ, cự ly tối thiểu, pace theo `pace_basis`, `LATE_SYNC` (`first_seen_at` vs `start_at + sync_deadline_hours` và `end_at + grace`), split/max speed → `review`.
+- [x] B1b [09 §5–6](09-chong-gian-lan-va-truong-du-lieu.md): luật cứng (`RETYPED`, `GEAR_IS_BIKE`, `POWER_METER`, `SPEED_IMPOSSIBLE`, `COPIED_ROUTE` — cần danh sách hash của người khác truyền vào) → `rejected`; tín hiệu mềm cộng `risk_score` → `review` khi ≥ `risk_review_threshold`. Tín hiệu thiếu dữ liệu (không có stream/HR) **không** bị coi là gian lận.
+- [x] B2 dedupe (đồng hồ > app > không rõ theo `device_priority`, rồi cự ly, rồi id nhỏ) · B3 override · B4 `local_date` theo `event.timezone` bằng `Intl.DateTimeFormat`, daily cap **trước** hệ số · B5 stats (`finished` theo `min_km[sex]`, `km_basis`) · B6 `wearable_required_above_km`.
+- [x] Kết quả mỗi hoạt động có `risk_score`; ngày có hệ số ≠ 1 thêm mã `MULTIPLIER`.
+- [x] Đo: 100 hoạt động/VĐV < 2 ms trên Workers (test benchmark đơn giản, chỉ cảnh báo).
 - **Rules:** 05, 08, 12 · **Skills:** `typescript-expert`, `clean-code`
 - **Done khi:** toàn bộ test T2.2 xanh, không sửa test để qua (rule 13 §7); không có hằng số ngưỡng hard-code ngoài `rules_json`.
 
