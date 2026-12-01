@@ -4,8 +4,10 @@ import {
 	PROD_WEBHOOK_CALLBACK_URL,
 	parseStravaWebhookCli,
 	STRAVA_PUSH_SUBSCRIPTIONS_URL,
+	stripWebhookPathSecret,
 	upsertWranglerSubscriptionId,
 } from "@shared/strava-webhook-cli";
+import { redactWebhookPathSecret } from "@shared/webhooks";
 import { describe, expect, it } from "vitest";
 
 const SAMPLE_WRANGLER_JSONC = `{
@@ -23,6 +25,8 @@ describe("T2.13 — pnpm strava:webhook CLI parser, HTTP client & wrangler.jsonc
 		STRAVA_CLIENT_SECRET: "SUPER_SECRET_CLIENT_CANARY",
 		STRAVA_VERIFY_TOKEN: "SUPER_SECRET_VERIFY_CANARY",
 	};
+	const PATH_SECRET = "PathSecretCanary_0123456789abcdef";
+	const prodCreateEnv = { ...prodEnv, STRAVA_WEBHOOK_PATH_SECRET: PATH_SECRET };
 
 	it("1) parses list, create (default prod URL), and delete commands while enforcing prod app 302438 guardrails", () => {
 		const listCmd = parseStravaWebhookCli(["--", "list"], prodEnv);
@@ -32,15 +36,26 @@ describe("T2.13 — pnpm strava:webhook CLI parser, HTTP client & wrangler.jsonc
 			clientSecret: "SUPER_SECRET_CLIENT_CANARY",
 		});
 
-		const createCmd = parseStravaWebhookCli(["create"], prodEnv);
+		const createCmd = parseStravaWebhookCli(["create"], prodCreateEnv);
 		expect(createCmd).toEqual({
 			action: "create",
 			clientId: PROD_STRAVA_APP_ID,
 			clientSecret: "SUPER_SECRET_CLIENT_CANARY",
 			verifyToken: "SUPER_SECRET_VERIFY_CANARY",
-			callbackUrl: PROD_WEBHOOK_CALLBACK_URL,
+			callbackUrl: `${PROD_WEBHOOK_CALLBACK_URL}/${PATH_SECRET}`,
 			writeWrangler: true,
 		});
+
+		// Review S1: callback prod bắt buộc có secret trong path
+		expect(() => parseStravaWebhookCli(["create"], prodEnv)).toThrow(
+			/STRAVA_WEBHOOK_PATH_SECRET/,
+		);
+		expect(() =>
+			parseStravaWebhookCli(["create"], {
+				...prodEnv,
+				STRAVA_WEBHOOK_PATH_SECRET: "too-short",
+			}),
+		).toThrow(/24-128/);
 
 		const deleteCmd = parseStravaWebhookCli(
 			["--", "delete", "--id", "120475"],
@@ -74,7 +89,7 @@ describe("T2.13 — pnpm strava:webhook CLI parser, HTTP client & wrangler.jsonc
 
 		expect(() =>
 			parseStravaWebhookCli(["create"], {
-				...prodEnv,
+				...prodCreateEnv,
 				STRAVA_CLIENT_ID: "999999",
 			}),
 		).toThrow(/302438/);
@@ -89,6 +104,17 @@ describe("T2.13 — pnpm strava:webhook CLI parser, HTTP client & wrangler.jsonc
 				prodEnv,
 			),
 		).toThrow(/separate dev app/);
+	});
+
+	it("1b) strips and redacts the secret path segment so it never reaches console output", () => {
+		const url = `${PROD_WEBHOOK_CALLBACK_URL}/${PATH_SECRET}`;
+		expect(stripWebhookPathSecret(url)).toBe(PROD_WEBHOOK_CALLBACK_URL);
+		expect(stripWebhookPathSecret(PROD_WEBHOOK_CALLBACK_URL)).toBe(
+			PROD_WEBHOOK_CALLBACK_URL,
+		);
+		const redacted = redactWebhookPathSecret(url);
+		expect(redacted).not.toContain(PATH_SECRET);
+		expect(redacted).toBe(`${PROD_WEBHOOK_CALLBACK_URL}/[REDACTED]`);
 	});
 
 	it("2) executes list, create, and delete against Strava push_subscriptions and never leaks secrets on upstream errors", async () => {

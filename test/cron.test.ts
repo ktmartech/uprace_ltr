@@ -10,6 +10,8 @@ import {
 	CRON_EVERY_5_MIN,
 	CRON_NIGHTLY_VN,
 	createScheduledHandler,
+	runCronSchedule,
+	WEBHOOK_RETENTION_SECONDS,
 } from "../src/cron";
 import { resetEnvValidationCacheForTests } from "../src/env";
 import worker, { scheduled as workerScheduled } from "../src/index";
@@ -395,5 +397,93 @@ describe("T2.12 — Cron Triggers: */5 retry/backfill & 0 17 * * * nightly resco
 			final_status: "rejected",
 			override_reason: "BTC kiểm tra thủ công loại hoạt động",
 		});
+	});
+
+	it("4) */5 skips webhook_events currently leased by a waitUntil worker (review B1)", async () => {
+		const { athleteId } = await seedRunnerAndEvent("running");
+		await env.DB.prepare(
+			`INSERT INTO webhook_events (
+			   object_type, object_id, aspect_type, owner_id, event_time, status, received_at, locked_until
+			 ) VALUES ('activity', ?1, 'create', ?2, ?3, 'pending', ?3, ?4)`,
+		)
+			.bind(seq + 501, athleteId, NOW - 10, NOW + 90)
+			.run();
+
+		let stravaCalls = 0;
+		const summary = await runCronSchedule(CRON_EVERY_5_MIN, env, {
+			now: () => NOW,
+			cronLogSink: () => {},
+			stravaFetch: async () => {
+				stravaCalls += 1;
+				return new Response(null, { status: 500 });
+			},
+		});
+		expect(summary.kind).toBe("five_minute_queue");
+		if (summary.kind !== "five_minute_queue") return;
+		expect(summary.webhooksSelected).toBe(0);
+		expect(stravaCalls).toBe(0);
+	});
+
+	it("5) 0 17 * * *: purges finished webhook_events older than 30 days (review P2) and rescores never-scored participants first (review B3)", async () => {
+		// DB dùng chung trong file: chốt các sự kiện của ca trước để chỉ còn 2 VĐV của ca này trong lượt chấm đêm
+		await env.DB.prepare(
+			"UPDATE events SET status = 'finalized', finalized_at = ?1 WHERE status IN ('running', 'grace')",
+		)
+			.bind(NOW - 1)
+			.run();
+		const scored = await seedRunnerAndEvent("running");
+		const neverScored = await seedRunnerAndEvent("running");
+		const old = NOW - WEBHOOK_RETENTION_SECONDS - 10;
+		const recent = NOW - 86_400;
+
+		await env.DB.batch([
+			env.DB.prepare(
+				`INSERT INTO user_event_stats (
+				   event_id, user_id, total_km, points_km, valid_days, valid_activities, finished, blocked, reached_at, updated_at
+				 ) VALUES (?1, ?2, 0, 0, 0, 0, 0, 0, NULL, ?3)`,
+			).bind(scored.eventId, scored.userId, NOW - 3600),
+			...[
+				[seq + 601, "done", 0, old],
+				[seq + 602, "ignored", 0, old],
+				[seq + 603, "failed", 5, old],
+				[seq + 604, "failed", 2, old], // còn lượt thử → giữ
+				[seq + 605, "done", 0, recent], // chưa đủ 30 ngày → giữ
+			].map(([objectId, status, attempts, receivedAt]) =>
+				env.DB.prepare(
+					`INSERT INTO webhook_events (
+					   object_type, object_id, aspect_type, owner_id, event_time, status, attempts, received_at
+					 ) VALUES ('activity', ?1, 'create', 1, ?2, ?3, ?4, ?2)`,
+				).bind(objectId, receivedAt, status, attempts),
+			),
+		]);
+
+		// Ngân sách thời gian chỉ đủ cho 1 VĐV → VĐV chưa từng được chấm phải được ưu tiên
+		let ticks = 0;
+		const summary = await runCronSchedule(CRON_NIGHTLY_VN, env, {
+			now: () => NOW,
+			cronLogSink: () => {},
+			maxDurationMs: 1,
+			clockMs: () => {
+				ticks += 1;
+				return ticks <= 2 ? 0 : 10;
+			},
+		});
+		expect(summary.kind).toBe("nightly_rescore");
+		if (summary.kind !== "nightly_rescore") return;
+		expect(summary.webhookEventsPurged).toBe(3);
+		expect(summary.participantsEvaluated).toBe(1);
+		expect(summary.stoppedByBudget).toBe(true);
+
+		const neverScoredStats = await env.DB.prepare(
+			"SELECT updated_at FROM user_event_stats WHERE event_id = ?1 AND user_id = ?2",
+		)
+			.bind(neverScored.eventId, neverScored.userId)
+			.first<{ updated_at: number }>();
+		expect(neverScoredStats?.updated_at).toBe(NOW);
+
+		const { results: remaining } = await env.DB.prepare(
+			"SELECT object_id FROM webhook_events ORDER BY object_id",
+		).all<{ object_id: number }>();
+		expect(remaining.map((r) => r.object_id)).toEqual([seq + 604, seq + 605]);
 	});
 });

@@ -1,5 +1,16 @@
 import { z } from "zod";
 
+/**
+ * Đoạn path bí mật của callback webhook (`/webhooks/strava/<secret>`): Strava không ký payload nên
+ * secret trong path là lớp chặn chính trước kẻ gửi POST giả để đốt quota Strava/D1 (docs/18 §10 review S1).
+ */
+export const WEBHOOK_PATH_SECRET_RE = /^[A-Za-z0-9_-]{24,128}$/;
+
+/** Che đoạn secret sau `/webhooks/strava/` khi in URL/path ra log hoặc console. */
+export function redactWebhookPathSecret(pathOrUrl: string): string {
+	return pathOrUrl.replace(/(\/webhooks\/strava\/)[^/?#]+/, "$1[REDACTED]");
+}
+
 export const WEBHOOK_OBJECT_TYPES = ["activity", "athlete"] as const;
 export const WEBHOOK_ASPECT_TYPES = ["create", "update", "delete"] as const;
 

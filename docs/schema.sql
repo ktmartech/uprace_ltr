@@ -213,6 +213,7 @@ CREATE TABLE webhook_events (
   attempts      INTEGER NOT NULL DEFAULT 0,
   last_error    TEXT,
   received_at   INTEGER NOT NULL DEFAULT (unixepoch()),
+  locked_until  INTEGER,            -- lease xử lý (epoch giây); NULL = rảnh (migration 0004)
   UNIQUE (object_type, object_id, aspect_type, event_time)
 );
 CREATE INDEX idx_webhook_status ON webhook_events(status, received_at);

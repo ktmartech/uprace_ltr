@@ -1,11 +1,17 @@
 import { z } from "zod";
 import { AppError, formatZodErrorMessage } from "./errors.ts";
+import { WEBHOOK_PATH_SECRET_RE } from "./webhooks.ts";
 
 export const STRAVA_PUSH_SUBSCRIPTIONS_URL =
 	"https://www.strava.com/api/v3/push_subscriptions";
 export const PROD_STRAVA_APP_ID = "302438";
 export const PROD_WEBHOOK_CALLBACK_URL =
 	"https://ltr.uprace.workers.dev/webhooks/strava";
+
+/** Bỏ đoạn secret `/webhooks/strava/<secret>` để so sánh URL gốc (prod hay dev). */
+export function stripWebhookPathSecret(url: string): string {
+	return url.replace(/(\/webhooks\/strava)\/[^/?#]+$/, "$1");
+}
 
 export type StravaWebhookAction = "list" | "create" | "delete";
 
@@ -98,11 +104,20 @@ function validateWebhookCallbackUrl(rawUrl: string): string {
 		);
 	}
 
-	if (!parsed.pathname.endsWith("/webhooks/strava")) {
+	const secretMatch = /\/webhooks\/strava(?:\/([^/]+))?$/.exec(parsed.pathname);
+	if (!secretMatch) {
 		throw new AppError(
 			"VALIDATION_ERROR",
 			400,
-			"callback-url path must end with /webhooks/strava",
+			"callback-url path must end with /webhooks/strava or /webhooks/strava/<secret>",
+		);
+	}
+	const segment = secretMatch[1];
+	if (segment !== undefined && !WEBHOOK_PATH_SECRET_RE.test(segment)) {
+		throw new AppError(
+			"VALIDATION_ERROR",
+			400,
+			"callback-url secret segment must be 24-128 chars of [A-Za-z0-9_-]",
 		);
 	}
 
@@ -132,7 +147,7 @@ export function parseStravaWebhookCli(
 		);
 	}
 
-	let callbackUrl = PROD_WEBHOOK_CALLBACK_URL;
+	let callbackUrl: string | undefined;
 	let writeWrangler = true;
 	let allowCustomTarget = false;
 	let idRaw: string | undefined;
@@ -215,12 +230,36 @@ export function parseStravaWebhookCli(
 	}
 
 	const verifyToken = requireNonEmptyEnv(envVars, "STRAVA_VERIFY_TOKEN");
-	const validatedUrl = validateWebhookCallbackUrl(callbackUrl);
+	const pathSecret = envVars.STRAVA_WEBHOOK_PATH_SECRET?.trim() || undefined;
+	if (pathSecret !== undefined && !WEBHOOK_PATH_SECRET_RE.test(pathSecret)) {
+		throw new AppError(
+			"VALIDATION_ERROR",
+			400,
+			"STRAVA_WEBHOOK_PATH_SECRET must be 24-128 chars of [A-Za-z0-9_-]",
+		);
+	}
+	const validatedUrl = validateWebhookCallbackUrl(
+		callbackUrl ??
+			(pathSecret
+				? `${PROD_WEBHOOK_CALLBACK_URL}/${pathSecret}`
+				: PROD_WEBHOOK_CALLBACK_URL),
+	);
+	const baseUrl = stripWebhookPathSecret(validatedUrl);
+
+	// Callback prod BẮT BUỘC có secret trong path (review S1): payload Strava không ký,
+	// thiếu secret thì ai biết subscription_id + athlete id cũng đốt được quota Strava.
+	if (baseUrl === PROD_WEBHOOK_CALLBACK_URL && baseUrl === validatedUrl) {
+		throw new AppError(
+			"VALIDATION_ERROR",
+			400,
+			"Production callback requires STRAVA_WEBHOOK_PATH_SECRET (same value as the Worker secret)",
+		);
+	}
 
 	// Bảo vệ an toàn theo docs/18 §8.5 & T2.13: không gắn nhầm app dev vào prod URL hoặc gắn app prod 302438 vào tunnel dev
 	if (!allowCustomTarget) {
 		if (
-			validatedUrl === PROD_WEBHOOK_CALLBACK_URL &&
+			baseUrl === PROD_WEBHOOK_CALLBACK_URL &&
 			clientId !== PROD_STRAVA_APP_ID
 		) {
 			throw new AppError(
@@ -231,7 +270,7 @@ export function parseStravaWebhookCli(
 		}
 		if (
 			clientId === PROD_STRAVA_APP_ID &&
-			validatedUrl !== PROD_WEBHOOK_CALLBACK_URL
+			baseUrl !== PROD_WEBHOOK_CALLBACK_URL
 		) {
 			throw new AppError(
 				"VALIDATION_ERROR",

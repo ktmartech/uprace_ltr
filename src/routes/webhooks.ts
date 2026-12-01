@@ -2,8 +2,9 @@
  * Endpoint nhận Strava Webhook (T2.8 — docs/05 §3, docs/07 §2, docs/18 §8.6 & §8.11, rule 04/06/07).
  * Ngoại lệ của khung lỗi JSON chung:
  * - `GET /webhooks/strava`: verify_token hằng thời gian → `200 {"hub.challenge": "..."}`, sai → `403` rỗng.
+ * - Có `STRAVA_WEBHOOK_PATH_SECRET` → chỉ nhận ở `/webhooks/strava/<secret>`; sai path → `404` rỗng.
  * - `POST /webhooks/strava`: giới hạn kích thước body, validate zod (sai → `400` rỗng),
- *   kiểm `STRAVA_SUBSCRIPTION_ID` (thiếu/sai → `200` + `ignored`), `INSERT OR IGNORE` vào `webhook_events`,
+ *   kiểm `STRAVA_SUBSCRIPTION_ID` (thiếu/sai → `200` + `ignored`, KHÔNG ghi D1), `INSERT OR IGNORE` vào `webhook_events`,
  *   trả `200` ngay và đẩy xử lý sang `ctx.waitUntil(processWebhookEvent(id))`.
  * - Log tối giản chỉ gồm `object_type`, `aspect`, `object_id` (không log payload/token/tên hoạt động).
  */
@@ -129,7 +130,32 @@ export function createWebhookRoutes(options: WebhookRouteOptions = {}) {
 				now: nowFn,
 			}));
 
-	router.get("/strava", async (c) => {
+	/**
+	 * Chặn path: có `STRAVA_WEBHOOK_PATH_SECRET` → chỉ nhận `/webhooks/strava/<secret>` (so hằng thời gian);
+	 * không có → chỉ nhận `/webhooks/strava` (dev). Sai → `404` rỗng, không phân biệt với route không tồn tại.
+	 */
+	const isAuthorizedWebhookPath = async (
+		c: Context<AppEnvConfig>,
+	): Promise<boolean> => {
+		const envCheck = validateEnvOnce(c.env);
+		const expected = envCheck.ok
+			? envCheck.config.STRAVA_WEBHOOK_PATH_SECRET
+			: undefined;
+		const provided = c.req.param("secret");
+		if (expected === undefined) {
+			return provided === undefined;
+		}
+		if (provided === undefined) {
+			return false;
+		}
+		return constantTimeEqual(provided, expected);
+	};
+
+	const handleVerify = async (c: Context<AppEnvConfig>) => {
+		if (!(await isAuthorizedWebhookPath(c))) {
+			return new Response(null, { status: 404 });
+		}
+
 		const mode = c.req.query("hub.mode");
 		const verifyToken = c.req.query("hub.verify_token");
 		const challenge = c.req.query("hub.challenge");
@@ -155,9 +181,13 @@ export function createWebhookRoutes(options: WebhookRouteOptions = {}) {
 		}
 
 		return c.json({ "hub.challenge": challenge }, 200);
-	});
+	};
 
-	router.post("/strava", async (c) => {
+	const handleEvent = async (c: Context<AppEnvConfig>) => {
+		if (!(await isAuthorizedWebhookPath(c))) {
+			return new Response(null, { status: 404 });
+		}
+
 		const bodyResult = await readBoundedBodyText(
 			c.req.raw,
 			MAX_WEBHOOK_BODY_BYTES,
@@ -188,28 +218,12 @@ export function createWebhookRoutes(options: WebhookRouteOptions = {}) {
 		const updatesJson = sanitizeWebhookUpdatesJson(payload.updates);
 		const nowSec = nowFn();
 
-		// Thiếu STRAVA_SUBSCRIPTION_ID hoặc không khớp subscription_id → ghi `ignored` và trả 200 ngay (docs/18 §8.6, §8.11)
+		// Thiếu STRAVA_SUBSCRIPTION_ID hoặc không khớp subscription_id → trả 200 + `ignored` (docs/18 §8.6, §8.11)
+		// nhưng KHÔNG ghi D1: payload không ký, ghi lại sẽ thành đường spam tốn quota ghi (review S2).
 		if (
 			expectedSubscriptionId === undefined ||
 			payload.subscription_id !== expectedSubscriptionId
 		) {
-			await c.env.DB.prepare(
-				`INSERT INTO webhook_events (
-				   object_type, object_id, aspect_type, owner_id, event_time, updates_json, status, received_at
-				 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'ignored', ?7)
-				 ON CONFLICT (object_type, object_id, aspect_type, event_time) DO NOTHING`,
-			)
-				.bind(
-					payload.object_type,
-					payload.object_id,
-					payload.aspect_type,
-					payload.owner_id,
-					payload.event_time,
-					updatesJson,
-					nowSec,
-				)
-				.run();
-
 			logSink(
 				JSON.stringify({
 					level: "warn",
@@ -273,7 +287,12 @@ export function createWebhookRoutes(options: WebhookRouteOptions = {}) {
 		scheduleWaitUntil(c, () => processor(inserted.id, c.env), logSink);
 
 		return c.json({ status: "queued" }, 200);
-	});
+	};
+
+	router.get("/strava", handleVerify);
+	router.get("/strava/:secret", handleVerify);
+	router.post("/strava", handleEvent);
+	router.post("/strava/:secret", handleEvent);
 
 	return router;
 }

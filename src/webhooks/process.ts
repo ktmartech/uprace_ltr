@@ -33,9 +33,16 @@ import { maybeEnrichActivityWithStreams } from "../strava/streams";
 
 const SAFE_ERROR_CODE_RE = /^[A-Za-z0-9_:-]{1,64}$/;
 
+/**
+ * Thời hạn lease xử lý một `webhook_events` (giây). Đủ dài cho 1–2 call Strava + chấm lại,
+ * đủ ngắn để cron 5 phút nhận lại nếu isolate chết giữa chừng (review B1, migration 0004).
+ */
+export const WEBHOOK_LEASE_SECONDS = 120;
+
 export type WebhookProcessOutcome =
 	| "not_found"
 	| "already_processed"
+	| "locked"
 	| "ignored_unknown_user"
 	| "ignored_revoked_user"
 	| "ignored_athlete_event"
@@ -156,7 +163,7 @@ async function markWebhookStatus(
 ): Promise<void> {
 	await db
 		.prepare(
-			"UPDATE webhook_events SET status = ?1, last_error = ?2 WHERE id = ?3",
+			"UPDATE webhook_events SET status = ?1, last_error = ?2, locked_until = NULL WHERE id = ?3",
 		)
 		.bind(status, lastError, webhookEventId)
 		.run();
@@ -172,7 +179,8 @@ async function markWebhookFailed(
 			`UPDATE webhook_events
 			 SET status = 'failed',
 			     attempts = attempts + 1,
-			     last_error = ?1
+			     last_error = ?1,
+			     locked_until = NULL
 			 WHERE id = ?2`,
 		)
 		.bind(errorCode, webhookEventId)
@@ -199,23 +207,6 @@ function resolveActivitySource(
 		client,
 		now: nowFn,
 	});
-}
-
-async function hasRecordedSportTypeChange(
-	db: D1Database,
-	activityId: number,
-	oldSport: string,
-): Promise<boolean> {
-	const existing = await db
-		.prepare(
-			`SELECT 1 AS found
-			 FROM activity_changes
-			 WHERE activity_id = ?1 AND field = 'sport_type' AND old_value = ?2
-			 LIMIT 1`,
-		)
-		.bind(activityId, oldSport)
-		.first<{ found: number }>();
-	return existing !== null;
 }
 
 /**
@@ -252,6 +243,26 @@ export async function processWebhookEvent(
 		return {
 			webhookEventId,
 			outcome: "already_processed",
+			userId: null,
+		};
+	}
+
+	// Nhận việc nguyên tử: chỉ một tiến trình (waitUntil hoặc cron) giữ lease tại một thời điểm (review B1)
+	const claimed = await db
+		.prepare(
+			`UPDATE webhook_events
+			 SET locked_until = ?1
+			 WHERE id = ?2
+			   AND status IN ('pending', 'failed')
+			   AND (locked_until IS NULL OR locked_until <= ?3)
+			 RETURNING id`,
+		)
+		.bind(now + WEBHOOK_LEASE_SECONDS, webhookEventId, now)
+		.first<{ id: number }>();
+	if (!claimed) {
+		return {
+			webhookEventId,
+			outcome: "locked",
 			userId: null,
 		};
 	}
@@ -434,28 +445,9 @@ export async function processWebhookEvent(
 			};
 		}
 
-		// 4d. So sánh thay đổi (đặc biệt `sport_type` cho `RETYPED`) và gom vào 1 `db.batch`
+		// 4d. So sánh thay đổi với bản đã lưu (nguồn duy nhất của `RETYPED`). Không dùng `updates.type`:
+		//     Strava gửi môn MỚI, không gửi môn cũ, nên không suy ra được `old_value` (review B2).
 		const changes = diffActivity(existingSnapshot, activity.row, now);
-		if (
-			webhookRow.aspect_type === "update" &&
-			typeof updates?.type === "string"
-		) {
-			const hintedSport = updates.type.trim();
-			if (
-				hintedSport.length > 0 &&
-				hintedSport !== activity.row.sport_type &&
-				!changes.some((c) => c.field === "sport_type") &&
-				!(await hasRecordedSportTypeChange(db, activity.row.id, hintedSport))
-			) {
-				changes.push({
-					activity_id: activity.row.id,
-					field: "sport_type",
-					old_value: hintedSport,
-					new_value: activity.row.sport_type,
-					changed_at: now,
-				});
-			}
-		}
 
 		await db.batch([
 			prepareUpsertActivity(db, activity.row),
@@ -503,7 +495,7 @@ export async function processWebhookEvent(
 					.bind(user.id),
 				db
 					.prepare(
-						"UPDATE webhook_events SET status = 'ignored', last_error = 'STRAVA_REAUTH_REQUIRED' WHERE id = ?1",
+						"UPDATE webhook_events SET status = 'ignored', last_error = 'STRAVA_REAUTH_REQUIRED', locked_until = NULL WHERE id = ?1",
 					)
 					.bind(webhookRow.id),
 			]);

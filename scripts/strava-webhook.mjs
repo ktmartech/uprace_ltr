@@ -1,6 +1,7 @@
 // Quản lý Strava Webhook push_subscriptions (T2.13, docs/18 §5 & §8.5–8.6):
 //   STRAVA_CLIENT_ID=302438 STRAVA_CLIENT_SECRET=... pnpm strava:webhook -- list
-//   STRAVA_CLIENT_ID=302438 STRAVA_CLIENT_SECRET=... STRAVA_VERIFY_TOKEN=... pnpm strava:webhook -- create
+//   STRAVA_CLIENT_ID=302438 STRAVA_CLIENT_SECRET=... STRAVA_VERIFY_TOKEN=... STRAVA_WEBHOOK_PATH_SECRET=... pnpm strava:webhook -- create
+//   (STRAVA_WEBHOOK_PATH_SECRET phải trùng Worker secret cùng tên; URL in ra console luôn che đoạn secret)
 //   STRAVA_CLIENT_ID=302438 STRAVA_CLIENT_SECRET=... pnpm strava:webhook -- delete --id <id>
 // Chỉ đọc credentials từ biến môi trường của phiên chạy; TUYỆT ĐỐI không đọc .dev.vars hay ghi secret ra file.
 
@@ -11,8 +12,10 @@ import {
 	executeStravaWebhookCommand,
 	PROD_WEBHOOK_CALLBACK_URL,
 	parseStravaWebhookCli,
+	stripWebhookPathSecret,
 	upsertWranglerSubscriptionId,
 } from "../shared/strava-webhook-cli.ts";
+import { redactWebhookPathSecret } from "../shared/webhooks.ts";
 
 async function main() {
 	const cmd = parseStravaWebhookCli(process.argv.slice(2), process.env);
@@ -24,7 +27,9 @@ async function main() {
 			return;
 		}
 		for (const sub of result.subscriptions) {
-			console.log(`- id=${sub.id} callback_url=${sub.callback_url}`);
+			console.log(
+				`- id=${sub.id} callback_url=${redactWebhookPathSecret(sub.callback_url)}`,
+			);
 		}
 		return;
 	}
@@ -37,13 +42,13 @@ async function main() {
 	}
 
 	console.log(
-		`OK: created Strava webhook subscription id=${result.subscriptionId} (${result.callbackUrl})`,
+		`OK: created Strava webhook subscription id=${result.subscriptionId} (${redactWebhookPathSecret(result.callbackUrl)})`,
 	);
 
 	if (
 		cmd.action === "create" &&
 		cmd.writeWrangler &&
-		cmd.callbackUrl === PROD_WEBHOOK_CALLBACK_URL
+		stripWebhookPathSecret(cmd.callbackUrl) === PROD_WEBHOOK_CALLBACK_URL
 	) {
 		const wranglerPath = resolve(process.cwd(), "wrangler.jsonc");
 		const current = readFileSync(wranglerPath, "utf8");

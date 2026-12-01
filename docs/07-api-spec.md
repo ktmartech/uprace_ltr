@@ -18,8 +18,8 @@ Base: `https://race.tenclb.vn`. JSON. Xác thực bằng cookie `sid`. Lỗi: `{
 
 | Method | Path | Mô tả |
 |--------|------|-------|
-| GET | `/webhooks/strava` | Xác thực subscription: `hub.verify_token` khớp → `200 {"hub.challenge": "…"}`; sai → `403` rỗng. |
-| POST | `/webhooks/strava` | Nhận sự kiện, ghi `webhook_events`, trả `200` ngay (kể cả khi `ignored`: sai `subscription_id`, user lạ, ngoài cửa sổ sự kiện); xử lý trong `waitUntil`. Chỉ payload sai định dạng → `400`. |
+| GET | `/webhooks/strava/<secret>` | Có `STRAVA_WEBHOOK_PATH_SECRET` (prod) → chỉ nhận path có secret, sai → `404` rỗng; không có (dev) → `/webhooks/strava`. Xác thực subscription: `hub.verify_token` khớp → `200 {"hub.challenge": "…"}`; sai → `403` rỗng. |
+| POST | `/webhooks/strava/<secret>` | Cùng luật path như trên. Nhận sự kiện, ghi `webhook_events`, trả `200` ngay (kể cả khi `ignored`: user lạ, ngoài cửa sổ sự kiện); sai/thiếu `subscription_id` → `200 {"status":"ignored"}` **không ghi D1**; xử lý trong `waitUntil`. Chỉ payload sai định dạng → `400`. |
 
 > Webhook là **ngoại lệ** của khung lỗi `{ error: { code, message } }` vì Strava chỉ đọc mã HTTP và `hub.challenge` (chốt 2026-12-01, [18 §8](18-roadmap-buoc-2-du-lieu-va-luat.md)).
 

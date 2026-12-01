@@ -125,6 +125,14 @@ export const envSchema = z.object({
 	COOKIE_SECURE: z.enum(["true", "false"]).optional(),
 	ADMIN_ATHLETE_IDS: z.string().optional(),
 	STRAVA_SUBSCRIPTION_ID: positiveIntVarSchema.optional(),
+	// Secret tuỳ chọn: khi có, webhook CHỈ nhận ở `/webhooks/strava/<secret>` (docs/18 §10 review S1).
+	STRAVA_WEBHOOK_PATH_SECRET: z
+		.string()
+		.trim()
+		.regex(/^[A-Za-z0-9_-]{24,128}$/, {
+			error: "Must be 24-128 chars of [A-Za-z0-9_-]",
+		})
+		.optional(),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

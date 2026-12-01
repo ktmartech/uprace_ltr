@@ -21,7 +21,7 @@ flowchart LR
 | **Durable Object `LeaderboardRoom`** | 1 instance/sự kiện (`idFromName(eventId)`). Giữ kết nối WebSocket (Hibernation API, không tốn phí khi nhàn rỗi), cache snapshot BXH, broadcast khi có thay đổi. Gói Free hỗ trợ DO loại SQLite. |
 | **Durable Object `StravaGate`** (tuỳ chọn) | 1 instance toàn cục: đếm rate limit từ header Strava, tuần tự hoá refresh token để tránh 2 request cùng refresh. Có thể bỏ ở MVP. |
 | **Cron Trigger** | Đối soát định kỳ, refresh snapshot, tự chuyển trạng thái sự kiện. |
-| **Secrets** | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_VERIFY_TOKEN`, `SESSION_SECRET`, `TOKEN_ENC_KEY`. |
+| **Secrets** | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_VERIFY_TOKEN`, `SESSION_SECRET`, `TOKEN_ENC_KEY`; `STRAVA_WEBHOOK_PATH_SECRET` (24–128 ký tự `[A-Za-z0-9_-]`, **bắt buộc trên prod**: webhook chỉ nhận ở `/webhooks/strava/<secret>`, sai path → `404`; thiếu → chỉ nhận `/webhooks/strava`, dùng cho dev). |
 | **Vars tuỳ chọn** | `ADMIN_ATHLETE_IDS` (Strava athlete id phân tách dấu phẩy → `role='admin'` khi đăng nhập; không hạ quyền người không có trong danh sách), `COOKIE_SECURE` (`true`/`false`, mặc định tự suy từ `APP_URL`), `STRAVA_SUBSCRIPTION_ID` (id webhook subscription của app prod; thiếu → webhook `ignored`). |
 
 Frontend: React + Vite (SPA) build vào `public/`, Worker serve tĩnh. Có thể thay bằng Hono JSX SSR nếu muốn tối giản.
@@ -80,7 +80,7 @@ sequenceDiagram
 
 | Lịch | Việc |
 |------|------|
-| `*/5 * * * *` | Xử lý lại `webhook_events` `pending`/`failed` (`attempts < 5`, lô ≤ 20) + tiếp tục `backfill_jobs` còn dở (Sprint 2); chuyển trạng thái sự kiện & gỡ block hết hạn (Sprint 4). |
+| `*/5 * * * *` | Xử lý lại `webhook_events` `pending`/`failed` (`attempts < 5`, lô ≤ 20, bỏ qua bản ghi đang có lease `locked_until > now` để không xử lý trùng với `waitUntil`) + tiếp tục `backfill_jobs` còn dở (Sprint 2); chuyển trạng thái sự kiện & gỡ block hết hạn (Sprint 4). |
 | `0 */3 * * *` | *(Sprint 4)* Với mỗi VĐV có sự kiện đang chạy: `GET /athlete/activities?after=<now-72h>&per_page=50` → phát hiện hoạt động bị lỡ webhook. |
 | `0 17 * * *` (00:00 VN) | Chấm lại toàn bộ VĐV thuộc sự kiện `running`/`grace` (Sprint 2 — an toàn, 0 call Strava). |
 

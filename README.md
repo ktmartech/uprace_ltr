@@ -110,6 +110,8 @@ pnpm exec wrangler secret put STRAVA_CLIENT_SECRET
 pnpm exec wrangler secret put STRAVA_VERIFY_TOKEN
 pnpm exec wrangler secret put SESSION_SECRET
 pnpm exec wrangler secret put TOKEN_ENC_KEY
+# Đoạn bí mật trong path callback webhook (24–128 ký tự [A-Za-z0-9_-]), bắt buộc trên prod:
+pnpm exec wrangler secret put STRAVA_WEBHOOK_PATH_SECRET
 ```
 
 Triển khai Worker thủ công (thường không cần — CI/CD tự deploy khi merge vào `main`):
@@ -121,7 +123,8 @@ pnpm deploy
 Đăng ký Strava Webhook cho app production (`302438`, đọc credentials từ biến môi trường của phiên chạy — không ghi secret ra file):
 
 ```bash
-STRAVA_CLIENT_ID=302438 STRAVA_CLIENT_SECRET=<secret> STRAVA_VERIFY_TOKEN=<verify_token> pnpm strava:webhook -- create
+# Deploy Worker có STRAVA_WEBHOOK_PATH_SECRET TRƯỚC, rồi đăng ký với cùng giá trị (callback = /webhooks/strava/<secret>):
+STRAVA_CLIENT_ID=302438 STRAVA_CLIENT_SECRET=<secret> STRAVA_VERIFY_TOKEN=<verify_token> STRAVA_WEBHOOK_PATH_SECRET=<path_secret> pnpm strava:webhook -- create
 # Tự động điền STRAVA_SUBSCRIPTION_ID vào khối vars của wrangler.jsonc, sau đó commit & deploy lại.
 ```
 

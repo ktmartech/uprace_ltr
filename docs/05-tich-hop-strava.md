@@ -55,8 +55,11 @@ POST https://www.strava.com/oauth/token
 **Đăng ký (1 lần qua CLI `pnpm strava:webhook`, đọc secret từ biến môi trường người chạy — không ghi secret ra file):**
 
 ```bash
+# 1) Đặt Worker secret STRAVA_WEBHOOK_PATH_SECRET (24–128 ký tự [A-Za-z0-9_-]) và deploy TRƯỚC,
+#    vì Strava gọi GET xác thực ngay vào /webhooks/strava/<secret>.
+# 2) Đăng ký với cùng giá trị; CLI từ chối callback prod không có secret và luôn che secret khi in ra console.
 STRAVA_CLIENT_ID=302438 STRAVA_CLIENT_SECRET=$SECRET STRAVA_VERIFY_TOKEN=$VERIFY_TOKEN \
-  pnpm strava:webhook -- create
+  STRAVA_WEBHOOK_PATH_SECRET=$PATH_SECRET pnpm strava:webhook -- create
 # Liệt kê / xoá khi cần:
 STRAVA_CLIENT_ID=302438 STRAVA_CLIENT_SECRET=$SECRET pnpm strava:webhook -- list
 STRAVA_CLIENT_ID=302438 STRAVA_CLIENT_SECRET=$SECRET pnpm strava:webhook -- delete --id <id>
@@ -65,7 +68,7 @@ STRAVA_CLIENT_ID=302438 STRAVA_CLIENT_SECRET=$SECRET pnpm strava:webhook -- dele
 **Xác thực callback** — Strava gửi:
 
 ```
-GET /webhooks/strava?hub.mode=subscribe&hub.challenge=XYZ&hub.verify_token=...
+GET /webhooks/strava/<secret>?hub.mode=subscribe&hub.challenge=XYZ&hub.verify_token=...
 → phải trả 200 JSON {"hub.challenge":"XYZ"} trong 2 giây, sau khi kiểm tra verify_token.
 ```
 
@@ -91,7 +94,10 @@ GET /webhooks/strava?hub.mode=subscribe&hub.challenge=XYZ&hub.verify_token=...
 | athlete/update với `updates.authorized = "false"` | Huỷ kết nối: xoá token, xoá hoạt động, `status='revoked'`, chấm lại các sự kiện liên quan |
 
 - Trả 200 ngay; Strava retry tối đa 3 lần nếu không nhận 200 trong 2 giây.
-- `subscription_id` phải khớp biến `STRAVA_SUBSCRIPTION_ID`; khác/thiếu → `ignored` (vẫn 200). Hoạt động ngoài cửa sổ mọi sự kiện user tham gia → `ignored` (không lưu).
+- Strava **không ký** payload nên có hai lớp chặn: (1) secret trong path callback (`STRAVA_WEBHOOK_PATH_SECRET`, sai → `404`); (2) `subscription_id` phải khớp `STRAVA_SUBSCRIPTION_ID`, khác/thiếu → `ignored` (vẫn 200) và **không ghi D1**. Nên thêm Cloudflare rate limiting rule cho `/webhooks/*` (ví dụ 60 req/phút/IP) làm lớp thứ ba.
+- `updates.type` trong payload là môn **mới**, không dùng để suy ra môn cũ; `RETYPED` chỉ sinh từ so sánh với bản đã lưu (`diffActivity`).
+- Mỗi bản ghi được "nhận việc" nguyên tử bằng lease `webhook_events.locked_until` (120 s): `waitUntil` và cron không xử lý trùng; isolate chết giữa chừng thì lease tự hết hạn.
+- Hàng đợi được cron đêm dọn: bản `done`/`ignored`/`failed` hết lượt thử cũ hơn 30 ngày. Hoạt động ngoài cửa sổ mọi sự kiện user tham gia → `ignored` (không lưu).
 - Huỷ kết nối (`authorized=false`) xử lý ngay từ Sprint 2 (không chờ Sprint 4) vì từ Sprint 2 hệ thống bắt đầu lưu hoạt động — [18 §8](18-roadmap-buoc-2-du-lieu-va-luat.md).
 - Webhook **không chứa dữ liệu hoạt động**, chỉ id → luôn gọi API.
 - Lưu ý: chỉnh sửa trên Strava như đổi khoảng cách thủ công/crop sẽ phát `update`.

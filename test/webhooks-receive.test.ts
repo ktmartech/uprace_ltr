@@ -293,7 +293,7 @@ describe("T2.8 — Strava Webhook receive endpoints (/webhooks/strava)", () => {
 			expect(countRow?.cnt).toBe(0);
 		});
 
-		it("marks event as ignored, logs warning, and skips processor when STRAVA_SUBSCRIPTION_ID is missing", async () => {
+		it("returns ignored without writing D1, logs warning, and skips processor when STRAVA_SUBSCRIPTION_ID is missing", async () => {
 			let processorCalled = false;
 			const webhookLogs: string[] = [];
 			const app = createApp({
@@ -321,13 +321,13 @@ describe("T2.8 — Strava Webhook receive endpoints (/webhooks/strava)", () => {
 			expect(await res.json()).toEqual({ status: "ignored" });
 			expect(processorCalled).toBe(false);
 
+			// Review S2: payload không ký → không ghi D1 khi chưa cấu hình subscription
 			const row = await env.DB.prepare(
 				"SELECT * FROM webhook_events WHERE object_id = ?1",
 			)
 				.bind(777_001)
 				.first<WebhookEventRow>();
-			expect(row?.status).toBe("ignored");
-			expect(row?.received_at).toBe(FIXED_NOW);
+			expect(row).toBeNull();
 
 			expect(webhookLogs).toHaveLength(1);
 			expect(JSON.parse(webhookLogs[0] ?? "{}")).toEqual({
@@ -340,7 +340,7 @@ describe("T2.8 — Strava Webhook receive endpoints (/webhooks/strava)", () => {
 			});
 		});
 
-		it("marks event as ignored and skips processor when payload subscription_id mismatches STRAVA_SUBSCRIPTION_ID", async () => {
+		it("returns ignored without writing D1 and skips processor when payload subscription_id mismatches STRAVA_SUBSCRIPTION_ID", async () => {
 			let processorCalled = false;
 			const webhookLogs: string[] = [];
 			const app = createApp({
@@ -372,12 +372,13 @@ describe("T2.8 — Strava Webhook receive endpoints (/webhooks/strava)", () => {
 			expect(await res.json()).toEqual({ status: "ignored" });
 			expect(processorCalled).toBe(false);
 
+			// Review S2: sai subscription_id → không ghi D1 (chặn spam tốn quota ghi)
 			const row = await env.DB.prepare(
 				"SELECT * FROM webhook_events WHERE object_id = ?1",
 			)
 				.bind(777_002)
 				.first<WebhookEventRow>();
-			expect(row?.status).toBe("ignored");
+			expect(row).toBeNull();
 
 			expect(webhookLogs).toHaveLength(1);
 			expect(JSON.parse(webhookLogs[0] ?? "{}")).toEqual({
@@ -553,6 +554,94 @@ describe("T2.8 — Strava Webhook receive endpoints (/webhooks/strava)", () => {
 				errorName: "Error",
 			});
 			expect(webhookLogs[1]).not.toContain("SimulatedBackgroundFailure");
+		});
+	});
+
+	describe("Secret callback path (/webhooks/strava/<secret>, review S1)", () => {
+		const PATH_SECRET = "s3cr3t-path-AbCdEfGhIjKlMnOp_123";
+
+		it("with STRAVA_WEBHOOK_PATH_SECRET: bare and wrong-secret paths return 404 and write nothing; correct path queues", async () => {
+			const processed: number[] = [];
+			const requestLogs: string[] = [];
+			const app = createApp({
+				nowSeconds: () => FIXED_NOW,
+				webhookLogSink: () => {},
+				requestLogSink: (line) => requestLogs.push(line),
+				processWebhookEvent: async (id) => {
+					processed.push(id);
+				},
+			});
+			const testEnv = buildTestEnv({ STRAVA_WEBHOOK_PATH_SECRET: PATH_SECRET });
+
+			const post = async (path: string, objectId: number) => {
+				const ctx = createExecutionContext();
+				const res = await app.fetch(
+					new Request(`${BASE_URL}${path}`, {
+						method: "POST",
+						headers: { "content-type": "application/json" },
+						body: JSON.stringify(makeWebhookPayload({ object_id: objectId })),
+					}),
+					testEnv,
+					ctx,
+				);
+				await waitOnExecutionContext(ctx);
+				return res;
+			};
+
+			const bare = await post("/webhooks/strava", 880_001);
+			expect(bare.status).toBe(404);
+			const wrong = await post(
+				"/webhooks/strava/wrong-secret-AbCdEfGhIjKlMnOp_12",
+				880_002,
+			);
+			expect(wrong.status).toBe(404);
+
+			const countAfterRejects = await env.DB.prepare(
+				"SELECT COUNT(*) AS cnt FROM webhook_events",
+			).first<{ cnt: number }>();
+			expect(countAfterRejects?.cnt).toBe(0);
+
+			const ok = await post(`/webhooks/strava/${PATH_SECRET}`, 880_003);
+			expect(ok.status).toBe(200);
+			expect(await ok.json()).toEqual({ status: "queued" });
+			expect(processed).toHaveLength(1);
+
+			// Secret trong path không bao giờ xuất hiện trong request log
+			expect(requestLogs.join(" ")).not.toContain(PATH_SECRET);
+			expect(requestLogs.join(" ")).toContain("/webhooks/strava/[REDACTED]");
+		});
+
+		it("with STRAVA_WEBHOOK_PATH_SECRET: GET verification only answers on the secret path", async () => {
+			const app = createApp();
+			const testEnv = buildTestEnv({ STRAVA_WEBHOOK_PATH_SECRET: PATH_SECRET });
+			const verify = async (path: string) => {
+				const url = new URL(`${BASE_URL}${path}`);
+				url.searchParams.set("hub.mode", "subscribe");
+				url.searchParams.set("hub.verify_token", VERIFY_TOKEN);
+				url.searchParams.set("hub.challenge", "abc123");
+				return app.fetch(new Request(url), testEnv, createExecutionContext());
+			};
+
+			expect((await verify("/webhooks/strava")).status).toBe(404);
+			const ok = await verify(`/webhooks/strava/${PATH_SECRET}`);
+			expect(ok.status).toBe(200);
+			expect(await ok.json()).toEqual({ "hub.challenge": "abc123" });
+		});
+
+		it("without STRAVA_WEBHOOK_PATH_SECRET: any /webhooks/strava/<x> path returns 404", async () => {
+			const app = createApp({ processWebhookEvent: async () => {} });
+			const ctx = createExecutionContext();
+			const res = await app.fetch(
+				new Request(`${BASE_URL}/webhooks/strava/${PATH_SECRET}`, {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify(makeWebhookPayload({ object_id: 880_010 })),
+				}),
+				buildTestEnv(),
+				ctx,
+			);
+			await waitOnExecutionContext(ctx);
+			expect(res.status).toBe(404);
 		});
 	});
 });

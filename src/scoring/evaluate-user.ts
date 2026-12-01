@@ -28,12 +28,15 @@ export interface EvaluateUserResult {
 	readonly skipped: EvaluateSkipReason | null;
 	/** Số câu lệnh SQL trong `db.batch` đã chạy (phục vụ theo dõi quota ghi D1). */
 	readonly batchStatements: number;
+	/** Số dòng D1 thực sự ghi (`meta.rows_written`) — đơn vị tính quota của D1. */
+	readonly rowsWritten: number;
 	readonly output: EvaluateOutput | null;
 }
 
 export interface EvaluateUserAllEventsResult {
 	readonly evaluatedEventIds: number[];
 	readonly totalBatchStatements: number;
+	readonly totalRowsWritten: number;
 	readonly perEvent: EvaluateUserResult[];
 }
 
@@ -59,6 +62,16 @@ interface ParticipantScoringRow {
 interface ExistingOverrideRow {
 	activity_id: number;
 	override_status: OverrideStatus;
+}
+
+function sumRowsWritten(results: readonly D1Result[]): number {
+	let total = 0;
+	for (const r of results) {
+		const written = (r.meta as { rows_written?: number } | undefined)
+			?.rows_written;
+		total += typeof written === "number" ? written : 0;
+	}
+	return total;
 }
 
 // 7 hàng × 13 biến bind = 91 ≤ giới hạn 100 biến bind của Cloudflare D1.
@@ -130,7 +143,19 @@ export function prepareUpsertActivityResults(
 					   counted_km   = excluded.counted_km,
 					   multiplier   = excluded.multiplier,
 					   points_km    = excluded.points_km,
-					   evaluated_at = excluded.evaluated_at`,
+					   evaluated_at = excluded.evaluated_at
+					 -- Chỉ ghi khi kết quả thực sự đổi: D1 tính quota theo DÒNG ghi, chấm lại không đổi gì
+					 -- thì 0 dòng (review P1). Hệ quả: evaluated_at = lần cuối kết quả thay đổi.
+					 WHERE activity_results.user_id      IS NOT excluded.user_id
+					    OR activity_results.auto_status  IS NOT excluded.auto_status
+					    OR activity_results.reasons_json IS NOT excluded.reasons_json
+					    OR activity_results.risk_score   IS NOT excluded.risk_score
+					    OR activity_results.final_status IS NOT COALESCE(activity_results.override_status, excluded.final_status)
+					    OR activity_results.local_date   IS NOT excluded.local_date
+					    OR activity_results.distance_km  IS NOT excluded.distance_km
+					    OR activity_results.counted_km   IS NOT excluded.counted_km
+					    OR activity_results.multiplier   IS NOT excluded.multiplier
+					    OR activity_results.points_km    IS NOT excluded.points_km`,
 				)
 				.bind(...bindArgs),
 		);
@@ -262,6 +287,7 @@ export async function evaluateUser(
 			userId,
 			skipped: "event_not_found",
 			batchStatements: 0,
+			rowsWritten: 0,
 			output: null,
 		};
 	}
@@ -272,6 +298,7 @@ export async function evaluateUser(
 			userId,
 			skipped: "finalized",
 			batchStatements: 0,
+			rowsWritten: 0,
 			output: null,
 		};
 	}
@@ -282,6 +309,7 @@ export async function evaluateUser(
 			userId,
 			skipped: "event_blocked",
 			batchStatements: 0,
+			rowsWritten: 0,
 			output: null,
 		};
 	}
@@ -336,13 +364,14 @@ export async function evaluateUser(
 				)
 				.bind(eventId, userId),
 		];
-		await db.batch(deleteBatch);
+		const deleteResults = await db.batch(deleteBatch);
 
 		return {
 			eventId,
 			userId,
 			skipped: null,
 			batchStatements: deleteBatch.length,
+			rowsWritten: sumRowsWritten(deleteResults),
 			output: emptyOutput,
 		};
 	}
@@ -413,6 +442,7 @@ export async function evaluateUser(
 			userId,
 			skipped: null,
 			batchStatements: 0,
+			rowsWritten: 0,
 			output,
 		};
 	}
@@ -441,13 +471,14 @@ export async function evaluateUser(
 		}),
 	];
 
-	await db.batch(batchStatements);
+	const batchResults = await db.batch(batchStatements);
 
 	return {
 		eventId,
 		userId,
 		skipped: null,
 		batchStatements: batchStatements.length,
+		rowsWritten: sumRowsWritten(batchResults),
 		output,
 	};
 }
@@ -476,11 +507,13 @@ export async function evaluateUserAllEvents(
 
 	const perEvent: EvaluateUserResult[] = [];
 	let totalBatchStatements = 0;
+	let totalRowsWritten = 0;
 
 	for (const row of eventRows) {
 		const res = await evaluateUser(db, row.id, userId, now);
 		perEvent.push(res);
 		totalBatchStatements += res.batchStatements;
+		totalRowsWritten += res.rowsWritten;
 	}
 
 	return {
@@ -488,6 +521,7 @@ export async function evaluateUserAllEvents(
 			.filter((r) => r.skipped === null)
 			.map((r) => r.eventId),
 		totalBatchStatements,
+		totalRowsWritten,
 		perEvent,
 	};
 }

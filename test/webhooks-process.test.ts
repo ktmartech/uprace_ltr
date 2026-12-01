@@ -816,4 +816,53 @@ describe("T2.9 — Strava Webhook background processing (src/webhooks/process.ts
 		expect(stats?.valid_days).toBe(1);
 		expect(stats?.valid_activities).toBe(1);
 	});
+
+	it("8) lease (review B1): a webhook held by another worker returns 'locked' without calling Strava; an expired lease is reclaimed and released on completion", async () => {
+		const { athleteId } = await seedConnectedParticipant();
+		const activityId = seq + 901;
+		let fetchCount = 0;
+		const stravaFetch: typeof fetch = async () => {
+			fetchCount += 1;
+			return Response.json({
+				...WATCH_RUN_DETAIL,
+				id: activityId,
+				athlete: { id: athleteId, resource_state: 1 },
+			});
+		};
+
+		const whId = await insertWebhookRow({
+			objectType: "activity",
+			objectId: activityId,
+			aspectType: "create",
+			ownerId: athleteId,
+		});
+		// Mô phỏng waitUntil khác đang giữ lease tới NOW + 60
+		await env.DB.prepare(
+			"UPDATE webhook_events SET locked_until = ?1 WHERE id = ?2",
+		)
+			.bind(NOW + 60, whId)
+			.run();
+
+		const blocked = await processWebhookEvent(whId, buildTestEnv(), {
+			stravaFetch,
+			now: () => NOW,
+		});
+		expect(blocked.outcome).toBe("locked");
+		expect(fetchCount).toBe(0);
+
+		// Lease hết hạn (isolate cũ chết giữa chừng) → tiến trình mới nhận lại được
+		const reclaimed = await processWebhookEvent(whId, buildTestEnv(), {
+			stravaFetch,
+			now: () => NOW + 61,
+		});
+		expect(reclaimed.outcome).toBe("synced");
+		expect(fetchCount).toBe(1);
+
+		const row = await env.DB.prepare(
+			"SELECT status, locked_until FROM webhook_events WHERE id = ?1",
+		)
+			.bind(whId)
+			.first<{ status: string; locked_until: number | null }>();
+		expect(row).toEqual({ status: "done", locked_until: null });
+	});
 });

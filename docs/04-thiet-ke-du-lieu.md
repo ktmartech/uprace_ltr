@@ -103,8 +103,14 @@ ON CONFLICT (event_id, activity_id) DO UPDATE SET
   counted_km = excluded.counted_km,
   multiplier = excluded.multiplier,
   points_km = excluded.points_km,
-  evaluated_at = excluded.evaluated_at;
+  evaluated_at = excluded.evaluated_at
+WHERE activity_results.auto_status IS NOT excluded.auto_status
+   OR activity_results.reasons_json IS NOT excluded.reasons_json
+   OR ... -- mọi cột kết quả còn lại (xem src/scoring/evaluate-user.ts)
+;
 ```
+
+> Mệnh đề `WHERE` của `DO UPDATE` làm lần chấm lại không đổi gì ghi **0 dòng** (D1 tính quota theo dòng ghi, kể cả dòng index). Hệ quả: `evaluated_at` = lần cuối kết quả **thay đổi**, không phải lần cuối chấm; `user_event_stats.updated_at` vẫn cập nhật mỗi lần chấm và được cron đêm dùng để ưu tiên VĐV lâu chưa chấm.
 
 > Lưu ý: khi override tồn tại, `counted_km/points_km` cũng phải tính theo `final_status`. Rule engine nhận override làm đầu vào (xem [06](06-rule-engine.md)), nên giá trị ghi xuống đã đúng.
 
@@ -114,6 +120,6 @@ ON CONFLICT (event_id, activity_id) DO UPDATE SET
 |------|-------------------------------|
 | activities | ~4.500 (~2 KB/dòng có splits) ≈ 9 MB |
 | activity_results | ~4.500 |
-| webhook_events | ~6.000 (dọn bản `done` > 30 ngày bằng cron) |
+| webhook_events | ~6.000 (cron đêm xoá `done`/`ignored`/`failed` hết lượt thử cũ hơn 30 ngày) |
 
 D1 Free: 500 MB/DB, 5 GB/tài khoản → dư nhiều năm.
