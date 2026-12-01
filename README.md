@@ -32,14 +32,14 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
 
 Các khoá bắt buộc trong `.dev.vars`:
 
-| Biến                   | Mô tả                                                                 |
-| ---------------------- | --------------------------------------------------------------------- |
-| `STRAVA_CLIENT_ID`     | Client ID của app Strava **dev** (không dùng app prod `302438`)       |
-| `STRAVA_CLIENT_SECRET` | Client Secret của app Strava dev                                      |
-| `STRAVA_VERIFY_TOKEN`  | Chuỗi ngẫu nhiên xác thực webhook Strava                              |
-| `SESSION_SECRET`       | Khoá bí mật cho phiên đăng nhập                                       |
-| `TOKEN_ENC_KEY`        | Khoá AES-GCM **base64 đúng 32 byte**                                  |
-| `ATHLETE_HASH_KEY`     | Khoá HMAC athlete id, **base64 đúng 32 byte**, khác `TOKEN_ENC_KEY`   |
+| Biến                   | Mô tả                                                               |
+| ---------------------- | ------------------------------------------------------------------- |
+| `STRAVA_CLIENT_ID`     | Client ID của app Strava **dev** (không dùng app prod `302438`)     |
+| `STRAVA_CLIENT_SECRET` | Client Secret của app Strava dev                                    |
+| `STRAVA_VERIFY_TOKEN`  | Chuỗi ngẫu nhiên xác thực webhook Strava                            |
+| `SESSION_SECRET`       | Khoá bí mật cho phiên đăng nhập                                     |
+| `TOKEN_ENC_KEY`        | Khoá AES-GCM **base64 đúng 32 byte**                                |
+| `ATHLETE_HASH_KEY`     | Khoá HMAC athlete id, **base64 đúng 32 byte**, khác `TOKEN_ENC_KEY` |
 
 Tuỳ chọn: `ADMIN_ATHLETE_IDS`, `COOKIE_SECURE`, `STRAVA_SUBSCRIPTION_ID`, `STRAVA_WEBHOOK_PATH_SECRET` (để trống ở local thì webhook nhận ở `/webhooks/strava`).
 
