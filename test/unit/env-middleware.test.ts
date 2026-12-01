@@ -1,7 +1,13 @@
 import { env } from "cloudflare:test";
 import { envSchema } from "@shared/env";
+import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type Env, resetEnvValidationCacheForTests } from "../../src/env";
+import {
+	type Env,
+	envConfigMiddleware,
+	resetEnvValidationCacheForTests,
+	validateEnvOnce,
+} from "../../src/env";
 import { app } from "../../src/index";
 
 function createTestEnv(
@@ -20,7 +26,86 @@ function createTestEnv(
 	} as Env;
 }
 
-describe("envConfigMiddleware & isolate cache (unit)", () => {
+describe("validateEnvOnce (unit)", () => {
+	beforeEach(() => {
+		resetEnvValidationCacheForTests();
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it.each([
+		["null", null],
+		["undefined", undefined],
+		["primitive string", "env"],
+		["number", 42],
+	])(
+		"rejects non-object rawEnv (%s) with invalidKeys=['env']",
+		(_label, raw) => {
+			expect(validateEnvOnce(raw)).toEqual({
+				ok: false,
+				invalidKeys: ["env"],
+			});
+		},
+	);
+
+	it.each([
+		["undefined DB", undefined],
+		["null DB", null],
+		["empty object without prepare()", {}],
+		["prepare is not a function", { prepare: "invalid" }],
+	])("rejects invalid D1 DB binding (%s)", (_label, badDb) => {
+		const result = validateEnvOnce(createTestEnv({ DB: badDb }));
+		expect(result).toEqual({
+			ok: false,
+			invalidKeys: ["DB"],
+		});
+	});
+
+	it("returns deduplicated, sorted invalidKeys when multiple bindings fail simultaneously", () => {
+		const result = validateEnvOnce(
+			createTestEnv({
+				DB: null,
+				TOKEN_ENC_KEY: "short",
+				STRAVA_CLIENT_ID: "",
+				DEFAULT_TZ: "Invalid/Zone",
+			}),
+		);
+
+		expect(result).toEqual({
+			ok: false,
+			invalidKeys: ["DB", "DEFAULT_TZ", "STRAVA_CLIENT_ID", "TOKEN_ENC_KEY"],
+		});
+	});
+
+	it("re-parses when any tracked env binding changes and does not cache failures", () => {
+		const spy = vi.spyOn(envSchema, "safeParse");
+		const baseEnv = createTestEnv();
+
+		// 1. Failed call must not populate cache
+		expect(validateEnvOnce(createTestEnv({ SESSION_SECRET: "" })).ok).toBe(
+			false,
+		);
+		expect(spy).toHaveBeenCalledTimes(1);
+
+		// 2. Valid call parses and caches
+		expect(validateEnvOnce(baseEnv).ok).toBe(true);
+		expect(spy).toHaveBeenCalledTimes(2);
+
+		// 3. Identical snapshot hits isolate cache (no new safeParse call)
+		expect(validateEnvOnce({ ...baseEnv }).ok).toBe(true);
+		expect(spy).toHaveBeenCalledTimes(2);
+
+		// 4. Changing an optional or required binding invalidates snapshot cache
+		expect(validateEnvOnce({ ...baseEnv, ADMIN_ATHLETE_IDS: "42" }).ok).toBe(
+			true,
+		);
+		expect(spy).toHaveBeenCalledTimes(3);
+	});
+});
+
+describe("envConfigMiddleware (unit)", () => {
 	beforeEach(() => {
 		resetEnvValidationCacheForTests();
 	});
@@ -45,6 +130,33 @@ describe("envConfigMiddleware & isolate cache (unit)", () => {
 		expect(res2.status).toBe(200);
 		expect(res3.status).toBe(200);
 		expect(spy).toHaveBeenCalledTimes(1);
+	});
+
+	it("short-circuits downstream handlers (fail-closed) when config is invalid", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const downstreamSpy = vi.fn();
+
+		const isolatedApp = new Hono<{ Bindings: Env }>();
+		isolatedApp.use("*", envConfigMiddleware);
+		isolatedApp.post("/webhooks/strava", (c) => {
+			downstreamSpy();
+			return c.json({ ok: true });
+		});
+
+		const res = await isolatedApp.request(
+			"/webhooks/strava",
+			{ method: "POST" },
+			createTestEnv({ STRAVA_VERIFY_TOKEN: "" }),
+		);
+
+		expect(res.status).toBe(500);
+		expect(downstreamSpy).not.toHaveBeenCalled();
+		expect(await res.json()).toEqual({
+			error: {
+				code: "CONFIG_ERROR",
+				message: "Invalid or missing server configuration: STRAVA_VERIFY_TOKEN",
+			},
+		});
 	});
 
 	it("returns 500 CONFIG_ERROR when a required secret is missing", async () => {

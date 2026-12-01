@@ -41,6 +41,15 @@ function isValidIanaTimeZone(tz: string): boolean {
 	}
 }
 
+function isValidHttpUrl(raw: string): boolean {
+	try {
+		const { protocol } = new URL(raw);
+		return protocol === "http:" || protocol === "https:";
+	} catch {
+		return false;
+	}
+}
+
 const nonEmptySecret = z
 	.string({ error: "Required string" })
 	.trim()
@@ -72,7 +81,8 @@ export const envSchema = z.object({
 	APP_URL: z
 		.string({ error: "Required URL" })
 		.trim()
-		.url({ error: "Must be a valid URL" }),
+		.min(1, { error: "Must not be empty" })
+		.refine(isValidHttpUrl, { error: "Must be a valid http or https URL" }),
 	DEFAULT_TZ: z
 		.string({ error: "Required timezone" })
 		.trim()
