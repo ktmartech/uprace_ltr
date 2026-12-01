@@ -90,6 +90,8 @@ GET /webhooks/strava?hub.mode=subscribe&hub.challenge=XYZ&hub.verify_token=...
 | athlete/update với `updates.authorized = "false"` | Huỷ kết nối: xoá token, xoá hoạt động, `status='revoked'`, chấm lại các sự kiện liên quan |
 
 - Trả 200 ngay; Strava retry tối đa 3 lần nếu không nhận 200 trong 2 giây.
+- `subscription_id` phải khớp biến `STRAVA_SUBSCRIPTION_ID`; khác/thiếu → `ignored` (vẫn 200). Hoạt động ngoài cửa sổ mọi sự kiện user tham gia → `ignored` (không lưu).
+- Huỷ kết nối (`authorized=false`) xử lý ngay từ Sprint 2 (không chờ Sprint 4) vì từ Sprint 2 hệ thống bắt đầu lưu hoạt động — [18 §8](18-roadmap-buoc-2-du-lieu-va-luat.md).
 - Webhook **không chứa dữ liệu hoạt động**, chỉ id → luôn gọi API.
 - Lưu ý: chỉnh sửa trên Strava như đổi khoảng cách thủ công/crop sẽ phát `update`.
 
@@ -131,6 +133,8 @@ for page in 1..:
   GET /athlete/activities?after={event.start_at}&before={min(now, event.end_at)}&per_page=100&page={page}
   upsert tóm tắt; với hoạt động có môn hợp lệ → GET chi tiết (lấy splits)
 ```
+
+`first_seen_at` của hoạt động tìm thấy bằng backfill = `start_at + elapsed_time_s` để không bị `LATE_SYNC` (chốt 2026-12-01). Chỉ lưu hoạt động trong cửa sổ sự kiện user tham gia.
 
 100 người × ~30 hoạt động = 3.000 call chi tiết → **vượt 2.000/ngày** nếu tất cả cùng tham gia giữa giải. Giải pháp: chỉ fetch chi tiết khi luật cần splits (`split_check.enabled`), hoặc rải backfill qua nhiều chu kỳ cron; khuyến khích mọi người kết nối **trước** ngày khai mạc.
 

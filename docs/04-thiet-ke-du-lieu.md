@@ -26,6 +26,9 @@ erDiagram
 3. **`user_event_stats` là bảng tổng hợp** ghi lại sau mỗi lần chấm một VĐV. BXH chỉ đọc bảng này (100 dòng) → rẻ và nhanh.
 4. **Thời gian:** lưu UTC epoch; `local_date` tính một lần lúc chấm theo `events.timezone`.
 5. **Xoá mềm** hoạt động (`deleted_at`) để audit; khi user revoke thì xoá cứng theo yêu cầu Strava.
+6. **Chỉ lưu hoạt động cần chấm** *(chốt 2026-12-01, [18 §8](18-roadmap-buoc-2-du-lieu-va-luat.md))*: `start_at` nằm trong cửa sổ của sự kiện chưa `finalized` mà user tham gia; không lưu toàn bộ lịch sử Strava.
+7. **`first_seen_at`** *(chốt 2026-12-01)*: webhook = `min(event_time, lần đầu thấy)`; backfill khi kết nối lần đầu/khi tham gia = `start_at + elapsed_time_s` (không `LATE_SYNC` oan); đối soát định kỳ = `now`.
+8. **`activity_results.risk_score`** (migration `0002_activity_risk.sql`, Sprint 2): điểm rủi ro [09 §6](09-chong-gian-lan-va-truong-du-lieu.md), dùng sắp hàng chờ duyệt.
 
 ## 3. Truy vấn mẫu
 

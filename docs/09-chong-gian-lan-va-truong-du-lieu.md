@@ -66,7 +66,8 @@ Ngân sách: 100 VĐV × ~1,5 hoạt động/ngày ≈ 150 hoạt động. Detai
 
 - **Mặc định:** gọi streams cho mọi hoạt động *sắp được tính* (qua luật cứng), vì đây là hàng rào chính.
 - **Khi sát quota** (> 80% dùng): chỉ gọi streams nếu điểm rủi ro từ dữ liệu detail ≥ 15, hoặc VĐV nằm trong top 20 BXH, hoặc hoạt động dài hơn 15 km.
-- Backfill khi mới kết nối: gọi streams chậm dần qua cron, trạng thái tạm `pending_checks` (hoạt động được tính tạm và có thể bị rút lại, nên hiển thị rõ cho VĐV).
+- Backfill khi mới kết nối: gọi streams chậm dần qua cron; trong lúc chờ, hoạt động mang mã thông tin `PENDING_CHECKS` trong `reasons_json` (không thêm giá trị `auto_status` mới — được tính tạm và có thể bị rút lại, nên hiển thị rõ cho VĐV).
+- **Mặc định `fetch_streams: "off"` trên prod** cho tới khi rà xong điều khoản Strava về lưu chỉ số dẫn xuất (§9). Khi tắt: `SPEED_IMPOSSIBLE` dùng `max_speed` (> 12 m/s) từ detail; `COPIED_ROUTE` chỉ có `polyline_hash` → `review`, không loại (chốt 2026-12-01).
 
 ## 5. Luật cứng (loại ngay)
 
@@ -176,7 +177,7 @@ Chạy khi chấm lại toàn bộ hoạt động của VĐV:
 ```jsonc
 "anti_cheat": {
   "enabled": true,
-  "fetch_streams": "always",              // always | on_risk
+  "fetch_streams": "off",                 // always | on_risk | off (mặc định off tới khi rà điều khoản, xem §4)
   "hard": {
     "reject_gear_prefix": ["b"],
     "reject_device_watts": true,
