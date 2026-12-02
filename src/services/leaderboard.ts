@@ -207,11 +207,26 @@ function sumRowsRead(results: readonly D1Result[]): number {
  *   ?8 = self_only_user_id (INTEGER | NULL)
  */
 export const INDIVIDUAL_LEADERBOARD_SQL = `
-WITH ranked AS (
+WITH active_blocks AS MATERIALIZED (
+	SELECT ub.user_id
+	FROM user_blocks ub
+	WHERE ?3 = 0
+		AND ub.event_id = ?1
+		AND ub.status = 'active'
+		AND (ub.expires_at IS NULL OR ub.expires_at > ?2)
+	UNION
+	SELECT ub.user_id
+	FROM user_blocks ub
+	WHERE ?3 = 0
+		AND ub.event_id IS NULL
+		AND ub.status = 'active'
+		AND (ub.expires_at IS NULL OR ub.expires_at > ?2)
+),
+ranked AS (
 	SELECT
-		CASE WHEN ues.blocked = 0 THEN
+		CASE WHEN ues.blocked = 0 AND ab.user_id IS NULL THEN
 			RANK() OVER (
-				PARTITION BY ues.blocked
+				PARTITION BY CASE WHEN ues.blocked = 1 OR ab.user_id IS NOT NULL THEN 1 ELSE 0 END
 				ORDER BY
 					ROUND(ues.points_km, 3) DESC,
 					ues.valid_days DESC,
@@ -230,15 +245,16 @@ WITH ranked AS (
 		ues.valid_days,
 		ues.finished,
 		ues.reached_at,
-		CASE WHEN ues.blocked = 1 THEN 1 ELSE 0 END AS is_blocked
+		CASE WHEN ues.blocked = 1 OR ab.user_id IS NOT NULL THEN 1 ELSE 0 END AS is_blocked
 	FROM user_event_stats ues INDEXED BY idx_stats_rank
 	JOIN users u ON u.id = ues.user_id
 	LEFT JOIN teams t ON t.id = ues.team_id AND t.event_id = ues.event_id
+	LEFT JOIN active_blocks ab ON ab.user_id = ues.user_id
 	WHERE ues.event_id = ?1
 		AND (?3 = 1 OR (u.status != 'revoked' AND u.strava_athlete_hash IS NULL))
 		AND (?4 IS NULL OR u.sex = ?4)
 		AND (?5 IS NULL OR t.id = ?5)
-		AND (?7 = 0 OR ues.blocked = 0)
+		AND (?7 = 0 OR (ues.blocked = 0 AND ab.user_id IS NULL))
 )
 SELECT
 	r.rank,
@@ -271,12 +287,29 @@ ORDER BY r.is_blocked ASC, r.rank ASC, r.user_id ASC
 `;
 
 const EVENT_TOTAL_POINTS_SQL = `
+WITH active_blocks AS MATERIALIZED (
+	SELECT ub.user_id
+	FROM user_blocks ub
+	WHERE ?2 = 0
+		AND ub.event_id = ?1
+		AND ub.status = 'active'
+		AND (ub.expires_at IS NULL OR ub.expires_at > ?3)
+	UNION
+	SELECT ub.user_id
+	FROM user_blocks ub
+	WHERE ?2 = 0
+		AND ub.event_id IS NULL
+		AND ub.status = 'active'
+		AND (ub.expires_at IS NULL OR ub.expires_at > ?3)
+)
 SELECT ROUND(COALESCE(SUM(ROUND(ues.points_km, 3)), 0), 3) AS total_km_event
 FROM user_event_stats ues INDEXED BY idx_stats_rank
 JOIN users u ON u.id = ues.user_id
+LEFT JOIN active_blocks ab ON ab.user_id = ues.user_id
 WHERE ues.event_id = ?1
 	AND (?2 = 1 OR (u.status != 'revoked' AND u.strava_athlete_hash IS NULL))
 	AND ues.blocked = 0
+	AND ab.user_id IS NULL
 `;
 
 /**
@@ -328,7 +361,7 @@ FROM (
 			WHEN ep.user_id IS NULL OR u.id IS NULL THEN 0
 			WHEN ?3 = 0 AND (u.status = 'revoked' OR u.strava_athlete_hash IS NOT NULL) THEN 0
 			WHEN COALESCE(ues.blocked, 0) = 1 THEN 0
-			WHEN ues.user_id IS NULL AND ?3 = 0 AND ab.user_id IS NOT NULL THEN 0
+			WHEN ?3 = 0 AND ab.user_id IS NOT NULL THEN 0
 			ELSE 1
 		END AS is_eligible
 	FROM teams t
@@ -336,7 +369,7 @@ FROM (
 	LEFT JOIN event_participants ep ON ep.event_id = t.event_id AND ep.team_id = t.id
 	LEFT JOIN users u ON u.id = ep.user_id
 	LEFT JOIN user_event_stats ues ON ues.event_id = ep.event_id AND ues.user_id = ep.user_id
-	LEFT JOIN active_blocks ab ON ues.user_id IS NULL AND ab.user_id = ep.user_id
+	LEFT JOIN active_blocks ab ON ab.user_id = ep.user_id
 	WHERE t.event_id = ?1
 ) m
 GROUP BY m.team_id
@@ -993,7 +1026,7 @@ export async function queryIndividualLeaderboardD1(
 	if (hasRowFilters) {
 		const totalStmt = db
 			.prepare(EVENT_TOTAL_POINTS_SQL)
-			.bind(event.id, isFinalized);
+			.bind(event.id, isFinalized, now);
 		const [indRes, totalRes] = await db.batch([indStmt, totalStmt]);
 		options.onQueryMeta?.({
 			rowsRead: sumRowsRead(
@@ -1054,7 +1087,7 @@ export async function queryTeamLeaderboardD1(
 	if (visibility === "self_only" && options.viewer?.role !== "admin") {
 		const totalRes = await db
 			.prepare(EVENT_TOTAL_POINTS_SQL)
-			.bind(event.id, isFinalized)
+			.bind(event.id, isFinalized, now)
 			.all<{ total_km_event: number }>();
 		options.onQueryMeta?.({ rowsRead: sumRowsRead([totalRes]) });
 		const totalKmEvent = roundKm(
@@ -1077,7 +1110,7 @@ export async function queryTeamLeaderboardD1(
 		.bind(event.id, now, isFinalized);
 	const totalStmt = db
 		.prepare(EVENT_TOTAL_POINTS_SQL)
-		.bind(event.id, isFinalized);
+		.bind(event.id, isFinalized, now);
 
 	const [teamRes, totalRes] = await db.batch([teamStmt, totalStmt]);
 	options.onQueryMeta?.({

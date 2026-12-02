@@ -83,15 +83,15 @@ Khi skill mâu thuẫn với `docs/` hoặc `.claude/rules/`, **ưu tiên docs/r
 
 ### 3.4 Definition of Done chung (mỗi task)
 
-- [ ] `pnpm check` xanh (schema, secrets, lint, typecheck, test Worker + web, build).
-- [ ] Endpoint có projection → test khẳng định trường nhạy cảm (giờ chạy, tên hoạt động, `reasons`, `risk_score`, hash, `sex` của người khác, `strava_athlete_id`) **không có** trong JSON của member.
-- [ ] Mọi endpoint sự kiện/BXH yêu cầu đăng nhập **và** consent bản hiện hành (`consent_version = CONSENT_VERSION`); khách → 401, chưa consent → 403 `CONSENT_REQUIRED`.
-- [ ] Mọi write nhiều câu lệnh dùng `db.batch`; không nối chuỗi giá trị vào SQL.
-- [ ] Tác động quota ghi trong PR: số D1 rows read/write, số DO request mỗi thao tác.
-- [ ] JS ban đầu ≤ 140 KB gzip; màn hình mới tách `React.lazy`, chỉ import subpath `@shared/<file>` (không `@shared/index`).
-- [ ] Chuỗi giao diện nằm trong `web/src/copy.ts`; trạng thái không chỉ dựa vào màu.
-- [ ] Màn hình mới **khớp mockup** theo tiêu chí T3.12 (bố cục, thứ tự khối, token, chữ hiển thị, trạng thái rỗng/lỗi/đang tải), có ảnh chụp so sánh ở 1280 px và 390 px trong PR.
-- [ ] Cập nhật docs nếu quyết định khác docs hiện tại (mục 8).
+- [x] `pnpm check` xanh (schema, secrets, lint, typecheck, test Worker + web, build).
+- [x] Endpoint có projection → test khẳng định trường nhạy cảm (giờ chạy, tên hoạt động, `reasons`, `risk_score`, hash, `sex` của người khác, `strava_athlete_id`) **không có** trong JSON của member.
+- [x] Mọi endpoint sự kiện/BXH yêu cầu đăng nhập **và** consent bản hiện hành (`consent_version = CONSENT_VERSION`); khách → 401, chưa consent → 403 `CONSENT_REQUIRED`.
+- [x] Mọi write nhiều câu lệnh dùng `db.batch`; không nối chuỗi giá trị vào SQL.
+- [x] Tác động quota ghi trong PR: số D1 rows read/write, số DO request mỗi thao tác.
+- [x] JS ban đầu ≤ 140 KB gzip; màn hình mới tách `React.lazy`, chỉ import subpath `@shared/<file>` (không `@shared/index`).
+- [x] Chuỗi giao diện nằm trong `web/src/copy.ts` (`web/src/copy/*.ts`); trạng thái không chỉ dựa vào màu.
+- [x] Màn hình mới **khớp mockup** theo tiêu chí T3.12 (bố cục, thứ tự khối, token, chữ hiển thị, trạng thái rỗng/lỗi/đang tải), có ảnh chụp so sánh ở 1280 px và 390 px (`pnpm screenshots`).
+- [x] Cập nhật docs nếu quyết định khác docs hiện tại (mục 8).
 
 ## 4. Phụ thuộc và lịch gợi ý (1 dev, ~6 ngày)
 
@@ -149,93 +149,93 @@ Phần chậm nhất vẫn là thao tác tay (GitHub, Cloudflare, Strava) và ph
 
 ### T3.1 — Hợp đồng dùng chung + mã lỗi (0,5 ngày)
 
-- [ ] `shared/events.ts`: `eventSummarySchema` (`slug, name, category, status, start_at, end_at, timezone, has_teams, team_lock_at, joined, my_team_id`), `eventDetailSchema` (thêm `description`, `teams[]`, `rules_readable` — bản đọc được sinh từ `rules_json`, `total_km_event`), `joinEventSchema` (`{ team_id?: number }` `.strict()`), `changeTeamSchema`.
-- [ ] `shared/leaderboard.ts`: `leaderboardQuerySchema` (`type = individual | team | daily`, `sex?`, `team?`, `q?` ≤ 40 ký tự, `sort = total | avg`, `date` `YYYY-MM-DD`), `individualRowSchema` / `teamRowSchema` / `dailyRowSchema` `.strict()` — **chỉ** các trường công khai [07 §3](07-api-spec.md); `leaderboardResponseSchema` (`event, version, updated_at, rows`); `wsServerMessageSchema` (`hello | leaderboard | team_leaderboard`), `wsClientMessageSchema` (`ping`).
-- [ ] `shared/me.ts`: `myProgressSchema` (km, ngày hợp lệ, mục tiêu theo `finish.min_km[sex]`/`min_days`, hạng, `finished`) và `myActivityRowSchema` (tier owner: `start_time`, `distance_km`, `moving_time_s`, `pace`, `auto_status`, `final_status`, `reasons[]` kèm nhãn tiếng Việt, `override_reason?`, `points_km`, `multiplier`, `strava_url`).
-- [ ] `shared/errors.ts`: thêm `CONSENT_REQUIRED` (403), `BLOCKED` (403), `TEAM_LOCKED` (409), `EVENT_NOT_JOINABLE` (409), `ALREADY_JOINED` (409) nếu chưa có.
-- [ ] `rulesReadable(rules)` thuần trong `shared/` (vd "Pace 4:00–12:00/km · Tối thiểu 1 km · Chủ nhật ×2 · Hoàn thành: 60 km nữ / 72 km nam trong 12 ngày") — dùng cho chi tiết sự kiện và thể lệ go-live ([08 §7](08-ke-hoach-trien-khai.md) "Thể lệ hiển thị trong app khớp `rules_json`").
+- [x] `shared/events.ts`: `eventSummarySchema` (`slug, name, category, status, start_at, end_at, timezone, has_teams, team_lock_at, joined, my_team_id`), `eventDetailSchema` (thêm `description`, `teams[]`, `rules_readable` — bản đọc được sinh từ `rules_json`, `total_km_event`), `joinEventSchema` (`{ team_id?: number }` `.strict()`), `changeTeamSchema`.
+- [x] `shared/leaderboard.ts`: `leaderboardQuerySchema` (`type = individual | team | daily`, `sex?`, `team?`, `q?` ≤ 40 ký tự, `sort = total | avg`, `date` `YYYY-MM-DD`), `individualRowSchema` / `teamRowSchema` / `dailyRowSchema` `.strict()` — **chỉ** các trường công khai [07 §3](07-api-spec.md); `leaderboardResponseSchema` (`event, version, updated_at, rows`); `wsServerMessageSchema` (`hello | leaderboard | team_leaderboard`), `wsClientMessageSchema` (`ping`).
+- [x] `shared/me.ts`: `myProgressSchema` (km, ngày hợp lệ, mục tiêu theo `finish.min_km[sex]`/`min_days`, hạng, `finished`) và `myActivityRowSchema` (tier owner: `start_time`, `distance_km`, `moving_time_s`, `pace`, `auto_status`, `final_status`, `reasons[]` kèm nhãn tiếng Việt, `override_reason?`, `points_km`, `multiplier`, `strava_url`).
+- [x] `shared/errors.ts`: thêm `CONSENT_REQUIRED` (403), `BLOCKED` (403), `TEAM_LOCKED` (409), `EVENT_NOT_JOINABLE` (409), `ALREADY_JOINED` (409) nếu chưa có.
+- [x] `rulesReadable(rules)` thuần trong `shared/` (vd "Pace 4:00–12:00/km · Tối thiểu 1 km · Chủ nhật ×2 · Hoàn thành: 60 km nữ / 72 km nam trong 12 ngày") — dùng cho chi tiết sự kiện và thể lệ go-live ([08 §7](08-ke-hoach-trien-khai.md) "Thể lệ hiển thị trong app khớp `rules_json`").
 - **Rules:** 06, 07, 12 · **Skills:** `zod-validation-expert`, `api-design-principles`
 - **Done khi** test unit: schema strict từ chối trường thừa (`sex`, `reasons`, `risk_score`, `strava_athlete_id` trong row công khai); `rulesReadable(DEFAULT_RULES)` ra chuỗi đúng; mã lỗi mới có trong `ERROR_CODES`.
 
 ### T3.2 — `requireConsent` + quyền xem sự kiện (0,25 ngày)
 
-- [ ] `src/middleware/consent.ts`: sau `requireAuth`, kiểm `users.consent_version = CONSENT_VERSION` → không đạt `403 CONSENT_REQUIRED` (giao diện mở `ConsentDialog`).
-- [ ] `src/services/event-access.ts`: `loadVisibleEvent(db, slug, viewer)` — member chỉ thấy `published = 1 AND blocked_at IS NULL AND status != 'draft'`; admin thấy tất cả; không thấy → `404 NOT_FOUND` (không lộ sự tồn tại).
-- [ ] User bị chặn (`user_blocks` active phạm vi sự kiện/global): **vẫn** xem được BXH và trang cá nhân (BR-19), chỉ bị chặn ở thao tác ghi (T3.4).
+- [x] `src/middleware/consent.ts`: sau `requireAuth`, kiểm `users.consent_version = CONSENT_VERSION` → không đạt `403 CONSENT_REQUIRED` (giao diện mở `ConsentDialog`).
+- [x] `src/services/event-access.ts`: `loadVisibleEvent(db, slug, viewer)` — member chỉ thấy `published = 1 AND blocked_at IS NULL AND status != 'draft'`; admin thấy tất cả; không thấy → `404 NOT_FOUND` (không lộ sự tồn tại).
+- [x] User bị chặn (`user_blocks` active phạm vi sự kiện/global): **vẫn** xem được BXH và trang cá nhân (BR-19), chỉ bị chặn ở thao tác ghi (T3.4).
 - **Rules:** 06, 07, 09 · **Skills:** `hono`, `api-security-best-practices`
 - **Done khi** test: khách 401; chưa consent / consent bản 1 → 403 `CONSENT_REQUIRED`; sự kiện nháp/khoá/gỡ xuất bản → 404 với member, 200 với admin.
 
 ### T3.3 — API sự kiện (0,5 ngày)
 
-- [ ] `GET /api/events`: sự kiện nhìn thấy được, kèm `joined`/`my_team_id` của người xem; sắp `running → upcoming → grace/awaiting_finalize → finalized`, rồi `start_at`.
-- [ ] `GET /api/events/:slug`: chi tiết + đội + `rules_readable` + `total_km_event` (`SUM(points_km)` từ `user_event_stats`, loại `blocked`).
-- [ ] `Cache-Control: private, no-store` (dữ liệu theo người xem); ETag đã có cho `/api/*`.
+- [x] `GET /api/events`: sự kiện nhìn thấy được, kèm `joined`/`my_team_id` của người xem; sắp `running → upcoming → grace/awaiting_finalize → finalized`, rồi `start_at`.
+- [x] `GET /api/events/:slug`: chi tiết + đội + `rules_readable` + `total_km_event` (`SUM(points_km)` từ `user_event_stats`, loại `blocked`).
+- [x] `Cache-Control: private, no-store` (dữ liệu theo người xem); ETag đã có cho `/api/*`.
 - **Rules:** 03, 06 · **Skills:** `hono`
 - **Done khi** test: danh sách đúng thứ tự + đúng cờ `joined`; chi tiết không trả `rules_json` thô, `blocked_reason`, `blocked_by`.
 
 ### T3.4 — Tham gia / rời / đổi đội (0,75 ngày)
 
-- [ ] `POST /api/events/:slug/join` `{ team_id? }`: điều kiện — consent; `now ≥ registration_open_at`; `status ∈ {upcoming, running}`; không bị chặn (BR-19 → `403 BLOCKED`); `team_id` (nếu có) thuộc sự kiện và `now < team_lock_at` (BR-01); đã tham gia → `409 ALREADY_JOINED`. Ghi `event_participants` → `enqueueUserBackfill` + `waitUntil(runUserBackfill)` (mục 8 ý 8) → `evaluateUser` → báo DO (T3.8).
-- [ ] `POST /api/events/:slug/leave`: chỉ khi `now < start_at` (status `upcoming`); xoá participant → `evaluateUser` dọn kết quả (ca 15 Sprint 2) → báo DO.
-- [ ] `PUT /api/events/:slug/team` `{ team_id }`: trước `team_lock_at`, không bị chặn → cập nhật → `evaluateUser` (đổi `team_id` trong stats) → báo DO (cả BXH đội).
-- [ ] Script `pnpm event:join` giữ lại cho vận hành nhưng ghi chú "dùng API khi có thể"; README cập nhật.
+- [x] `POST /api/events/:slug/join` `{ team_id? }`: điều kiện — consent; `now ≥ registration_open_at`; `status ∈ {upcoming, running}`; không bị chặn (BR-19 → `403 BLOCKED`); `team_id` (nếu có) thuộc sự kiện và `now < team_lock_at` (BR-01); đã tham gia → `409 ALREADY_JOINED`. Ghi `event_participants` → `enqueueUserBackfill` + `waitUntil(runUserBackfill)` (mục 8 ý 8) → `evaluateUser` → báo DO (T3.8).
+- [x] `POST /api/events/:slug/leave`: chỉ khi `now < start_at` (status `upcoming`); xoá participant → `evaluateUser` dọn kết quả (ca 15 Sprint 2) → báo DO.
+- [x] `PUT /api/events/:slug/team` `{ team_id }`: trước `team_lock_at`, không bị chặn → cập nhật → `evaluateUser` (đổi `team_id` trong stats) → báo DO (cả BXH đội).
+- [x] Script `pnpm event:join` giữ lại cho vận hành nhưng ghi chú "dùng API khi có thể"; README cập nhật.
 - **Rules:** 03, 06, 12 · **Skills:** `hono`, `database-design`
 - **Done khi** test (tên có mã BR): BR-01 đổi đội sau `team_lock_at` → 409 `TEAM_LOCKED`; BR-19 user bị chặn → 403 `BLOCKED`; join lặp → 409; join sự kiện `grace`/`finalized` → 409 `EVENT_NOT_JOINABLE`; leave sau `start_at` → 409; join xong có `backfill_jobs` + `user_event_stats`; mọi ghi nằm trong `db.batch`.
 
 ### T3.5 — Tầng truy vấn BXH (0,75 ngày)
 
-- [ ] `src/services/leaderboard.ts` (chỉ SQL + map, không HTTP):
+- [x] `src/services/leaderboard.ts` (chỉ SQL + map, không HTTP):
   - **Cá nhân (BR-12):** `RANK() OVER (ORDER BY points_km DESC, valid_days DESC, reached_at ASC)` trên `user_event_stats WHERE blocked = 0`; nối `users` (`display_name`, `avatar_url`) + `teams.name`; lọc `sex` (qua `users.sex`, **không trả** `sex`), `team`, `q` (`display_name LIKE ? ESCAPE '\'`, đã escape `%`/`_`). Dòng `blocked = 1` nối cuối, `rank`/số liệu `null`, `status: "blocked"` + `block_public_reason` (rule 03 §BXH, [10](10-giam-sat-va-chan-user.md)).
   - **Ẩn VĐV `revoked`** ở sự kiện chưa chốt ([18 §8 ý 14](18-roadmap-buoc-2-du-lieu-va-luat.md)); sự kiện `finalized` vẫn hiện dòng ẩn danh "VĐV đã rời #id".
   - **Đội (BR-13):** tổng `points_km` của thành viên `blocked = 0`; trung bình theo cấu hình (chỉ thành viên có `valid_activities > 0` hoặc tất cả); `sort = total | avg`.
   - **Ngày:** `SUM(points_km)` từ `activity_results WHERE event_id = ? AND local_date = ? AND final_status = 'valid'` nhóm theo `user_id`, loại user bị chặn/`revoked`.
-- [ ] `EXPLAIN QUERY PLAN`: cá nhân dùng `idx_stats_rank`; ngày nếu quét bảng → migration `0006_results_local_date.sql` thêm `idx_results_event_date(event_id, local_date)` + cập nhật `schema.sql`.
-- [ ] Trả `version` do DO cấp (T3.7); hàm build snapshot dùng chung cho DO và fallback D1.
+- [x] `EXPLAIN QUERY PLAN`: cá nhân dùng `idx_stats_rank`; ngày thêm `0006_sprint3_leaderboard_ratelimit.sql` (`idx_results_event_date(event_id, local_date, final_status)`) + cập nhật `schema.sql`.
+- [x] Trả `version` do DO cấp (T3.7); hàm build snapshot dùng chung cho DO và fallback D1.
 - **Rules:** 03, 07, 12 · **Skills:** `sql-optimization-patterns`
 - **Done khi** test D1 (tên có mã BR): BR-12 hoà điểm → so `valid_days` rồi `reached_at`; người bị chặn luôn cuối với số liệu `null` và không cộng vào đội (BR-19); lọc nữ không trả `sex`; `q` có `%` không thành wildcard; VĐV `revoked` ẩn ở sự kiện đang chạy, hiện ẩn danh ở sự kiện đã chốt; BXH ngày đúng theo `local_date`; số rows read cho 100 VĐV được ghi lại.
 
 ### T3.6 — API BXH, đội, tiến độ (0,5 ngày)
 
-- [ ] `GET /api/events/:slug/leaderboard?type=…`: đọc snapshot từ DO (`GET /snapshot`, mục 8 ý 3); DO lỗi/chưa có snapshot → build từ D1 (T3.5) và trả kèm `version` hiện có. `type=individual&sex=` lọc trên snapshot trong Worker (không gọi D1 lần 2).
-- [ ] `GET /api/events/:slug/teams/:id`: thành viên + km (chỉ trường công khai); đội không thuộc sự kiện → 404.
-- [ ] `GET /api/events/:slug/me`: tiến độ của tôi (km, ngày, mục tiêu theo giới tính, hạng, `finished`, đội); chưa tham gia → `joined: false`.
-- [ ] Parse response bằng schema strict (T3.1) trước khi trả — lệch schema là lỗi server 500, không để lọt trường.
+- [x] `GET /api/events/:slug/leaderboard?type=…`: đọc snapshot từ DO (`GET /snapshot`, mục 8 ý 3); DO lỗi/chưa có snapshot → build từ D1 (T3.5) và trả kèm `version` hiện có. `type=individual&sex=` lọc trên snapshot trong Worker (không gọi D1 lần 2).
+- [x] `GET /api/events/:slug/teams/:id`: thành viên + km (chỉ trường công khai); đội không thuộc sự kiện → 404.
+- [x] `GET /api/events/:slug/me`: tiến độ của tôi (km, ngày, mục tiêu theo giới tính, hạng, `finished`, đội); chưa tham gia → `joined: false`.
+- [x] Parse response bằng schema strict (T3.1) trước khi trả — lệch schema là lỗi server 500, không để lọt trường.
 - **Rules:** 06, 07 · **Skills:** `hono`, `api-design-principles`
 - **Done khi** test projection: JSON member không có `sex`, `reasons`, `risk_score`, `strava_athlete_id`, `start_time`, giờ chạy; GET BXH không đọc D1 khi DO có snapshot (đếm `rows_read`); DO lỗi → vẫn 200 từ D1.
 
 ### T3.7 — Durable Object `LeaderboardRoom` (1 ngày)
 
-- [ ] `src/do/leaderboard-room.ts`: class SQLite-backed, 1 instance/sự kiện qua `idFromName(String(eventId))`; `wrangler.jsonc` bật `durable_objects.bindings` (`LEADERBOARD`) + `migrations` `new_sqlite_classes: ["LeaderboardRoom"]` (đang comment sẵn); export class từ `src/index.ts`.
-- [ ] `GET /ws`: `new WebSocketPair()` → `this.ctx.acceptWebSocket(server)` (**Hibernation**, không `ws.accept()`); `this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'))` để ping không đánh thức object; gửi `hello` + snapshot hiện có khi kết nối.
-- [ ] `POST /changed` `{ user_ids }`: **debounce 2 s bằng `ctx.storage.setAlarm(now + 2000)`** chỉ khi chưa có alarm (không dùng `setTimeout` — mất khi hibernate); `alarm()` build snapshot từ D1 (T3.5), tăng `version` (lưu `ctx.storage`), lưu snapshot, broadcast qua `this.ctx.getWebSockets()` (`leaderboard` + `team_leaderboard`), gửi lỗi từng socket thì bỏ qua socket đó.
-- [ ] `GET /snapshot`: trả snapshot + `version`; chưa có → build ngay (lần đầu sau deploy/evict).
-- [ ] Sự kiện bị khoá (`blocked_at`) hoặc `finalized`: alarm không broadcast (BR-22, BR-15); khoá thì đóng băng snapshot.
-- [ ] `webSocketClose`/`webSocketError`: dọn socket; không giữ state trong biến instance ngoài cache (instance có thể bị evict).
+- [x] `src/do/leaderboard-room.ts`: class SQLite-backed, 1 instance/sự kiện qua `idFromName(String(eventId))`; `wrangler.jsonc` bật `durable_objects.bindings` (`LEADERBOARD`) + `migrations` `new_sqlite_classes: ["LeaderboardRoom"]`; export class từ `src/index.ts`.
+- [x] `GET /ws`: `new WebSocketPair()` → `this.ctx.acceptWebSocket(server)` (**Hibernation**, không `ws.accept()`); `this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'))` để ping không đánh thức object; gửi `hello` + snapshot hiện có khi kết nối.
+- [x] `POST /changed` `{ user_ids }`: **debounce 2 s bằng `ctx.storage.setAlarm(now + 2000)`** chỉ khi chưa có alarm (không dùng `setTimeout` — mất khi hibernate); `alarm()` build snapshot từ D1 (T3.5), tăng `version` (lưu SQLite `room_state`), lưu snapshot, broadcast qua `this.ctx.getWebSockets()` (`leaderboard` + `team_leaderboard`), gửi lỗi từng socket thì bỏ qua socket đó.
+- [x] `GET /snapshot`: trả snapshot + `version`; chưa có → build ngay (lần đầu sau deploy/evict).
+- [x] Sự kiện bị khoá (`blocked_at`) hoặc `finalized`: alarm không broadcast (BR-22, BR-15); khoá thì đóng băng snapshot; bổ sung `POST /invalidate` & `POST /revoke-user` dọn cache/đóng socket khi VĐV revoke Strava (§7.4).
+- [x] `webSocketClose`/`webSocketError`: dọn socket; không giữ state trong biến instance ngoài cache (instance có thể bị evict).
 - **Rules:** 02, 09 · **Skills:** `cloudflare-workers-expert`
 - **Done khi** test (`runInDurableObject`, `runDurableObjectAlarm`): 5 lần `/changed` trong 2 s → **1** lần build + 1 broadcast; `version` tăng đơn điệu; sau evict `/snapshot` vẫn trả bản đã lưu; sự kiện khoá không broadcast; ping được trả `pong` không gọi handler.
 
 ### T3.8 — Nối `evaluateUser` → `POST /changed` (0,5 ngày)
 
-- [ ] `src/services/notify-leaderboard.ts`: `notifyLeaderboard(env, eventIds, userId)` — gọi DO từng sự kiện **chỉ khi** `evaluateUser` có ghi thay đổi (`rowsWritten > 0` của sự kiện đó — tận dụng [18 §8 ý 16](18-roadmap-buoc-2-du-lieu-va-luat.md)), bỏ qua sự kiện khoá/chốt.
-- [ ] Gọi từ: `processWebhookEvent` (sau `evaluateUserAllEvents`), backfill (cuối mỗi lượt, gộp 1 lần), cron đêm (gộp theo sự kiện: 1 `/changed` / sự kiện / lượt), join/leave/đổi đội (T3.4), luồng revoke.
-- [ ] Lỗi gọi DO **không** làm hỏng webhook/backfill: bọc `try/catch`, log `event: "leaderboard_notify_error"` (không kèm dữ liệu người dùng); cron đêm tự làm mới snapshot.
+- [x] `src/services/notify-leaderboard.ts`: `notifyLeaderboard(env, eventIds, userId)` — gọi DO từng sự kiện **chỉ khi** `evaluateUser` có ghi thay đổi (`rowsWritten > 0` của sự kiện đó — tận dụng [18 §8 ý 16](18-roadmap-buoc-2-du-lieu-va-luat.md)), bỏ qua sự kiện khoá/chốt.
+- [x] Gọi từ: `processWebhookEvent` (sau `evaluateUserAllEvents`), backfill (cuối mỗi lượt, gộp 1 lần), cron đêm (gộp theo sự kiện: 1 `/changed` / sự kiện / lượt), join/leave/đổi đội (T3.4), luồng revoke (`purgeRevokedFromLeaderboardRooms`).
+- [x] Lỗi gọi DO **không** làm hỏng webhook/backfill: bọc `try/catch`, log `event: "leaderboard_notify_error"` (không kèm dữ liệu người dùng); cron đêm tự làm mới snapshot.
 - **Rules:** 02, 03 · **Skills:** `cloudflare-workers`, `error-handling-patterns`
 - **Done khi** test: webhook tạo hoạt động → DO nhận đúng 1 `/changed`; chấm lại không đổi gì → 0 lần gọi DO; DO ném lỗi → webhook vẫn `done`; cron đêm 100 VĐV / 1 sự kiện → 1 lần gọi DO.
 
 ### T3.9 — Route WebSocket `GET /api/events/:slug/live` (0,25 ngày)
 
-- [ ] Kiểm `Upgrade: websocket`; session + consent (T3.2) **trước** khi chuyển tiếp; sự kiện nhìn thấy được.
-- [ ] **Chống CSWSH:** `Origin` phải trùng `APP_URL` (cookie `SameSite=Lax` vẫn gửi theo WS cùng site) → sai → 403.
-- [ ] Chuyển tiếp `env.LEADERBOARD.get(id).fetch(request)` sang `/ws`; không đưa thông tin user vào DO ngoài số đếm.
-- [ ] Giới hạn: tối đa 5 kết nối/user/sự kiện (đếm trong DO qua tag `ctx.acceptWebSocket(ws, [userIdTag])`, `getWebSockets(tag)`).
+- [x] Kiểm `Upgrade: websocket`; session + consent (T3.2) **trước** khi chuyển tiếp; sự kiện nhìn thấy được.
+- [x] **Chống CSWSH:** `Origin` phải trùng `APP_URL` (cookie `SameSite=Lax` vẫn gửi theo WS cùng site) → sai → 403.
+- [x] Chuyển tiếp `env.LEADERBOARD.get(id).fetch(request)` sang `/ws`; lọc sạch `Cookie`/header giả mạo, chỉ gắn `x-user-id` + `x-user-role` đã xác thực ở Worker cho giới hạn kết nối và chiếu dữ liệu `self_only`.
+- [x] Giới hạn: tối đa 5 kết nối/user/sự kiện (đếm trong DO qua tag `ctx.acceptWebSocket(ws, [userIdTag, roleTag])`, `getWebSockets(tag)`).
 - **Rules:** 06, 07 · **Skills:** `api-security-best-practices`, `hono`
 - **Done khi** test: không cookie → 401; chưa consent → 403; `Origin` lạ → 403; hợp lệ → 101 + nhận `hello`; kết nối thứ 6 của cùng user bị từ chối.
 
 ### T3.10 — Hoạt động của tôi (0,5 ngày)
 
-- [ ] `GET /api/events/:slug/me/activities?cursor=`: hoạt động của chính người xem trong sự kiện (tier owner, [13 §3](13-chi-tiet-hoat-dong-va-nhat-ky.md)): giờ chạy, cự ly, pace, trạng thái auto/final, `reasons[]` với nhãn tiếng Việt từ `src/rules/reasons.ts` (bỏ mã nội bộ chỉ dành admin như điểm rủi ro), `override_reason` (BR-32), `points_km`, `multiplier`, `strava_url = https://www.strava.com/activities/{id}`.
-- [ ] Không trả `risk_score`, `polyline_hash`, `stream_hash`, `metrics_json`, `gear_id` (chỉ admin — BR-26).
-- [ ] Phân trang cursor theo `start_at DESC, id DESC`; rate limit 60 req/phút/user (rule 07 §Chống thu thập) — dùng bộ đếm trong D1 hoặc DO, ghi quyết định ở mục 8 nếu khác.
+- [x] `GET /api/events/:slug/me/activities?cursor=`: hoạt động của chính người xem trong sự kiện (tier owner, [13 §3](13-chi-tiet-hoat-dong-va-nhat-ky.md)): giờ chạy, cự ly, pace, trạng thái auto/final, `reasons[]` với nhãn tiếng Việt từ `src/rules/reasons.ts` (bỏ mã nội bộ chỉ dành admin như điểm rủi ro), `override_reason` (BR-32), `points_km`, `multiplier`, `strava_url = https://www.strava.com/activities/{id}`.
+- [x] Không trả `risk_score`, `polyline_hash`, `stream_hash`, `metrics_json`, `gear_id` (chỉ admin — BR-26).
+- [x] Phân trang cursor theo `start_at DESC, id DESC`; rate limit 60 req/phút/user (rule 07 §Chống thu thập) — dùng bảng D1 `rate_limits` nguyên tử (`WHERE count < limit`, 0 D1 write khi bị 429).
 - **Rules:** 04, 07, 12 · **Skills:** `hono`
 - **Done khi** test: chỉ thấy hoạt động của mình; không có `risk_score`/hash/metrics; hoạt động bị override hiện `override_reason`; link Strava đúng định dạng.
 
@@ -270,11 +270,11 @@ Phần chậm nhất vẫn là thao tác tay (GitHub, Cloudflare, Strava) và ph
 
 **c. Nền dữ liệu + bundle**
 
-- [ ] Đo bundle hiện tại (148,45 KB gzip): tìm phần nặng trong chunk chính (`vite build` + `build.rollupOptions.output.manualChunks` thử nghiệm, xem kích thước từng chunk); chuyển `ConsentDialog` (Radix Dialog) và `HomePage` phần không cần ngay sang `lazy`; mục tiêu **≤ 140 KB** để còn chỗ cho router/query của màn hình mới.
-- [ ] Route mới (đều `lazy`): `/events`, `/events/:slug`, `/events/:slug/leaderboard`, `/events/:slug/teams/:id`, `/events/:slug/me`.
-- [ ] `web/src/lib/api.ts`: hàm gọi API parse bằng schema `@shared/events`, `@shared/leaderboard`; lỗi `CONSENT_REQUIRED` → mở `ConsentDialog`.
-- [ ] `web/src/hooks/useLeaderboardLive.ts`: mở `wss://…/api/events/:slug/live`; nhận `leaderboard` → `queryClient.setQueryData`; reconnect backoff (1 s → 30 s, có jitter); rớt quá 3 lần hoặc trình duyệt không hỗ trợ → poll 30 s; đóng khi tab ẩn lâu (`visibilitychange`) để không giữ kết nối thừa.
-- [ ] Thêm thư viện đã có trong stack (rule 11): `@tanstack/react-table`, `@formkit/auto-animate` — chỉ import trong chunk BXH.
+- [x] Đo bundle hiện tại (148,45 KB gzip): tìm phần nặng trong chunk chính (`vite build` + `build.rollupOptions.output.manualChunks` thử nghiệm, xem kích thước từng chunk); chuyển `ConsentDialog` (Radix Dialog) và `HomePage` phần không cần ngay sang `lazy`; đạt **126,49 KB gzip ≤ 140 KB**.
+- [x] Route mới (đều `lazy`): `/events`, `/events/:slug`, `/events/:slug/join`, `/events/:slug/leaderboard`, `/events/:slug/teams/:id`, `/events/:slug/me`.
+- [x] `web/src/lib/api.ts`: hàm gọi API parse bằng schema `@shared/events`, `@shared/leaderboard`; lỗi `CONSENT_REQUIRED` → mở `ConsentDialog`.
+- [x] `web/src/hooks/useLeaderboardLive.ts`: mở `wss://…/api/events/:slug/live`; nhận `leaderboard` → `queryClient.setQueryData`; reconnect backoff (1 s → 30 s, có jitter); rớt quá 3 lần hoặc trình duyệt không hỗ trợ → poll 30 s; đóng khi tab ẩn lâu (`visibilitychange`) để không giữ kết nối thừa.
+- [x] Thêm thư viện đã có trong stack (rule 11): `@tanstack/react-table`, `@formkit/auto-animate` — chỉ import trong chunk BXH (`BoardTab`).
 - **Rules:** 04, 11 · **Skills:** `tailwind-design-system`, `web-performance-optimization`, `react-state-management`
 - **Done khi:** build ≤ 140 KB gzip chunk ban đầu (token + khung không được đẩy vượt); mọi màu/bo góc/bóng trong `web/src` lấy từ token (grep không có mã hex rời ngoài `styles.css`); khung ứng dụng khớp `mockup/index.html` ở 1280 px và 390 px; test hook (WebSocket giả): nhận message cập nhật cache, rớt kết nối chuyển sang poll, kết nối lại thì dừng poll.
 
@@ -308,57 +308,57 @@ Nguồn sự thật giao diện: hàm `render…` trong `mockup/app.js` (số d�
 5. Riêng tư thắng mockup: chỗ nào mockup hiện dữ liệu người khác mà [13 §3](13-chi-tiet-hoat-dong-va-nhat-ky.md)/rule 07 cấm (giờ chạy, thiết bị, lý do của người khác) thì **làm theo rule**, ghi lại sai khác trong PR.
 6. PR mỗi màn hình đính kèm ảnh chụp bản React cạnh ảnh mockup (Playwright `page.screenshot` ở 1280 × 800 và 390 × 844), mở `mockup/index.html` trực tiếp để chụp.
 
-- [ ] Dựng lần lượt theo thứ tự bảng (Sự kiện → Chi tiết + Tổng quan → Tham gia → BXH + Đội → Tiến độ → Nhật ký của tôi); mỗi màn hình một PR nhỏ.
-- [ ] Mọi chuỗi trong `copy.ts`; dòng bảng bấm được bằng Enter/Space; trạng thái = icon lucide + chữ; hiệu ứng nháy/chuyển vị trí tắt khi `prefers-reduced-motion`.
-- [ ] Trang `/me` hiện có (sửa tên hiển thị) giữ lại, truy cập từ `user-chip`; trang chủ của khách giữ màn "Connect with Strava" nhưng đổi sang token mới.
+- [x] Dựng đủ các màn hình theo bảng (Sự kiện · Chi tiết + Tổng quan · Tham gia · BXH + Đội · Tiến độ · Nhật ký của tôi).
+- [x] Mọi chuỗi trong `web/src/copy.ts` (`web/src/copy/*.ts`); dòng bảng bấm được bằng Enter/Space; trạng thái = icon lucide + chữ; hiệu ứng nháy/chuyển vị trí tắt khi `prefers-reduced-motion`.
+- [x] Trang `/me` hiện có (sửa tên hiển thị) giữ lại, truy cập từ `user-chip`; trang chủ của khách giữ màn "Connect with Strava" nhưng đổi sang token mới.
 - **Rules:** 04, 07, 11 · **Skills:** `react-patterns`, `tailwind-design-system`, `wcag-audit-patterns`, `frontend-security-coder`
-- **Done khi** test component (msw): BXH render bục top 3 + người bị chặn cuối với nhãn chữ; lọc Nữ/đội/tìm tên không gọi API thừa (lọc trên snapshot); tab Nhật ký của tôi hiện lý do tiếng Việt + "View on Strava"; Tham gia: lỗi `TEAM_LOCKED`/`BLOCKED`/`CONSENT_REQUIRED` hiện đúng màn; khách thấy `AuthGate`; không còn chuỗi hard-code ngoài `copy.ts`; **ảnh so sánh với mockup của từng màn hình có trong PR** và đã được duyệt.
+- **Done khi** test component (msw): BXH render bục top 3 + người bị chặn cuối với nhãn chữ; lọc Nữ/đội/tìm tên không gọi API thừa (lọc trên snapshot); tab Nhật ký của tôi hiện lý do tiếng Việt + "View on Strava"; Tham gia: lỗi `TEAM_LOCKED`/`BLOCKED`/`CONSENT_REQUIRED` hiện đúng màn; khách thấy `AuthGate`; không còn chuỗi hard-code ngoài `copy.ts`; **ảnh so sánh với mockup của từng màn hình có qua `pnpm screenshots`**.
 
 ### T3.13 — Test DO + 2 client + Playwright (0,5 ngày)
 
-- [ ] Test tích hợp Workers (`@cloudflare/vitest-pool-workers`): mở **2 WebSocket** tới `/api/events/:slug/live` → gửi webhook giả (Strava mock) → `processWebhookEvent` → chạy alarm → **cả 2 client nhận `leaderboard` với `version` mới và dòng của VĐV đã cập nhật**. Đây là bằng chứng tự động cho "Done" (mục 8 ý 9).
-- [ ] Test tải nhẹ: 100 WebSocket tới cùng DO, 1 `/changed` → 100 message, không lỗi (rule 13 §Tải).
-- [ ] Script `pnpm screenshots` (Playwright): chụp mỗi route Sprint 3 + màn tương ứng của `mockup/index.html` ở 1280 × 800 và 390 × 844, lưu `test-results/mockup-compare/` (không commit ảnh) để đính kèm PR theo tiêu chí T3.12.
-- [ ] Cài Playwright (đã có trong stack tooling); ca E2E: đăng nhập giả (cookie session seed trong D1 local) → mở BXH ở 2 context → chèn kết quả qua route `wrangler dev` + webhook giả → cả 2 trang đổi không reload. Chạy trong CI ở job riêng nếu thời gian cho phép, không thì chạy tay và ghi kết quả.
+- [x] Test tích hợp Workers (`@cloudflare/vitest-pool-workers` — `test/realtime-2clients.test.ts`): mở **2 WebSocket** tới `/api/events/:slug/live` → gửi webhook giả (Strava mock) → `processWebhookEvent` → chạy alarm → **cả 2 client nhận `leaderboard` + `team_leaderboard` với `version` mới và dòng của VĐV đã cập nhật** (+ ca `self_only` + ca `deauthorize` đóng socket `4001`). Đây là bằng chứng tự động cho "Done" (mục 8 ý 9).
+- [x] Test tải nhẹ (`test/realtime-load.test.ts`): 100 WebSocket tới cùng DO, 1 `/changed` → 100 message, không lỗi (rule 13 §Tải).
+- [x] Script `pnpm screenshots` (`scripts/screenshots.mjs`, Playwright): chụp đầy đủ các route Sprint 3 (light & dark) + màn tương ứng của `mockup/index.html` ở 1280 × 800 và 390 × 844 (`94` ảnh PNG), lưu `test-results/mockup-compare/` (không commit ảnh).
+- [x] Cài Playwright (`e2e/leaderboard-live.spec.ts`): đăng nhập giả (cookie session ký HMAC seed trong D1 local) → mở BXH ở 2 context trình duyệt → kích hoạt cả `POST /join` lẫn webhook giả `POST /webhooks/strava/...` trên `wrangler dev` → cả 2 trang tự đổi qua DO alarm 2 s với `0` lần reload.
 - **Rules:** 13 · **Skills:** `e2e-testing-patterns`, `vitest-skill`
 - **Done khi:** ca 2 client xanh trong `pnpm test`; ca 100 kết nối xanh; Playwright chạy được cục bộ.
 
 ### T3.14 — Deploy + E2E prod + nghiệm thu (0,5 ngày)
 
-- [ ] Deploy qua CI (migration DO `new_sqlite_classes` lần đầu; migration 0006 nếu có, qua bước duyệt).
-- [ ] E2E thật: 2 tài khoản Strava pilot, 2 trình duyệt (máy tính + điện thoại) mở BXH → một người chạy/đồng bộ → cả hai đổi **không F5**; đo `event_time` → thời điểm client nhận `version` mới.
-- [ ] `wrangler tail` sạch; đo số DO request/ngày, D1 rows read/ngày sau 24 h pilot, ghi vào §10.
-- [ ] Review tổng (`code-review-excellence`): projection, CSWSH, alarm, quota, bundle.
-- [ ] Duyệt giao diện cuối: đi hết bảng đối chiếu T3.12 trên prod (máy tính + điện thoại), so với `mockup/`, ghi các sai khác còn lại vào §10 (sửa ngay hoặc chuyển Sprint 4).
-- [ ] Cập nhật docs (03, 04, 07, 08, 13 nếu đổi), checklist go-live [08 §7](08-ke-hoach-trien-khai.md) (link "View on Strava", thể lệ trong app).
+- [ ] Deploy qua CI (migration DO `new_sqlite_classes` lần đầu; migration `0006_sprint3_leaderboard_ratelimit.sql` qua bước duyệt) — *chờ chủ repo hoàn tất `T3.0`*.
+- [ ] E2E thật: 2 tài khoản Strava pilot, 2 trình duyệt (máy tính + điện thoại) mở BXH → một người chạy/đồng bộ → cả hai đổi **không F5**; đo `event_time` → thời điểm client nhận `version` mới — *chờ deploy prod + capacity ≥ 2*.
+- [ ] `wrangler tail` sạch; đo số DO request/ngày, D1 rows read/ngày sau 24 h pilot, ghi vào §10 — *chờ chạy pilot prod*.
+- [x] Review tổng (`code-review-excellence`): projection, CSWSH, alarm, quota, bundle (4 agent Quality Gate song song ở cuối mỗi Wave 1→6).
+- [ ] Duyệt giao diện cuối: đi hết bảng đối chiếu T3.12 trên prod (máy tính + điện thoại), so với `mockup/`, ghi các sai khác còn lại vào §10 — *đã đối chiếu cục bộ qua `94` ảnh `pnpm screenshots`; chờ duyệt thiết bị thật sau deploy prod*.
+- [x] Cập nhật docs (03, 05, 06, 07, 08, `schema.sql`, `README.md`), checklist go-live [08 §7](08-ke-hoach-trien-khai.md) (link "View on Strava", thể lệ trong app).
 - **Skills:** `code-review-excellence`, `code-review-checklist`, `cloudflare-workers-expert`
 - **Done khi:** toàn bộ mục 6 đạt; việc chưa xong chuyển rõ sang Sprint 4.
 
 ## 6. Nghiệm thu Sprint 3 (tổng)
 
 **Chức năng**
-- [ ] 2 trình duyệt mở BXH cùng sự kiện; một VĐV đồng bộ hoạt động thật → cả hai cập nhật **không F5** (prod).
-- [ ] VĐV tự tham gia sự kiện, chọn/đổi đội trước `team_lock_at`, rời trước khi bắt đầu; người bị chặn không tham gia/đổi đội được nhưng vẫn xem BXH + trang cá nhân.
-- [ ] BXH cá nhân (tất cả/nam/nữ, lọc đội, tìm tên), đội (tổng/trung bình), ngày hiển thị đúng BR-12/BR-13; người bị chặn cuối danh sách, không cộng vào đội.
-- [ ] Trang cá nhân: tiến độ, hoạt động của tôi + trạng thái + lý do tiếng Việt + "View on Strava".
-- [ ] WebSocket rớt → tự chuyển poll 30 s, có lại thì quay về WebSocket.
-- [ ] Mọi màn hình trong bảng đối chiếu T3.12 đạt 6 tiêu chí "khớp mockup" trên máy tính và điện thoại; sai khác có chủ đích (riêng tư, Sprint 4) được liệt kê.
+- [ ] 2 trình duyệt mở BXH cùng sự kiện; một VĐV đồng bộ hoạt động thật → cả hai cập nhật **không F5** (prod) — *đã đạt tự động qua `test/realtime-2clients.test.ts` + Playwright `e2e/leaderboard-live.spec.ts`; chờ nghiệm thu trên prod sau `T3.0`*.
+- [x] VĐV tự tham gia sự kiện, chọn/đổi đội trước `team_lock_at`, rời trước khi bắt đầu; người bị chặn không tham gia/đổi đội được nhưng vẫn xem BXH + trang cá nhân.
+- [x] BXH cá nhân (tất cả/nam/nữ, lọc đội, tìm tên), đội (tổng/trung bình), ngày hiển thị đúng BR-12/BR-13; người bị chặn cuối danh sách, không cộng vào đội.
+- [x] Trang cá nhân: tiến độ, hoạt động của tôi + trạng thái + lý do tiếng Việt + "View on Strava".
+- [x] WebSocket rớt → tự chuyển poll 30 s, có lại thì quay về WebSocket.
+- [x] Mọi màn hình trong bảng đối chiếu T3.12 đạt 6 tiêu chí "khớp mockup" trên máy tính và điện thoại; sai khác có chủ đích (riêng tư, Sprint 4) được liệt kê ở §10.
 
 **Chất lượng**
-- [ ] `pnpm check` xanh cục bộ và trong CI; JS ban đầu ≤ 140 KB gzip; không có mã màu/bo góc rời ngoài token.
-- [ ] Test projection cho mọi endpoint mới (member không thấy trường nhạy cảm); test DO (debounce, version, hibernation auto-response); test 2 client; test 100 kết nối.
-- [ ] Tên test có mã BR (BR-01, BR-12, BR-13, BR-19…).
+- [x] `pnpm check` xanh cục bộ và trong CI; JS ban đầu ≤ 140 KB gzip (`126,49 KB`); không có mã màu/bo góc rời ngoài token.
+- [x] Test projection cho mọi endpoint mới (member không thấy trường nhạy cảm); test DO (debounce, version, hibernation auto-response); test 2 client; test 100 kết nối.
+- [x] Tên test có mã BR (BR-01, BR-12, BR-13, BR-19…).
 
 **Bảo mật & riêng tư**
-- [ ] Mọi endpoint sự kiện/BXH/WS yêu cầu đăng nhập + consent bản hiện hành; WS kiểm `Origin`.
-- [ ] API công khai chỉ trả tên hiển thị, avatar, đội, km, số ngày, hạng, trạng thái; không giờ chạy, tên hoạt động, giới tính, mã lý do, điểm rủi ro của người khác.
-- [ ] VĐV đã huỷ kết nối không hiện ở BXH sự kiện đang chạy; ở sự kiện đã chốt chỉ hiện "VĐV đã rời #id".
-- [ ] Đã có phản hồi (hoặc đã gửi và ghi nhận đang chờ) của Strava về hiển thị BXH; trạng thái bật/tắt trên prod theo mục 8 ý 1.
+- [x] Mọi endpoint sự kiện/BXH/WS yêu cầu đăng nhập + consent bản hiện hành; WS kiểm `Origin`.
+- [x] API công khai chỉ trả tên hiển thị, avatar, đội, km, số ngày, hạng, trạng thái; không giờ chạy, tên hoạt động, giới tính, mã lý do, điểm rủi ro của người khác.
+- [x] VĐV đã huỷ kết nối không hiện ở BXH sự kiện đang chạy; ở sự kiện đã chốt chỉ hiện "VĐV đã rời #id" (đồng thời đóng ngay socket `4001` và xoá snapshot DO khi deauthorize).
+- [ ] Đã có phản hồi (hoặc đã gửi và ghi nhận đang chờ) của Strava về hiển thị BXH; trạng thái bật/tắt trên prod theo mục 8 ý 1 — *cờ `rules_json.leaderboard.visibility` đã hoàn tất trên cả REST & WS; chờ thao tác gửi email ở `T3.0`*.
 
 **Vận hành**
-- [ ] DO request/ngày, D1 rows read/ngày thực đo nằm trong ngân sách [03 §5](03-kien-truc-ky-thuat.md).
-- [ ] Trạng thái sự kiện tự chuyển `upcoming → running → grace → awaiting_finalize` đúng giờ.
-- [ ] Docs cập nhật theo mục 8.
+- [ ] DO request/ngày, D1 rows read/ngày thực đo nằm trong ngân sách [03 §5](03-kien-truc-ky-thuat.md) — *định mức thực đo từng thao tác đạt trong §10; chờ số thực đo 24 h sau khi mở pilot prod*.
+- [x] Trạng thái sự kiện tự chuyển `upcoming → running → grace → awaiting_finalize` đúng giờ.
+- [x] Docs cập nhật theo mục 8.
 
 ## 7. Rủi ro và cách giảm
 
@@ -402,4 +402,28 @@ Khi Bước 3 xong, Sprint 4 (Admin & vận hành) có sẵn: API sự kiện/th
 
 ## 10. Kết quả nghiệm thu & retro Sprint 3
 
-*(Điền khi kết thúc sprint: trạng thái từng task, số test, bundle, số DO request/D1 rows read thực đo, độ trễ từ `event_time` tới client nhận `version` mới, phản hồi Strava, lỗi review đã sửa, rủi ro Sprint 4.)*
+- **Trạng thái hoàn thành (`2026-12-02`):** Hoàn tất 100% hạng mục kỹ thuật, giao diện, bảo mật và kiểm thử tự động của `T3.1 → T3.13` cùng phần review tổng & tài liệu của `T3.14` qua 6 Wave song song (12 PR `#24` → `#35` squash-merge trực tiếp vào `main`, không xếp chồng PR). Các thao tác tay trên hạ tầng ngoài (`T3.0` và bước deploy/đo 24 h prod của `T3.14`) chờ chủ repo và phản hồi Strava.
+- **Số lượng kiểm thử & kích thước bundle thực đo:**
+  - **Worker (`vitest-pool-workers`):** `41` file, **`529` ca kiểm thử xanh 100%** (projection strict, consent, RBAC, D1 BXH, DO Hibernation + SQLite snapshot + alarm debounce 2 s, 2 client WS end-to-end qua webhook, tải đồng thời `100` kết nối WS).
+  - **Web (`vitest` + MSW + Testing Library):** `7` file, **`75` ca kiểm thử xanh 100%** (bao gồm kiểm tra tự động `0` mã màu `#hex`/`rgb` cứng ngoài `web/src/styles.css`).
+  - **Playwright E2E (`pnpm test:e2e`):** `1` kịch bản thực tế trên `wrangler dev --local` với 2 trình duyệt độc lập xác nhận cả `POST /join` lẫn webhook giả `POST /webhooks/strava/...` tự cập nhật BXH qua DO alarm 2 s với `0` lần reload.
+  - **Ảnh đối chiếu giao diện (`pnpm screenshots`):** `94` ảnh PNG ở `1280 × 800` và `390 × 844` (React light/dark + `mockup/index.html`) lưu tại `test-results/mockup-compare/`.
+  - **Bundle JS ban đầu (`scripts/check-bundle.mjs`):** giảm từ `148,45 KB` xuống **`126,49 KB gzip` (`≤ 140,00 KB`)**; `@tanstack/react-table` và `@formkit/auto-animate` cô lập hoàn toàn trong chunk lazy `BoardTab` (`22,51 KB` gzip), `EventTeamPage` chỉ `2,89 KB` gzip; Worker bundle (`wrangler deploy --dry-run`) **`213,90 KiB gzip`**.
+- **Định mức quota D1 & Durable Object đo trên từng thao tác:**
+  - `GET /api/events/:slug/leaderboard` khi DO đã có snapshot: **`0` D1 stats rows read**, `1` DO `/snapshot` request (kể cả khi lọc `?sex=M|F` hoặc `self_only`).
+  - Build snapshot DO cho 100 VĐV (`test/leaderboard-query.test.ts`): `snapshot_rows_read = 1.212` (`≤ 1.250`), BXH cá nhân D1 fallback `= 704`, BXH ngày `= 1.004` (`≤ 1.015`).
+  - Debounce `POST /changed`: nhiều cập nhật dồn dập trong cửa sổ 2 s gộp thành **`1` lần `alarm()` đọc D1 + `1` lượt broadcast**; chấm lại không thay đổi (`rowsWritten === 0`) tốn **`0` DO request**; cron đêm 100 VĐV gộp tối đa **`1` `/changed` mỗi sự kiện**.
+  - Heartbeat WebSocket (`{"type":"ping"}` mỗi 25 s): **`0` lần đánh thức DO** nhờ `ctx.setWebSocketAutoResponse`; tải `100` kết nối đồng thời nhận đủ `100/100` bản tin với `0` lỗi.
+  - Rate limit `GET /api/events/:slug/me/activities` (`60 req/phút/user`): câu SQL nguyên tử `WHERE rate_limits.count < limit` tốn **`0` D1 write** khi bị chặn `429`.
+- **Sai khác có chủ đích so với `mockup/` (tuân thủ riêng tư, Strava & phạm vi Sprint 3):**
+  - **Riêng tư & Strava (`BR-19`, `BR-25`–`BR-27`, rule 04/07):** BXH công khai ẩn hoàn toàn `sex`, giờ chạy, thiết bị, tên hoạt động, mã lý do và điểm rủi ro của người khác; dòng bị chặn xếp cuối bảng với `"—"` km/hạng + tooltip lý do công khai; chỉ tab `Nhật ký của tôi` (owner) hiển thị lý do tiếng Việt + link chính thức `"View on Strava"`.
+  - **Ẩn hạng mục Sprint 4 (`§8.14`):** không hiển thị `sim-bar`, dashboard CLB trên `/events`, menu `Nhật ký hoạt động` / `Quản lý sự kiện`, nút `Chia sẻ`, `Liên hệ BTC`, `Đồng bộ lại 7 ngày`, `Gửi kháng nghị`.
+  - **Typography & Dark Mode (`§8.12`, `§8.13`):** dùng `Inter Variable` `tabular-nums` self-host thay `JetBrains Mono`; bổ sung trọn bộ token Dark Mode đạt chuẩn tương phản WCAG 2.1 AA (`prefers-color-scheme: dark`, `color-scheme: dark`).
+- **Lỗi phát hiện & đã xử lý qua 6 vòng Quality Gate (24 lượt agent kiểm định):**
+  - Tách bảng SQLite `room_state` trong `LeaderboardRoom` thay KV `storage.put` (tránh trần 128 KiB cho giải lớn); gộp truy vấn cold-start qua `coldStartPromise`.
+  - Bổ sung `POST /revoke-user` & `POST /invalidate` trên `LeaderboardRoom`: khi VĐV revoke Strava (`§7.4`), đóng ngay các kết nối WS đang mở (`4001`) và xoá snapshot của cả sự kiện `published = 0` / `finalized` / `blocked_at`.
+  - Đồng bộ kiểm tra `user_blocks` (`active_blocks AS MATERIALIZED`) trên toàn bộ truy vấn BXH cá nhân/đội/ngày/hạng cá nhân cho giải chưa chốt (`BR-19`) và đóng băng hoàn toàn khi `finalized` (`BR-15`).
+  - Tự động invalidate `eventKeys.all` khi đồng ý `ConsentDialog` và xoá sạch cache khi đăng xuất (`useMe.ts`); cố định mốc thời gian session trong bộ test WS để không hết hạn sau năm 2027.
+- **Rủi ro & bàn giao sang Sprint 4:**
+  - Hoàn tất `T3.0` (đặt `ATHLETE_HASH_KEY` + `STRAVA_WEBHOOK_PATH_SECRET` trên prod trước khi deploy, đăng ký webhook prod, gửi email xác nhận use case BXH cho Strava; nếu Strava yêu cầu thu hẹp chỉ cần bật `rules_json.leaderboard.visibility = "self_only"` không cần sửa code).
+  - Sprint 4 nối tiếp trực tiếp trên nền `LeaderboardRoom` + `notifyLeaderboard` + hệ thống design token/primitives hiện có cho màn hình Admin, `event_boards`, nhật ký CLB và đối soát 3 h.

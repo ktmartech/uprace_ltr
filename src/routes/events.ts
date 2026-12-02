@@ -205,14 +205,14 @@ FROM user_event_stats ues
 JOIN users u ON u.id = ues.user_id
 WHERE ues.event_id = ?1
 	AND ues.blocked = 0
-	AND NOT EXISTS (
+	AND (?2 = 1 OR NOT EXISTS (
 		SELECT 1
 		FROM user_blocks ub
 		WHERE ub.user_id = ues.user_id
 			AND ub.status = 'active'
 			AND (ub.event_id = ues.event_id OR ub.event_id IS NULL)
 			AND (ub.expires_at IS NULL OR ub.expires_at > ?3)
-	)
+	))
 	AND (?2 = 1 OR (u.status != 'revoked' AND u.strava_athlete_hash IS NULL))
 `;
 

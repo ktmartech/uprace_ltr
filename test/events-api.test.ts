@@ -138,10 +138,11 @@ function wrapTelemetryDb(db: D1Database): {
 function buildTestApp(options: EventsRouteOptions = {}) {
 	const app = createApp({ ...options, requestLogSink: () => {} });
 	app.post("/auth/test-login/:userId", async (c) => {
+		const sessionNow = Math.max(BASE_NOW, Math.floor(Date.now() / 1000));
 		const session = await createSession(
 			c.env.DB,
 			Number(c.req.param("userId")),
-			BASE_NOW,
+			sessionNow,
 		);
 		await setSessionCookie(c, session.id);
 		return c.body(null, 204);
@@ -1783,6 +1784,30 @@ describe("T3.3 & T3.4 — Events & Participation API (/api/events)", () => {
 				member_count: 1,
 			},
 		]);
+
+		// [BR-15] Post-finalize active user_blocks (event or global) must NOT alter finalized total_km_event or valid_activities_count
+		const frozenTotalKm = finalDetail.total_km_event;
+		const frozenValidCount = finalDetail.valid_activities_count;
+		const blockerAdmin = await seedUser({ role: "admin" });
+		await env.DB.prepare(
+			`INSERT INTO user_blocks (
+				user_id, event_id, status, reason_code, reason_public, reason_internal, blocked_by, blocked_at
+			) VALUES (?1, NULL, 'active', 'RULE_VIOLATION', 'Chặn ở giải sau', 'Nội bộ', ?2, ?3)`,
+		)
+			.bind(revokedCap.id, blockerAdmin.id, BASE_NOW)
+			.run();
+		const finalAfterBlockRes = await callApi(
+			app,
+			"GET",
+			`/api/events/${evFinal.slug}`,
+			{ cookie },
+		);
+		expect(finalAfterBlockRes.status).toBe(200);
+		const finalAfterBlock = eventDetailSchema.parse(
+			await finalAfterBlockRes.json(),
+		);
+		expect(finalAfterBlock.total_km_event).toBe(frozenTotalKm);
+		expect(finalAfterBlock.valid_activities_count).toBe(frozenValidCount);
 
 		// 9b. Empty string body with Content-Type: application/json on POST /join + idempotent PUT /team with same team_id
 		const evIdem = await seedEvent({ slug: "idem-team-ev", status: "running" });

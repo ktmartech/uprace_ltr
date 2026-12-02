@@ -148,37 +148,55 @@ export async function notifyLeaderboard(
 	const notifiedEventIds: number[] = [];
 	const failedEventIds: number[] = [];
 
-	for (const eventId of eligibleEventIds) {
-		try {
-			const bodyPayload =
-				cleanUserIds.length > 0
-					? { event_id: eventId, user_ids: cleanUserIds }
-					: { event_id: eventId };
+	const NOTIFY_CONCURRENCY = 16;
+	for (
+		let offset = 0;
+		offset < eligibleEventIds.length;
+		offset += NOTIFY_CONCURRENCY
+	) {
+		const batch = eligibleEventIds.slice(offset, offset + NOTIFY_CONCURRENCY);
+		const outcomes = await Promise.all(
+			batch.map(
+				async (
+					eventId,
+				): Promise<{ eventId: number; errorCode: string | null }> => {
+					try {
+						const bodyPayload =
+							cleanUserIds.length > 0
+								? { event_id: eventId, user_ids: cleanUserIds }
+								: { event_id: eventId };
 
-			const res = await getLeaderboardRoomStub(namespace, eventId).fetch(
-				"https://do.internal/changed",
-				{
-					method: "POST",
-					headers: {
-						"Content-Type": "application/json",
-						"x-event-id": String(eventId),
-					},
-					body: JSON.stringify(bodyPayload),
+						const res = await getLeaderboardRoomStub(namespace, eventId).fetch(
+							"https://do.internal/changed",
+							{
+								method: "POST",
+								headers: {
+									"Content-Type": "application/json",
+									"x-event-id": String(eventId),
+								},
+								body: JSON.stringify(bodyPayload),
+							},
+						);
+
+						await res.body?.cancel().catch(() => {});
+						if (!res.ok) {
+							return { eventId, errorCode: `DO_HTTP_${res.status}` };
+						}
+						return { eventId, errorCode: null };
+					} catch (err) {
+						return { eventId, errorCode: toSafeNotifyErrorCode(err) };
+					}
 				},
-			);
+			),
+		);
 
-			if (!res.ok) {
-				await res.body?.cancel().catch(() => {});
-				failedEventIds.push(eventId);
-				emitNotifyErrorLog(logSink, eventId, `DO_HTTP_${res.status}`);
-				continue;
+		for (const outcome of outcomes) {
+			if (outcome.errorCode !== null) {
+				failedEventIds.push(outcome.eventId);
+				emitNotifyErrorLog(logSink, outcome.eventId, outcome.errorCode);
+			} else {
+				notifiedEventIds.push(outcome.eventId);
 			}
-
-			await res.body?.cancel().catch(() => {});
-			notifiedEventIds.push(eventId);
-		} catch (err) {
-			failedEventIds.push(eventId);
-			emitNotifyErrorLog(logSink, eventId, toSafeNotifyErrorCode(err));
 		}
 	}
 
@@ -186,10 +204,12 @@ export async function notifyLeaderboard(
 }
 
 /**
- * Khi VĐV huỷ kết nối Strava (`deauthorize` — Strava API Policy §7.4, `docs/19 §8.11`):
- * - Với sự kiện đang hoạt động (kể cả khi user chỉ là đội trưởng): gửi `POST /changed` để cập nhật snapshot & đẩy live WS.
- * - Với sự kiện đã chốt (`finalized`) hoặc đang khoá (`blocked_at !== null`): xoá `snapshot_json` cache trong DO
- *   qua `POST /invalidate` để lần đọc `/snapshot` kế tiếp hiển thị ngay bản ẩn danh `"VĐV đã rời #id"`, không giữ tên/ảnh cũ.
+ * Khi VĐV huỷ kết nối Strava (`deauthorize` — Strava API Policy §7.4, `docs/19 §8.11`, `[BR-16]`):
+ * - Gửi `POST /revoke-user` tới mọi phòng không phải `draft` để đóng tức thì mọi WebSocket đang mở của `user:<id>` (`4001`).
+ * - Với sự kiện có liên quan tới VĐV (`touched = 1` trong `event_participants`, `user_event_stats`, hoặc `teams.captain_user_id`):
+ *   + Nếu sự kiện đang hoạt động công khai (`published = 1`, `status != 'finalized'`, `blocked_at IS NULL`): kích hoạt thêm `POST /changed`.
+ *   + Mọi trường hợp `touched = 1` còn lại (`published = 0`, `finalized`, hoặc `blocked_at IS NOT NULL`): truyền `invalidate_snapshot: true`
+ *     để xoá `snapshot_json` cũ và đóng kết nối người xem còn lại (`1012`).
  */
 export async function purgeRevokedFromLeaderboardRooms(
 	env: Env,
@@ -206,18 +226,31 @@ export async function purgeRevokedFromLeaderboardRooms(
 		published: number;
 		status: string;
 		blocked_at: number | null;
+		touched: number;
 	}>;
 	try {
 		const res = await env.DB.prepare(
-			`SELECT DISTINCT e.id, e.published, e.status, e.blocked_at
+			`SELECT
+				e.id,
+				e.published,
+				e.status,
+				e.blocked_at,
+				CASE WHEN (
+					EXISTS (
+						SELECT 1 FROM event_participants ep
+						WHERE ep.event_id = e.id AND ep.user_id = ?1
+					)
+					OR EXISTS (
+						SELECT 1 FROM user_event_stats ues
+						WHERE ues.event_id = e.id AND ues.user_id = ?1
+					)
+					OR EXISTS (
+						SELECT 1 FROM teams t
+						WHERE t.event_id = e.id AND t.captain_user_id = ?1
+					)
+				) THEN 1 ELSE 0 END AS touched
 			 FROM events e
-			 WHERE e.id IN (
-				SELECT ep.event_id FROM event_participants ep WHERE ep.user_id = ?1
-				UNION
-				SELECT t.event_id FROM teams t WHERE t.captain_user_id = ?1
-				UNION
-				SELECT ues.event_id FROM user_event_stats ues WHERE ues.user_id = ?1
-			 )`,
+			 WHERE e.status != 'draft'`,
 		)
 			.bind(userId)
 			.all<{
@@ -225,6 +258,7 @@ export async function purgeRevokedFromLeaderboardRooms(
 				published: number;
 				status: string;
 				blocked_at: number | null;
+				touched: number;
 			}>();
 		rows = res.results;
 	} catch (err) {
@@ -232,36 +266,68 @@ export async function purgeRevokedFromLeaderboardRooms(
 		return;
 	}
 
-	const activeIds: number[] = [];
-	const frozenIds: number[] = [];
-	for (const row of rows) {
-		if (row.published !== 1 || row.status === "draft") {
-			continue;
-		}
-		if (row.status !== "finalized" && row.blocked_at === null) {
-			activeIds.push(row.id);
-		} else {
-			frozenIds.push(row.id);
-		}
-	}
-
-	if (activeIds.length > 0) {
-		await notifyLeaderboard(env, activeIds, [userId], options);
-	}
-
 	const namespace = env.LEADERBOARD;
-	for (const eventId of frozenIds) {
-		try {
-			const res = await getLeaderboardRoomStub(namespace, eventId).fetch(
-				"https://do.internal/invalidate",
-				{ method: "POST" },
-			);
-			await res.body?.cancel().catch(() => {});
-			if (!res.ok) {
-				emitNotifyErrorLog(logSink, eventId, `DO_HTTP_${res.status}`);
-			}
-		} catch (err) {
-			emitNotifyErrorLog(logSink, eventId, toSafeNotifyErrorCode(err));
+	const activeTouchedIds: number[] = [];
+
+	for (const row of rows) {
+		const isTouched = row.touched === 1;
+		const isActive =
+			row.published === 1 &&
+			row.status !== "finalized" &&
+			row.blocked_at === null;
+		if (isTouched && isActive) {
+			activeTouchedIds.push(row.id);
 		}
+	}
+
+	const REVOKE_CONCURRENCY = 16;
+	for (let offset = 0; offset < rows.length; offset += REVOKE_CONCURRENCY) {
+		const batch = rows.slice(offset, offset + REVOKE_CONCURRENCY);
+		const outcomes = await Promise.all(
+			batch.map(
+				async (row): Promise<{ eventId: number; errorCode: string | null }> => {
+					const isTouched = row.touched === 1;
+					const isActive =
+						row.published === 1 &&
+						row.status !== "finalized" &&
+						row.blocked_at === null;
+					const invalidateSnapshot = isTouched && !isActive;
+
+					try {
+						const res = await getLeaderboardRoomStub(namespace, row.id).fetch(
+							"https://do.internal/revoke-user",
+							{
+								method: "POST",
+								headers: {
+									"Content-Type": "application/json",
+									"x-event-id": String(row.id),
+								},
+								body: JSON.stringify({
+									user_id: userId,
+									invalidate_snapshot: invalidateSnapshot,
+								}),
+							},
+						);
+						await res.body?.cancel().catch(() => {});
+						if (!res.ok) {
+							return { eventId: row.id, errorCode: `DO_HTTP_${res.status}` };
+						}
+						return { eventId: row.id, errorCode: null };
+					} catch (err) {
+						return { eventId: row.id, errorCode: toSafeNotifyErrorCode(err) };
+					}
+				},
+			),
+		);
+
+		for (const outcome of outcomes) {
+			if (outcome.errorCode !== null) {
+				emitNotifyErrorLog(logSink, outcome.eventId, outcome.errorCode);
+			}
+		}
+	}
+
+	if (activeTouchedIds.length > 0) {
+		await notifyLeaderboard(env, activeTouchedIds, [userId], options);
 	}
 }

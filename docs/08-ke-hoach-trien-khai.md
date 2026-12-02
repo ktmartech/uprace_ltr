@@ -105,12 +105,12 @@ Webhook dev: `cloudflared tunnel --url http://localhost:8787` → đăng ký sub
 - Chi tiết task, check done, rules, skills: [18](18-roadmap-buoc-2-du-lieu-va-luat.md).
 
 ### Sprint 3 (tuần 3) — BXH & real-time
-- [ ] Sự kiện/đội/tham gia API.
-- [ ] Leaderboard API (cá nhân, đội, ngày, giới tính; cờ `rules_json.leaderboard.visibility`).
-- [ ] `LeaderboardRoom` DO: snapshot, debounce 2 s (`ctx.storage.setAlarm`), broadcast; client WebSocket + fallback poll.
-- [ ] *(kéo sớm từ Sprint 4, chốt 2026-12-02)* Tự chuyển trạng thái sự kiện `upcoming → running → grace → awaiting_finalize` trong cron `*/5` ([19 §8 ý 6](19-roadmap-buoc-3-bxh-va-real-time.md)).
-- [ ] Frontend: trang chủ, BXH, đội, trang cá nhân (tiến độ + biểu đồ 14 ngày + hoạt động + lý do), dark mode token.
-- **Done khi:** 2 trình duyệt mở BXH, upload hoạt động → cả hai cập nhật không cần F5.
+- [x] Sự kiện/đội/tham gia API (`src/routes/events.ts`).
+- [x] Leaderboard API (cá nhân, đội, ngày, giới tính; cờ `rules_json.leaderboard.visibility` — `src/services/leaderboard.ts`, `src/routes/leaderboard.ts`).
+- [x] `LeaderboardRoom` DO: snapshot SQLite, debounce 2 s (`ctx.storage.setAlarm`), broadcast Hibernation; client WebSocket + fallback poll 30 s (`src/do/leaderboard-room.ts`, `src/routes/live.ts`, `web/src/hooks/useLeaderboardLive.ts`).
+- [x] *(kéo sớm từ Sprint 4, chốt 2026-12-02)* Tự chuyển trạng thái sự kiện `upcoming → running → grace → awaiting_finalize` trong cron `*/5` ([19 §8 ý 6](19-roadmap-buoc-3-bxh-va-real-time.md)).
+- [x] Frontend: trang chủ, sự kiện, tham gia, BXH, đội, trang cá nhân (tiến độ + biểu đồ 14 ngày + hoạt động + lý do + `"View on Strava"`), dark mode token.
+- **Done khi:** 2 trình duyệt mở BXH, upload hoạt động → cả hai cập nhật không cần F5. *(Đã đạt tự động qua `test/realtime-2clients.test.ts`, test tải 100 WS `test/realtime-load.test.ts` và Playwright 2 trình duyệt `e2e/leaderboard-live.spec.ts`; phần deploy & E2E với Strava thật trên prod chờ chủ repo hoàn tất `T3.0` — [19 §10](19-roadmap-buoc-3-bxh-va-real-time.md))*
 - Chi tiết task, check done, rules, skills: [19](19-roadmap-buoc-3-bxh-va-real-time.md).
 
 ### Sprint 4 (tuần 4) — Admin & vận hành
@@ -145,9 +145,9 @@ Huy hiệu/mốc, thông báo Telegram/Zalo bot, biểu đồ tiến độ, BXH 
 - [ ] Strava đã duyệt capacity ≥ 100 và (lý tưởng) xác nhận use case BXH.
 - [ ] Webhook prod đăng ký đúng URL, verify thành công. *(Route `/webhooks/strava` + CLI `pnpm strava:webhook` đã sẵn sàng; chạy `create` ngay sau khi deploy Sprint 2 lên prod.)*
 - [ ] Secrets prod đã đặt; `TOKEN_ENC_KEY` được sao lưu an toàn (mất key = mọi người phải login lại). *(Đã đặt 2026-12-01; còn chuyển bản sao lưu vào trình quản lý mật khẩu.)*
-- [ ] Logo "Powered by Strava", nút "Connect with Strava" chuẩn brand, link "View on Strava". *(2 asset chính thức đã dùng; link "View on Strava" thêm khi có trang hoạt động — Sprint 3.)*
+- [x] Logo "Powered by Strava", nút "Connect with Strava" chuẩn brand, link "View on Strava". *(2 asset SVG chính thức + link `"View on Strava"` trên từng dòng nhật ký cá nhân đã hoàn tất ở Sprint 3.)*
 - [ ] Privacy Policy + consent. *(Consent + trang `/privacy` tối thiểu đã có; Privacy Policy chính thức cần BTC duyệt.)*
-- [ ] Thể lệ hiển thị trong app khớp `rules_json`.
+- [x] Thể lệ hiển thị trong app khớp `rules_json` (`rulesReadable` & `buildRulesSummary` trong `shared/events.ts`).
 - [ ] Admin ≥ 2 người.
 - [ ] Bật Workers Paid ($5) trong mùa giải (tuỳ chọn, khuyến nghị).
 - [ ] Export D1 định kỳ: `wrangler d1 export clb-race --remote --output backup.sql` (D1 có Time Travel 7–30 ngày, vẫn nên có bản ngoài).

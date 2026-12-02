@@ -54,9 +54,20 @@ export interface ChangedEndpointResponse {
 	readonly alarm_scheduled: boolean;
 }
 
+export interface RevokeUserEndpointResponse {
+	readonly ok: true;
+	readonly evicted_sockets: number;
+	readonly snapshot_invalidated: boolean;
+}
+
 interface ChangedRequestBody {
 	readonly event_id?: number;
 	readonly user_ids?: readonly number[];
+}
+
+interface RevokeUserRequestBody {
+	readonly user_id: number;
+	readonly invalidate_snapshot: boolean;
 }
 
 interface StoredRoomState {
@@ -220,6 +231,62 @@ function parseChangedBody(
 	};
 }
 
+function parseRevokeUserBody(
+	rawText: string,
+): { ok: true; body: RevokeUserRequestBody } | { ok: false; message: string } {
+	const trimmed = rawText.trim();
+	if (trimmed.length === 0) {
+		return { ok: false, message: "Request body must be a JSON object" };
+	}
+
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(trimmed);
+	} catch {
+		return { ok: false, message: "Invalid JSON payload" };
+	}
+
+	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+		return { ok: false, message: "Request body must be a JSON object" };
+	}
+
+	const record = parsed as Record<string, unknown>;
+	for (const key of Object.keys(record)) {
+		if (key !== "user_id" && key !== "invalidate_snapshot") {
+			return {
+				ok: false,
+				message: `Unexpected field '${key}' in /revoke-user`,
+			};
+		}
+	}
+
+	const validUserId = parsePositiveSafeInt(record.user_id);
+	if (validUserId === null || typeof record.user_id !== "number") {
+		return {
+			ok: false,
+			message: "user_id must be a positive safe integer",
+		};
+	}
+
+	if (
+		record.invalidate_snapshot !== undefined &&
+		typeof record.invalidate_snapshot !== "boolean"
+	) {
+		return {
+			ok: false,
+			message: "invalidate_snapshot must be a boolean",
+		};
+	}
+
+	return {
+		ok: true,
+		body: {
+			user_id: validUserId,
+			invalidate_snapshot: record.invalidate_snapshot === true,
+		},
+	};
+}
+
 function parseWsIdentityHeaders(headers: Headers):
 	| {
 			ok: true;
@@ -324,6 +391,7 @@ export class LeaderboardRoom extends DurableObject<Env> {
 		version: number;
 		snapshot: LeaderboardSnapshot;
 	} | null> | null = null;
+	private invalidationEpoch = 0;
 
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
@@ -377,10 +445,17 @@ export class LeaderboardRoom extends DurableObject<Env> {
 						{ status: 405, headers: { Allow: "POST" } },
 					);
 				}
-				this.ctx.storage.sql.exec(
-					"UPDATE room_state SET snapshot_json = NULL WHERE id = 1",
-				);
+				this.invalidateSnapshotAndCloseViewers();
 				return Response.json({ ok: true }, { status: 200 });
+			}
+			case "/revoke-user": {
+				if (request.method !== "POST") {
+					return Response.json(
+						createErrorBody("VALIDATION_ERROR", "Method not allowed"),
+						{ status: 405, headers: { Allow: "POST" } },
+					);
+				}
+				return this.handleRevokeUser(request);
 			}
 			case "/ws": {
 				if (request.method !== "GET") {
@@ -569,6 +644,58 @@ export class LeaderboardRoom extends DurableObject<Env> {
 		return { ok: true, eventId: resolved };
 	}
 
+	private invalidateSnapshotAndCloseViewers(
+		skipSockets?: ReadonlySet<WebSocket>,
+	): void {
+		this.invalidationEpoch += 1;
+		this.ctx.storage.sql.exec(
+			"UPDATE room_state SET snapshot_json = NULL WHERE id = 1",
+		);
+		for (const ws of this.ctx.getWebSockets()) {
+			if (skipSockets?.has(ws)) {
+				continue;
+			}
+			try {
+				ws.close(1012, "Snapshot invalidated");
+			} catch {
+				// Bỏ qua nếu socket đã đóng
+			}
+		}
+	}
+
+	private async handleRevokeUser(request: Request): Promise<Response> {
+		const rawBody = await request.text();
+		const parsedBody = parseRevokeUserBody(rawBody);
+		if (!parsedBody.ok) {
+			return Response.json(
+				createErrorBody("VALIDATION_ERROR", parsedBody.message),
+				{ status: 400 },
+			);
+		}
+
+		const { user_id: userId, invalidate_snapshot: invalidateSnapshot } =
+			parsedBody.body;
+		const userSockets = this.ctx.getWebSockets(`user:${userId}`);
+		for (const ws of userSockets) {
+			try {
+				ws.close(4001, "Strava connection revoked");
+			} catch {
+				// Bỏ qua nếu socket đã đóng
+			}
+		}
+
+		if (invalidateSnapshot) {
+			this.invalidateSnapshotAndCloseViewers(new Set(userSockets));
+		}
+
+		const response: RevokeUserEndpointResponse = {
+			ok: true,
+			evicted_sockets: userSockets.length,
+			snapshot_invalidated: invalidateSnapshot,
+		};
+		return Response.json(response, { status: 200 });
+	}
+
 	private ensureInitialSnapshot(
 		eventId: number,
 	): Promise<{ version: number; snapshot: LeaderboardSnapshot } | null> {
@@ -580,11 +707,15 @@ export class LeaderboardRoom extends DurableObject<Env> {
 			if (existing.snapshot !== undefined && existing.version !== undefined) {
 				return { version: existing.version, snapshot: existing.snapshot };
 			}
+			const epochBeforeBuild = this.invalidationEpoch;
 			const event = await this.loadEventForRoom(eventId);
 			if (!event) {
 				return null;
 			}
-			const snapshot = await buildLeaderboardSnapshot(this.env.DB, event);
+			let snapshot = await buildLeaderboardSnapshot(this.env.DB, event);
+			if (this.invalidationEpoch !== epochBeforeBuild) {
+				snapshot = await buildLeaderboardSnapshot(this.env.DB, event);
+			}
 			const latest = this.readStoredState();
 			if (latest.snapshot !== undefined && latest.version !== undefined) {
 				return { version: latest.version, snapshot: latest.snapshot };
