@@ -8,6 +8,7 @@
 
 import { type Env, validateEnvOnce } from "./env";
 import { evaluateUser } from "./scoring/evaluate-user";
+import { notifyLeaderboard } from "./services/notify-leaderboard";
 import { resumePendingBackfills } from "./strava/backfill";
 import {
 	type ProcessWebhookResult,
@@ -220,6 +221,7 @@ async function runFiveMinuteQueueCron(
 		const res = await processWebhookEvent(row.id, env, {
 			stravaFetch: countingStravaFetch,
 			now: nowFn,
+			logSink: options.cronLogSink,
 		});
 		webhookOutcomes.push(res);
 
@@ -239,6 +241,7 @@ async function runFiveMinuteQueueCron(
 			now: nowFn,
 			maxTotalStravaCalls: remainingCalls,
 			shouldStop: isOverTimeBudget,
+			logSink: options.cronLogSink,
 		});
 		backfillUsersProcessed = backfillRes.processedUsers;
 		if (
@@ -304,6 +307,7 @@ async function runNightlyRescoreCron(
 	let totalBatchStatements = 0;
 	let totalRowsWritten = 0;
 	let stoppedByBudget = false;
+	const changedEventIds = new Set<number>();
 
 	for (const pair of participants) {
 		if (clockMs() - startedAtMs >= maxDurationMs) {
@@ -320,6 +324,16 @@ async function runNightlyRescoreCron(
 		participantsEvaluated += 1;
 		totalBatchStatements += evalRes.batchStatements;
 		totalRowsWritten += evalRes.rowsWritten;
+		if (evalRes.skipped === null && evalRes.rowsWritten > 0) {
+			changedEventIds.add(evalRes.eventId);
+		}
+	}
+
+	// Gộp theo sự kiện: 100 VĐV trong 1 sự kiện chỉ phát tối đa 1 lệnh POST /changed tới DO (docs/19 T3.8)
+	if (changedEventIds.size > 0) {
+		await notifyLeaderboard(env, [...changedEventIds], undefined, {
+			logSink: options.cronLogSink,
+		});
 	}
 
 	return {

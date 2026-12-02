@@ -18,6 +18,7 @@ import {
 	createLeaderboardRoutes,
 	type LeaderboardRouteOptions,
 } from "./routes/leaderboard";
+import { createLiveRoutes, type LiveRouteOptions } from "./routes/live";
 import { createMeRoutes } from "./routes/me";
 import {
 	createMeActivitiesRoutes,
@@ -27,12 +28,14 @@ import {
 	createWebhookRoutes,
 	type WebhookRouteOptions,
 } from "./routes/webhooks";
+import { notifyLeaderboard } from "./services/notify-leaderboard";
 
 export interface AppOptions
 	extends AuthRouteOptions,
 		WebhookRouteOptions,
 		EventsRouteOptions,
 		LeaderboardRouteOptions,
+		LiveRouteOptions,
 		MeActivitiesRouteOptions {
 	readonly requestLogSink?: (line: string) => void;
 }
@@ -69,10 +72,28 @@ export function createApp(options: AppOptions = {}) {
 	// 6. Hồ sơ người dùng & consent (T1.9)
 	instance.route("/api/me", createMeRoutes());
 
-	// 7. Sự kiện, BXH, đội, tiến độ & hoạt động cá nhân (T3.3–T3.6, T3.10)
+	// 7. Sự kiện, BXH, đội, tiến độ, hoạt động cá nhân & WebSocket live (T3.3–T3.10)
 	instance.route("/api/events", createMeActivitiesRoutes(options));
 	instance.route("/api/events", createLeaderboardRoutes(options));
-	instance.route("/api/events", createEventsRoutes(options));
+	instance.route(
+		"/api/events",
+		createLiveRoutes({
+			logSink: options.logSink ?? options.requestLogSink,
+		}),
+	);
+	instance.route(
+		"/api/events",
+		createEventsRoutes({
+			...options,
+			onLeaderboardChanged:
+				options.onLeaderboardChanged ??
+				(async (env, eventIds, userId) => {
+					await notifyLeaderboard(env, eventIds, [userId], {
+						logSink: options.logSink ?? options.requestLogSink,
+					});
+				}),
+		}),
+	);
 
 	// 8. Strava Webhook — ngoài CSRF/session (T2.8)
 	instance.route("/webhooks", createWebhookRoutes(options));

@@ -619,6 +619,7 @@ export interface EnrichActivityStreamsResult {
 	readonly fetched: boolean;
 	readonly rescored: boolean;
 	readonly rateLimit: RateLimitInfo | null;
+	readonly evalSummary?: EvaluateUserAllEventsResult;
 	readonly skippedReason?:
 		| "not_needed"
 		| "already_checked"
@@ -828,11 +829,12 @@ export async function maybeEnrichActivityWithStreams(
 		streamsCheckedAt: now,
 	}).run();
 
-	await evaluateUserAllEvents(db, params.userId, now);
+	const rescoredSummary = await evaluateUserAllEvents(db, params.userId, now);
 
 	return {
 		fetched: true,
 		rescored: true,
 		rateLimit: streamRateLimit,
+		evalSummary: rescoredSummary,
 	};
 }
