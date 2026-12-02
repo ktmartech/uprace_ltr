@@ -11,6 +11,7 @@ const EXPECTED_TABLES = [
 	"event_boards",
 	"event_participants",
 	"events",
+	"rate_limits",
 	"sessions",
 	"strava_tokens",
 	"teams",
@@ -22,7 +23,7 @@ const EXPECTED_TABLES = [
 ];
 
 describe("D1 migration 0001_init, constraints, triggers, and dev seed", () => {
-	it("creates all 16 domain tables, partial unique index, and audit_logs triggers", async () => {
+	it("creates all 18 domain tables, partial unique index, and audit_logs triggers", async () => {
 		const { results: tableRows } = await env.DB.prepare(
 			"SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name != 'd1_migrations' ORDER BY name",
 		).all<{ name: string }>();
@@ -162,6 +163,54 @@ describe("D1 migration 0001_init, constraints, triggers, and dev seed", () => {
 
 		expect(remainingSession).toBeNull();
 		expect(remainingToken).toBeNull();
+	});
+
+	it("[BR-12, BR-25] enforces rate_limits composite PK, foreign key ON DELETE CASCADE, and idx_results_event_date index (migration 0006)", async () => {
+		const indexRow = await env.DB.prepare(
+			"SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_results_event_date'",
+		).first<{ name: string }>();
+		expect(indexRow).toEqual({ name: "idx_results_event_date" });
+
+		await expect(
+			env.DB.prepare(
+				"INSERT INTO rate_limits (user_id, bucket, count) VALUES (?, ?, ?)",
+			)
+				.bind(999998, "2026-12-02T05:00", 1)
+				.run(),
+		).rejects.toThrow(/FOREIGN KEY/i);
+
+		const user = await env.DB.prepare(
+			"INSERT INTO users (strava_athlete_id, display_name) VALUES (?, ?) RETURNING id",
+		)
+			.bind(30099, "Rate Limit User")
+			.first<{ id: number }>();
+		const userId = user?.id ?? 0;
+
+		await env.DB.prepare(
+			"INSERT INTO rate_limits (user_id, bucket, count) VALUES (?, ?, 1) ON CONFLICT (user_id, bucket) DO UPDATE SET count = count + 1",
+		)
+			.bind(userId, "29933760")
+			.run();
+		await env.DB.prepare(
+			"INSERT INTO rate_limits (user_id, bucket, count) VALUES (?, ?, 1) ON CONFLICT (user_id, bucket) DO UPDATE SET count = count + 1",
+		)
+			.bind(userId, "29933760")
+			.run();
+
+		const rl = await env.DB.prepare(
+			"SELECT count FROM rate_limits WHERE user_id = ? AND bucket = ?",
+		)
+			.bind(userId, "29933760")
+			.first<{ count: number }>();
+		expect(rl?.count).toBe(2);
+
+		await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId).run();
+		const afterDelete = await env.DB.prepare(
+			"SELECT count FROM rate_limits WHERE user_id = ?",
+		)
+			.bind(userId)
+			.first();
+		expect(afterDelete).toBeNull();
 	});
 
 	it("enforces append-only immutability on audit_logs (INSERT allowed, UPDATE & DELETE blocked)", async () => {
