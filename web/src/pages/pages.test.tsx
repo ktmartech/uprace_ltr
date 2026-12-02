@@ -65,10 +65,18 @@ describe("Trang khách (/)", () => {
 		expect(connect).toHaveFocus();
 	});
 
-	it("redirects a signed-in user to /me", async () => {
+	it("redirects a signed-in user to /events and user-chip navigates to /me", async () => {
+		const user = userEvent.setup();
 		api.me = { ...member, consent_at: 1_796_000_000 };
 		const { router } = renderApp("/");
+		await waitFor(() => expect(router.state.location.pathname).toBe("/events"));
+
+		const chip = await screen.findByRole("link", { name: member.display_name });
+		await user.click(chip);
 		await waitFor(() => expect(router.state.location.pathname).toBe("/me"));
+		expect(
+			await screen.findByRole("heading", { name: member.display_name }),
+		).toBeInTheDocument();
 	});
 });
 

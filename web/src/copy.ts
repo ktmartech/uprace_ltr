@@ -1,8 +1,18 @@
-/** Mọi chuỗi giao diện (tiếng Việt) gom ở đây (rule 11 §i18n). Nội dung consent: `CONSENT_COPY_VI` (shared). */
+import { shellCopy } from "@/copy/shell";
+
+/**
+ * Mọi chuỗi giao diện (tiếng Việt) gom ở đây (rule 11 §i18n).
+ * Nội dung consent: `CONSENT_COPY_VI` (`@shared/me`).
+ * Các màn hình mới có thể tách module trong `web/src/copy/*.ts` rồi gộp vào `copy`.
+ */
 export const copy = {
 	appName: "CLB Race",
+	shell: shellCopy,
 	nav: {
 		home: "Trang chủ",
+		events: shellCopy.desktopNav.events,
+		leaderboard: shellCopy.desktopNav.leaderboard,
+		myProgress: shellCopy.desktopNav.myProgress,
 		me: "Hồ sơ",
 		privacy: "Quyền riêng tư",
 	},

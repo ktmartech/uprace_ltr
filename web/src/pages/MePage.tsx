@@ -1,8 +1,9 @@
 import type { MeResponse } from "@shared/me";
 import { CircleAlert, CircleCheck, LogOut } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { Navigate, useNavigate } from "react-router";
-import { ConsentDialog } from "@/components/ConsentDialog";
+import { useConsentDialog } from "@/components/ConsentContext";
+import { getInitials } from "@/components/Layout";
 import { LoadError, Loading } from "@/components/Status";
 import { Button } from "@/components/ui/button";
 import { copy } from "@/copy";
@@ -40,8 +41,7 @@ function StatusText({ ok, children }: { ok: boolean; children: ReactNode }) {
 function Profile({ me }: { me: MeResponse }) {
 	const navigate = useNavigate();
 	const logout = useLogout();
-	// Chưa consent → tự mở hộp thoại; "Để sau" thì đóng, mở lại bằng nút.
-	const [consentOpen, setConsentOpen] = useState(me.consent_at === null);
+	const { openConsentDialog } = useConsentDialog();
 
 	const onLogout = () => {
 		logout.mutate(undefined, {
@@ -52,7 +52,7 @@ function Profile({ me }: { me: MeResponse }) {
 	return (
 		<section
 			aria-labelledby="me-title"
-			className="rounded-card border border-line bg-surface p-6 shadow-card sm:p-8"
+			className="mx-auto max-w-2xl rounded-lg border border-border bg-surface p-6 shadow-sm sm:p-8"
 		>
 			<div className="flex items-center gap-4">
 				{me.avatar_url ? (
@@ -67,23 +67,23 @@ function Profile({ me }: { me: MeResponse }) {
 				) : (
 					<div
 						aria-hidden
-						className="flex size-16 items-center justify-center rounded-full bg-brand-100 text-xl font-bold text-brand-700"
+						className="flex size-16 items-center justify-center rounded-full border border-brand-100 bg-tint text-xl font-bold text-brand-text"
 					>
-						{me.display_name.slice(0, 1).toUpperCase()}
+						{getInitials(me.display_name)}
 					</div>
 				)}
 				<div>
 					<p className="text-sm text-ink-muted">{copy.me.title}</p>
 					<h1
 						id="me-title"
-						className="text-2xl font-extrabold tracking-tight text-ink"
+						className="font-display text-2xl font-extrabold tracking-tight text-ink"
 					>
 						{me.display_name}
 					</h1>
 				</div>
 			</div>
 
-			<dl className="mt-6 divide-y divide-line border-y border-line">
+			<dl className="mt-6 divide-y divide-border border-y border-border">
 				<Row label={copy.me.roleLabel}>{copy.me.role[me.role]}</Row>
 				<Row label={copy.me.sexLabel}>
 					{me.sex ? copy.me.sex[me.sex] : copy.me.sex.unknown}
@@ -111,7 +111,7 @@ function Profile({ me }: { me: MeResponse }) {
 					</Button>
 				)}
 				{me.consent_at === null && (
-					<Button variant="outline" onClick={() => setConsentOpen(true)}>
+					<Button variant="outline" onClick={openConsentDialog}>
 						{copy.me.consentOpen}
 					</Button>
 				)}
@@ -124,8 +124,6 @@ function Profile({ me }: { me: MeResponse }) {
 					{logout.isPending ? copy.me.loggingOut : copy.me.logout}
 				</Button>
 			</div>
-
-			<ConsentDialog open={consentOpen} onOpenChange={setConsentOpen} />
 		</section>
 	);
 }
