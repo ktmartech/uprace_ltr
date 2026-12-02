@@ -1,5 +1,7 @@
 // Thêm VĐV vào sự kiện theo Strava athlete ID (T2.0, docs/18 §5):
 //   pnpm event:join -- --event <slug> --athlete <strava_athlete_id> [--team <name>] [--remote]
+// Lưu ý vận hành (T3.4): `pnpm event:join` được giữ lại cho vận hành/seed dữ liệu;
+// ưu tiên dùng `POST /api/events/:slug/join` khi có thể.
 import { AppError, formatZodErrorMessage } from "../shared/errors.ts";
 import {
 	buildEventJoinLookupStatements,

@@ -13,13 +13,17 @@ import {
 	handleAppError,
 	handleNotFound,
 } from "./middleware/common";
+import { createEventsRoutes, type EventsRouteOptions } from "./routes/events";
 import { createMeRoutes } from "./routes/me";
 import {
 	createWebhookRoutes,
 	type WebhookRouteOptions,
 } from "./routes/webhooks";
 
-export interface AppOptions extends AuthRouteOptions, WebhookRouteOptions {
+export interface AppOptions
+	extends AuthRouteOptions,
+		WebhookRouteOptions,
+		EventsRouteOptions {
 	readonly requestLogSink?: (line: string) => void;
 }
 
@@ -55,7 +59,10 @@ export function createApp(options: AppOptions = {}) {
 	// 6. Hồ sơ người dùng & consent (T1.9)
 	instance.route("/api/me", createMeRoutes());
 
-	// 7. Strava Webhook — ngoài CSRF/session (T2.8)
+	// 7. Sự kiện & tham gia/rời/đổi đội (T3.3, T3.4)
+	instance.route("/api/events", createEventsRoutes(options));
+
+	// 8. Strava Webhook — ngoài CSRF/session (T2.8)
 	instance.route("/webhooks", createWebhookRoutes(options));
 
 	return instance;

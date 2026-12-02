@@ -51,6 +51,8 @@ pnpm event:create -- --file events/pilot.json                          # tạo/c
 pnpm event:join -- --event pilot-dec-2026 --athlete 900001 --team "Đội Tia Chớp" # tham gia sự kiện theo Strava athlete id (thêm --remote cho prod)
 ```
 
+> Lưu ý: `pnpm event:join` được giữ lại cho vận hành/seed dữ liệu; ưu tiên dùng API `POST /api/events/:slug/join` khi có thể (tự kiểm tra consent/chặn/khoá đội, kích hoạt backfill + chấm điểm ngay).
+
 ### 5. Khởi chạy server phát triển
 
 ```bash
