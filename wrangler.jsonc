@@ -21,11 +21,11 @@
 			"migrations_dir": "migrations"
 		}
 	],
-	// Durable Objects & Cron đối soát 3h — bật ở Sprint 3–4 (docs/08 §3, docs/18 §8.7):
-	// "durable_objects": {
-	//   "bindings": [{ "name": "LEADERBOARD", "class_name": "LeaderboardRoom" }]
-	// },
-	// "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LeaderboardRoom"] }],
+	// Durable Objects — LeaderboardRoom (T3.7, docs/03 §3, docs/19 §5):
+	"durable_objects": {
+		"bindings": [{ "name": "LEADERBOARD", "class_name": "LeaderboardRoom" }]
+	},
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["LeaderboardRoom"] }],
 	"triggers": {
 		"crons": ["*/5 * * * *", "0 17 * * *"]
 	},
