@@ -185,6 +185,7 @@ CREATE TABLE activity_results (
 );
 CREATE INDEX idx_results_event_user ON activity_results(event_id, user_id);
 CREATE INDEX idx_results_event_status ON activity_results(event_id, auto_status);
+CREATE INDEX idx_results_event_date ON activity_results(event_id, local_date, final_status);
 
 -- Bảng tổng hợp (materialized) — cập nhật mỗi lần evaluateUser
 CREATE TABLE user_event_stats (
@@ -232,6 +233,13 @@ CREATE TABLE backfill_jobs (
   updated_at               INTEGER NOT NULL DEFAULT (unixepoch())
 );
 CREATE INDEX idx_backfill_status ON backfill_jobs(status, updated_at);
+
+CREATE TABLE rate_limits (
+  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  bucket   TEXT NOT NULL,
+  count    INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, bucket)
+);
 
 -- ───────────── Giám sát & chặn user (docs/10) ─────────────
 CREATE TABLE user_suspicion (
