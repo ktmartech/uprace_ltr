@@ -27,12 +27,9 @@ export function HomePage() {
 			aria-labelledby="home-title"
 			className="mx-auto max-w-2xl rounded-xl border border-border bg-surface p-6 shadow-md sm:p-10"
 		>
-			<span className="inline-flex items-center rounded-pill border border-brand-100 bg-tint px-2.5 py-0.5 text-xs font-bold text-brand-text">
-				{copy.shell.brandSub}
-			</span>
 			<h1
 				id="home-title"
-				className="mt-3 font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl"
+				className="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl"
 			>
 				{copy.home.title}
 			</h1>

@@ -440,7 +440,7 @@ async function removeTempDirWithRetry(dirPath: string): Promise<void> {
 }
 
 async function assertInitialBoardState(page: Page): Promise<void> {
-	await expect(page.getByText("LIVE · WS")).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByText("Trực tiếp")).toBeVisible({ timeout: 15_000 });
 	const user2Row = page.getByTestId("athlete-row-2");
 	await expect(user2Row).toBeVisible();
 	await expect(user2Row).toContainText("Trần Thị B");

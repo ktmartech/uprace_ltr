@@ -128,12 +128,12 @@ export const eventsCopy = {
 		organizerName: "Ban Tổ Chức CLB Race",
 		organizerSubtitle: "Câu lạc bộ Chạy bộ Nội bộ",
 		syncPrivacyHeading: "Đồng bộ & Bảo mật dữ liệu",
-		webhookLabel: "Webhook Strava:",
-		webhookValue: "< 2 phút (p95)",
+		webhookLabel: "Đồng bộ tự động:",
+		webhookValue: "Dưới 2 phút",
 		privacyPrefix: "Chỉ hiển thị",
 		privacyStrong: "tổng km & số ngày",
 		privacySuffix: ", ẩn bản đồ/tên bài chạy riêng tư",
-		timezonePrefix: "TZ:",
+		timezonePrefix: "Múi giờ:",
 	},
 	join: {
 		pageHeading: (eventName: string) =>
@@ -142,13 +142,13 @@ export const eventsCopy = {
 				: "Đăng ký tham gia sự kiện",
 		loadingAriaLabel: "Đang tải trang đăng ký sự kiện",
 		backToEvent: "Quay lại sự kiện",
-		ucBadge: "UC-02 · Đăng ký tham gia giải",
+		ucBadge: "Đăng ký tham gia giải",
 		stepperAriaLabel: "Các bước tham gia sự kiện",
-		step1Meta: "Bước 1 · OAuth 2.0",
+		step1Meta: "Bước 1",
 		step1Title: "Kết nối tài khoản Strava",
-		step2Meta: "Bước 2 · Bảng & Đội (BR-01)",
+		step2Meta: "Bước 2",
 		step2Title: "Xác nhận hồ sơ & Chọn đội",
-		step3Meta: "Bước 3 · Consent & Backfill",
+		step3Meta: "Bước 3",
 		step3Title: "Đồng ý thể lệ & Quét bài chạy",
 		guestBadge: "Yêu cầu xác thực Strava",
 		guestHeading: (eventName: string) =>
@@ -156,22 +156,22 @@ export const eventsCopy = {
 				? `Kết nối Strava để bắt đầu đăng ký "${eventName}"`
 				: "Kết nối Strava để bắt đầu đăng ký tham gia giải",
 		guestDescription:
-			"Hệ thống sử dụng Strava làm nguồn dữ liệu duy nhất để tự động đồng bộ quãng đường qua Webhook, không cần nhập tay hay chụp màn hình đối soát.",
+			"Hệ thống sử dụng Strava làm nguồn dữ liệu duy nhất để tự động đồng bộ quãng đường, không cần nhập tay hay chụp màn hình đối soát.",
 		guestScopeNote:
-			"Khi kết nối, hãy giữ quyền xem hoạt động (bao gồm bài để chế độ Only me theo BR-16). Hệ thống tuyệt đối không hiển thị tên hay bản đồ bài chạy cho người khác.",
-		blockedBadge: "HTTP 403 BLOCKED",
+			"Khi kết nối, hãy giữ quyền xem hoạt động (bao gồm bài để chế độ riêng tư). Hệ thống tuyệt đối không hiển thị tên hay bản đồ bài chạy cho người khác.",
+		blockedBadge: "Tạm khoá đăng ký",
 		blockedHeading: "Tài khoản đang bị khoá quyền tham gia giải",
 		blockedDescription:
-			"Theo quy tắc BR-19, tài khoản đang trong danh sách chặn không thể đăng ký sự kiện mới hoặc chuyển đội thi đấu.",
+			"Tài khoản đang trong danh sách chặn không thể đăng ký sự kiện mới hoặc chuyển đội thi đấu.",
 		blockedReasonLabel: "Lý do công khai:",
 		blockedReasonFallback: "Vi phạm thể lệ giải",
 		blockedExpiresLabel: (dateText: string) => `Hiệu lực đến: ${dateText}`,
 		blockedBackCta: "Xem thông tin giải",
-		notJoinableBadge: "EVENT_NOT_JOINABLE",
+		notJoinableBadge: "Cổng đăng ký đóng",
 		notJoinableHeading: "Sự kiện hiện không mở đăng ký",
 		notJoinableDescription:
 			"Sự kiện chưa tới thời điểm mở cổng đăng ký hoặc đã chuyển sang giai đoạn ân hạn / chốt kết quả.",
-		submittingHeading: "Đang khởi tạo hồ sơ thi đấu & chạy Backfill Strava...",
+		submittingHeading: "Đang khởi tạo hồ sơ thi đấu & đồng bộ Strava...",
 		submittingDescription:
 			"Hệ thống đang ghi nhận đăng ký và quét các hoạt động hợp lệ trong khung giờ sự kiện.",
 		joinedBadge: "Đã đăng ký thành công",
@@ -187,13 +187,13 @@ export const eventsCopy = {
 			return "Tích luỹ tự do theo thể lệ";
 		},
 		receiptTargetFallback: "Theo thể lệ hoàn thành giải",
-		receiptTeamLabel: "Đội thi đấu (BR-01)",
+		receiptTeamLabel: "Đội thi đấu",
 		teamIndividual: "Thi đấu cá nhân",
 		teamUnassigned: "Chưa chọn đội",
 		teamLockBefore: (dateText: string) => `Đổi trước khoá đội ${dateText}`,
-		teamLockedNote: "Đã khoá đổi đội (BR-01)",
+		teamLockedNote: "Đã khoá đổi đội",
 		teamOpenNote: "Được đổi đội trong thời gian mở",
-		receiptBackfillLabel: "Trạng thái Backfill",
+		receiptBackfillLabel: "Trạng thái đồng bộ",
 		backfillStatus: {
 			pending: "Đang chờ quét bài chạy",
 			running: "Đang đồng bộ từ Strava",
@@ -201,7 +201,7 @@ export const eventsCopy = {
 			failed: "Đang chờ đồng bộ lại tự động",
 			idle: "Đã kích hoạt đồng bộ tự động",
 		},
-		backfillSub: "Webhook thời gian thực đang bật",
+		backfillSub: "Tự động đồng bộ đang bật",
 		leaveEventCta: "Rời sự kiện",
 		leavingEventCta: "Đang rời sự kiện...",
 		leaveLockedNote: "Giải đang diễn ra — Không thể tự rời giải",
@@ -219,14 +219,14 @@ export const eventsCopy = {
 		sexMaleHint: "Xếp bảng Nam & toàn giải",
 		sexFemaleHint: "Xếp bảng Nữ & toàn giải",
 		sexSyncedNote: "Giới tính đã đồng bộ từ hồ sơ Strava",
-		sec2Title: "2. Chọn Đội thi đấu trong sự kiện (BR-01)",
+		sec2Title: "2. Chọn Đội thi đấu trong sự kiện",
 		sec2Desc: "Mỗi VĐV thuộc tối đa 1 đội trong sự kiện.",
 		sec2DescWithLock: (dateText: string) =>
 			`Mỗi VĐV thuộc tối đa 1 đội. Bạn được tự đổi đội trước mốc khoá đội ${dateText}.`,
-		teamLockedBannerTitle: "Đã khoá chọn đội (TEAM_LOCKED)",
+		teamLockedBannerTitle: "Đã khoá chọn đội",
 		teamLockedBannerDesc:
-			"Đã quá thời hạn chọn hoặc đổi đội theo quy tắc BR-01. Bạn vẫn có thể xác nhận đăng ký thi đấu cá nhân.",
-		sec3Title: "3. Đồng bộ Backfill & Đồng ý điều khoản tham gia",
+			"Đã quá thời hạn chọn hoặc đổi đội. Bạn vẫn có thể xác nhận đăng ký thi đấu cá nhân.",
+		sec3Title: "3. Đồng bộ dữ liệu & Đồng ý điều khoản tham gia",
 		sec3Desc:
 			"Xác nhận quyền chia sẻ số liệu tổng hợp nội bộ CLB theo chính sách Strava API.",
 		backfillNoticeStrong: "Tự động tính các bài chạy từ đầu giải:",
@@ -251,7 +251,7 @@ export const eventsCopy = {
 		errConsentApiRequired:
 			"Cần xác nhận đồng ý chia sẻ số liệu CLB trước khi tham gia sự kiện.",
 		errTeamLocked:
-			"Thời hạn chọn đội đã kết thúc (TEAM_LOCKED). Bạn có thể bấm xác nhận lại để tham gia cá nhân.",
+			"Thời hạn chọn đội đã kết thúc. Bạn có thể bấm xác nhận lại để tham gia cá nhân.",
 		errNotJoinable: "Sự kiện hiện không mở đăng ký tham gia.",
 		errBlocked:
 			"Tài khoản của bạn đang bị khoá quyền tham gia hoặc thao tác trong sự kiện này.",
