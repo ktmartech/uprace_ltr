@@ -10,7 +10,7 @@ import {
 import { copy } from "@/copy";
 import { useGiveConsent } from "@/hooks/useMe";
 
-interface ConsentDialogProps {
+export interface ConsentDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 }
@@ -37,7 +37,7 @@ export function ConsentDialog({ open, onOpenChange }: ConsentDialogProps) {
 				<h3 className="mt-5 text-sm font-semibold text-ink">
 					{copy.consent.visibleHeading}
 				</h3>
-				<ul className="mt-2 space-y-2 text-sm text-ink-secondary">
+				<ul className="mt-2 space-y-2 text-sm text-ink-2">
 					{CONSENT_COPY_VI.visible.map((item) => (
 						<li key={item} className="flex gap-2">
 							<Check
@@ -52,7 +52,7 @@ export function ConsentDialog({ open, onOpenChange }: ConsentDialogProps) {
 				<h3 className="mt-5 text-sm font-semibold text-ink">
 					{copy.consent.neverHeading}
 				</h3>
-				<ul className="mt-2 space-y-2 text-sm text-ink-secondary">
+				<ul className="mt-2 space-y-2 text-sm text-ink-2">
 					{CONSENT_COPY_VI.neverVisible.map((item) => (
 						<li key={item} className="flex gap-2">
 							<EyeOff
@@ -67,7 +67,7 @@ export function ConsentDialog({ open, onOpenChange }: ConsentDialogProps) {
 				{consent.isError && (
 					<p
 						role="alert"
-						className="mt-4 rounded-control border border-danger-border bg-danger-bg p-3 text-sm text-danger-text"
+						className="mt-4 rounded-md border border-danger-border bg-danger-bg p-3 text-sm text-danger-text"
 					>
 						{copy.consent.failed}
 					</p>

@@ -3,23 +3,37 @@ import poweredWhite from "@/assets/strava/api_logo_pwrdBy_strava_horiz_white.svg
 import connectButton from "@/assets/strava/btn_strava_connect_with_orange.svg";
 import { copy } from "@/copy";
 import { STRAVA_LOGIN_PATH } from "@/lib/api";
+import { cn } from "@/lib/utils";
+
+export interface ConnectWithStravaButtonProps {
+	/** Phiên bản gọn cho thanh trên (`topbar`), vẫn giữ nguyên tỷ lệ SVG chính thức của Strava. */
+	compact?: boolean;
+	className?: string;
+}
 
 /**
- * Nút "Connect with Strava" — ảnh chính thức từ Strava Brand Guidelines, không tự vẽ/đổi màu (rule 11).
+ * Nút "Connect with Strava" — ảnh chính thức từ Strava Brand Guidelines, không tự vẽ/đổi màu (rule 04, 11).
  * Là liên kết thường: OAuth cần điều hướng toàn trang.
  */
-export function ConnectWithStravaButton() {
+export function ConnectWithStravaButton({
+	compact = false,
+	className,
+}: ConnectWithStravaButtonProps = {}) {
 	return (
 		<a
 			href={STRAVA_LOGIN_PATH}
-			className="inline-block rounded-md"
-			aria-label={copy.home.connectLabel}
+			className={cn(
+				"inline-flex items-center rounded-md transition-transform duration-[var(--duration-fast)] ease-spring active:scale-[0.985]",
+				className,
+			)}
+			aria-label={compact ? undefined : copy.home.connectLabel}
 		>
 			<img
 				src={connectButton}
 				alt="Connect with Strava"
-				width={237}
-				height={48}
+				width={compact ? 188 : 237}
+				height={compact ? 38 : 48}
+				className={compact ? "h-9.5 w-auto" : undefined}
 			/>
 		</a>
 	);
@@ -33,8 +47,9 @@ export function PoweredByStrava() {
 			<img
 				src={poweredOrange}
 				alt={copy.common.poweredByStrava}
-				width={182}
-				height={18}
+				width={162}
+				height={16}
+				className="h-4 w-auto"
 			/>
 		</picture>
 	);

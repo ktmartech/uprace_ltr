@@ -1,5 +1,6 @@
-import { errorResponseSchema } from "@shared/errors";
-import { type MeResponse, meResponseSchema } from "@shared/me";
+import type { MeResponse } from "@shared/me";
+
+export type { MeResponse };
 
 /** Lỗi API theo khung chuẩn `{ error: { code, message } }` (rule 06). */
 export class ApiError extends Error {
@@ -14,6 +15,41 @@ export class ApiError extends Error {
 	}
 }
 
+async function parseMePayload(payload: unknown): Promise<MeResponse> {
+	const { meResponseSchema } = await import("@shared/me");
+	return meResponseSchema.parse(payload);
+}
+
+async function throwResponseError(res: Response): Promise<never> {
+	let code = "INTERNAL";
+	let message = `Request failed with status ${res.status}`;
+	try {
+		const body: unknown = await res.json();
+		const { errorResponseSchema } = await import("@shared/errors");
+		const parsed = errorResponseSchema.safeParse(body);
+		if (parsed.success) {
+			code = parsed.data.error.code;
+			message = parsed.data.error.message;
+		} else if (
+			typeof body === "object" &&
+			body !== null &&
+			"error" in body &&
+			typeof body.error === "object" &&
+			body.error !== null &&
+			"code" in body.error &&
+			typeof body.error.code === "string" &&
+			"message" in body.error &&
+			typeof body.error.message === "string"
+		) {
+			code = body.error.code;
+			message = body.error.message;
+		}
+	} catch {
+		// body không phải JSON — giữ thông báo mặc định
+	}
+	throw new ApiError(res.status, code, message);
+}
+
 async function request(
 	path: string,
 	init: RequestInit = {},
@@ -25,35 +61,25 @@ async function request(
 		headers: { Accept: "application/json", ...init.headers },
 	});
 	if (res.ok) return res;
-
-	let code = "INTERNAL";
-	let message = `Request failed with status ${res.status}`;
-	try {
-		const parsed = errorResponseSchema.safeParse(await res.json());
-		if (parsed.success) {
-			code = parsed.data.error.code;
-			message = parsed.data.error.message;
-		}
-	} catch {
-		// body không phải JSON — giữ thông báo mặc định
-	}
-	throw new ApiError(res.status, code, message);
+	return throwResponseError(res);
 }
 
-/** `GET /api/me`. Khách (401) → `null` thay vì lỗi. */
+/**
+ * `GET /api/me`. Khách (401) → `null` ngay lập tức (không nạp chunk zod trên trang khách `/`).
+ */
 export async function fetchMe(): Promise<MeResponse | null> {
-	try {
-		const res = await request("/api/me");
-		return meResponseSchema.parse(await res.json());
-	} catch (err) {
-		if (err instanceof ApiError && err.status === 401) return null;
-		throw err;
-	}
+	const res = await fetch(new URL("/api/me", window.location.origin), {
+		credentials: "same-origin",
+		headers: { Accept: "application/json" },
+	});
+	if (res.status === 401) return null;
+	if (!res.ok) return throwResponseError(res);
+	return parseMePayload(await res.json());
 }
 
 export async function giveConsent(): Promise<MeResponse> {
 	const res = await request("/api/me/consent", { method: "POST" });
-	return meResponseSchema.parse(await res.json());
+	return parseMePayload(await res.json());
 }
 
 export async function logout(): Promise<void> {

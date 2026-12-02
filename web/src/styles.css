@@ -1,91 +1,201 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
 
-/* Design token từ mockup (mockup/styles.css). Chỉ dùng token, không mã màu rời (rule 11). */
+:root {
+	--elevation-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+	--elevation-sm:
+		0 4px 12px -2px rgba(15, 35, 95, 0.05),
+		0 2px 4px -2px rgba(15, 23, 42, 0.03);
+	--elevation-md:
+		0 12px 28px -6px rgba(15, 35, 95, 0.08),
+		0 4px 10px -3px rgba(15, 23, 42, 0.04);
+	--elevation-lg: 0 20px 40px -12px rgba(13, 63, 209, 0.14);
+}
+
+/* Design tokens từ mockup/styles.css (:root) — chuẩn hoá theo Tailwind v4 @theme (docs/19 T3.11a, rule 11). */
 @theme {
 	--font-sans:
 		"Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+	--font-display:
+		"Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
+	/* Surfaces */
 	--color-canvas: #f4f7fb;
 	--color-surface: #ffffff;
 	--color-subtle: #f8fafc;
-	--color-ink: #0f172a;
-	--color-ink-secondary: #334155;
-	--color-ink-muted: #64748b;
-	--color-line: #e2e8f0;
+	--color-tint: #eef4ff;
+	--color-tint-hover: #e2ecff;
+	--color-muted: #f1f5f9;
 
+	/* Ink */
+	--color-ink: #0f172a;
+	--color-ink-2: #334155;
+	--color-ink-secondary: var(--color-ink-2);
+	--color-ink-muted: #64748b;
+	--color-ink-faint: #94a3b8;
+
+	/* Brand: Sport Royal Blue */
 	--color-brand-50: #eff6ff;
 	--color-brand-100: #dbeafe;
+	--color-brand-500: #2b64ff;
 	--color-brand-600: #1451f5;
 	--color-brand-700: #0d3fd1;
+	--color-brand-800: #0a2fa3;
+	--color-brand-text: var(--color-brand-600);
 
+	/* Strava Official Brand (chỉ dùng cho Connect / Powered by Strava / View on Strava — rule 04) */
+	--color-strava: #fc4c02;
+	--color-strava-hover: #e34402;
+
+	/* Semantic Status (WCAG contrast) */
+	--color-ok: #047857;
 	--color-ok-text: #047857;
 	--color-ok-bg: #ecfdf5;
 	--color-ok-border: #a7f3d0;
+
+	--color-warn: #b45309;
 	--color-warn-text: #b45309;
 	--color-warn-bg: #fffbeb;
 	--color-warn-border: #fde68a;
+
+	--color-danger: #b91c1c;
 	--color-danger-text: #b91c1c;
 	--color-danger-bg: #fef2f2;
 	--color-danger-border: #fecaca;
 
-	--radius-card: 16px;
-	--radius-control: 12px;
-	--shadow-card:
-		0 4px 12px -2px rgba(15, 35, 95, 0.05),
-		0 2px 4px -2px rgba(15, 23, 42, 0.03);
+	/* Podium Metals */
+	--color-podium-gold: #facc15;
+	--color-podium-gold-top: #fde047;
+	--color-podium-silver: #c2c9d6;
+	--color-podium-silver-top: #d8dee9;
+	--color-podium-bronze: #cfa38b;
+	--color-podium-bronze-top: #dfc0af;
+
+	/* Borders & Diffused Shadows (trỏ qua --elevation-* để dark mode override có hiệu lực trong Tailwind v4) */
+	--color-border: #e2e8f0;
+	--color-line: var(--color-border);
+	--color-border-subtle: #edf2f7;
+
+	--shadow-xs: var(--elevation-xs);
+	--shadow-sm: var(--elevation-sm);
+	--shadow-md: var(--elevation-md);
+	--shadow-lg: var(--elevation-lg);
+	--shadow-card: var(--shadow-sm);
+
+	/* Radii */
+	--radius-sm: 8px;
+	--radius-md: 12px;
+	--radius-lg: 16px;
+	--radius-xl: 22px;
+	--radius-2xl: 28px;
+	--radius-pill: 9999px;
+	--radius-card: var(--radius-lg);
+	--radius-control: var(--radius-md);
+
+	/* Motion & Layout */
+	--ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+	--duration-fast: 160ms;
+	--duration-normal: 260ms;
+	--container-max: 1280px;
+	--spacing-header: 64px;
+	--spacing-mobile-nav: 68px;
 }
 
-/* Dark mode theo hệ điều hành (prefers-color-scheme). */
+/* Dark mode hiệu chỉnh từ cùng thang màu slate / brand / status / podium (docs/19 §8.13, WCAG AA >= 4.5:1). */
 @media (prefers-color-scheme: dark) {
 	:root {
-		--color-canvas: #0b1220;
-		--color-surface: #111a2e;
-		--color-subtle: #162038;
-		--color-ink: #e2e8f0;
-		--color-ink-secondary: #cbd5e1;
+		--color-canvas: #090f1d;
+		--color-surface: #0f172a;
+		--color-subtle: #162033;
+		--color-tint: #132347;
+		--color-tint-hover: #1b3163;
+		--color-muted: #1e293b;
+
+		--color-ink: #f1f5f9;
+		--color-ink-2: #cbd5e1;
+		--color-ink-secondary: var(--color-ink-2);
 		--color-ink-muted: #94a3b8;
-		--color-line: #23304d;
+		--color-ink-faint: #64748b;
 
-		--color-brand-50: #13224a;
-		--color-brand-100: #1b2f63;
-		--color-brand-600: #6b93ff;
-		--color-brand-700: #8eadff;
+		--color-brand-50: #132347;
+		--color-brand-100: #1d356b;
+		--color-brand-500: #60a5fa;
+		--color-brand-600: #2b64ff;
+		--color-brand-700: #1451f5;
+		--color-brand-800: #0d3fd1;
+		--color-brand-text: var(--color-brand-500);
 
+		--color-ok: #34d399;
 		--color-ok-text: #6ee7b7;
 		--color-ok-bg: #052e22;
 		--color-ok-border: #065f46;
+
+		--color-warn: #fbbf24;
 		--color-warn-text: #fcd34d;
 		--color-warn-bg: #2d1f05;
 		--color-warn-border: #78350f;
+
+		--color-danger: #dc2626;
 		--color-danger-text: #fca5a5;
 		--color-danger-bg: #2c0b0b;
 		--color-danger-border: #7f1d1d;
+
+		--color-podium-gold: #eab308;
+		--color-podium-gold-top: #facc15;
+		--color-podium-silver: #94a3b8;
+		--color-podium-silver-top: #cbd5e1;
+		--color-podium-bronze: #b47b56;
+		--color-podium-bronze-top: #cfa38b;
+
+		--color-border: #1e293b;
+		--color-line: var(--color-border);
+		--color-border-subtle: #172033;
+
+		--elevation-xs: 0 1px 2px rgba(2, 6, 23, 0.35);
+		--elevation-sm:
+			0 4px 12px -2px rgba(2, 6, 23, 0.45), 0 2px 4px -2px rgba(2, 6, 23, 0.3);
+		--elevation-md:
+			0 12px 28px -6px rgba(2, 6, 23, 0.55), 0 4px 10px -3px rgba(2, 6, 23, 0.4);
+		--elevation-lg: 0 20px 40px -12px rgba(2, 6, 23, 0.65);
+		--shadow-card: var(--shadow-sm);
 	}
 }
 
 @layer base {
 	html {
 		-webkit-text-size-adjust: 100%;
+		scroll-behavior: smooth;
 	}
 	body {
 		@apply bg-canvas text-ink font-sans antialiased;
 		min-height: 100dvh;
+		overflow-x: hidden;
 	}
-	/* Focus luôn thấy rõ khi dùng bàn phím. */
+	/* Focus luôn thấy rõ khi điều hướng bàn phím (WCAG 2.4.7). */
 	:focus-visible {
-		outline: 3px solid var(--color-brand-600);
+		outline: 2px solid var(--color-brand-600);
 		outline-offset: 2px;
 		border-radius: 6px;
 	}
 }
 
+/* Chữ số đẳng cách cho km, pace, hạng, thời gian (docs/19 §8.12 — thay JetBrains Mono). */
+.tabular-nums {
+	font-variant-numeric: tabular-nums;
+}
+
 @media (prefers-reduced-motion: reduce) {
+	html {
+		/* biome-ignore lint/complexity/noImportantStyles: reduced-motion tắt cuộn mượt */
+		scroll-behavior: auto !important;
+	}
 	*,
 	*::before,
 	*::after {
 		/* biome-ignore lint/complexity/noImportantStyles: reduced-motion phải ghi đè mọi animation/transition */
 		animation-duration: 0.01ms !important;
+		/* biome-ignore lint/complexity/noImportantStyles: như trên */
+		animation-iteration-count: 1 !important;
 		/* biome-ignore lint/complexity/noImportantStyles: như trên */
 		transition-duration: 0.01ms !important;
 	}

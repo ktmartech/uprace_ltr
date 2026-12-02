@@ -19,6 +19,31 @@ export default defineConfig({
 		sourcemap: false,
 		// Giữ nguyên file logo Strava chính thức (không nhúng data: URI).
 		assetsInlineLimit: 0,
+		rollupOptions: {
+			output: {
+				manualChunks(id) {
+					if (
+						id.includes("/node_modules/react/") ||
+						id.includes("/node_modules/react-dom/") ||
+						id.includes("/node_modules/scheduler/") ||
+						id.includes("\\node_modules\\react\\") ||
+						id.includes("\\node_modules\\react-dom\\") ||
+						id.includes("\\node_modules\\scheduler\\")
+					) {
+						return "vendor-react";
+					}
+					if (
+						id.includes("/node_modules/react-router") ||
+						id.includes("/node_modules/@tanstack/react-query") ||
+						id.includes("\\node_modules\\react-router") ||
+						id.includes("\\node_modules\\@tanstack\\react-query")
+					) {
+						return "vendor-router";
+					}
+					return undefined;
+				},
+			},
+		},
 	},
 	server: {
 		port: 5173,

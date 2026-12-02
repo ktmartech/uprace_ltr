@@ -19,32 +19,36 @@ export function HomePage() {
 
 	if (me.isPending) return <Loading />;
 	if (me.isError) return <LoadError />;
-	if (me.data) return <Navigate to="/me" replace />;
+	// Đã đăng nhập → chuyển thẳng sang danh sách sự kiện như mockup (docs/19 §8.16).
+	if (me.data) return <Navigate to="/events" replace />;
 
 	return (
 		<section
 			aria-labelledby="home-title"
-			className="rounded-card border border-line bg-surface p-6 shadow-card sm:p-8"
+			className="mx-auto max-w-2xl rounded-xl border border-border bg-surface p-6 shadow-md sm:p-10"
 		>
+			<span className="inline-flex items-center rounded-pill border border-brand-100 bg-tint px-2.5 py-0.5 text-xs font-bold text-brand-text">
+				{copy.shell.brandSub}
+			</span>
 			<h1
 				id="home-title"
-				className="text-3xl font-extrabold tracking-tight text-ink"
+				className="mt-3 font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl"
 			>
 				{copy.home.title}
 			</h1>
-			<p className="mt-3 text-ink-secondary">{copy.home.lead}</p>
+			<p className="mt-3 text-ink-2">{copy.home.lead}</p>
 
 			{errorMessage && (
 				<p
 					role="alert"
-					className="mt-5 flex gap-2 rounded-control border border-warn-border bg-warn-bg p-3 text-sm text-warn-text"
+					className="mt-5 flex gap-2 rounded-md border border-warn-border bg-warn-bg p-3 text-sm text-warn-text"
 				>
 					<CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
 					<span>{errorMessage}</span>
 				</p>
 			)}
 
-			<ul className="mt-5 list-disc space-y-1 pl-5 text-sm text-ink-secondary">
+			<ul className="mt-5 list-disc space-y-1.5 pl-5 text-sm text-ink-2">
 				{copy.home.points.map((p) => (
 					<li key={p}>{p}</li>
 				))}
