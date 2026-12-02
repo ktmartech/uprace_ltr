@@ -11,6 +11,7 @@ import {
 	CRON_NIGHTLY_VN,
 	createScheduledHandler,
 	runCronSchedule,
+	transitionEventStatuses,
 	WEBHOOK_RETENTION_SECONDS,
 } from "../src/cron";
 import { resetEnvValidationCacheForTests } from "../src/env";
@@ -485,5 +486,338 @@ describe("T2.12 — Cron Triggers: */5 retry/backfill & 0 17 * * * nightly resco
 			"SELECT object_id FROM webhook_events ORDER BY object_id",
 		).all<{ object_id: number }>();
 		expect(remaining.map((r) => r.object_id)).toEqual([seq + 604, seq + 605]);
+	});
+
+	it("6) [BR-15, BR-22] */5 * * * *: transitions upcoming → running → grace → awaiting_finalize at exact boundaries, catches up multi-step overdue events in one db.batch, and uses 0 Strava calls", async () => {
+		// Đóng băng các sự kiện từ ca trước để đếm chính xác eventsTransitioned của riêng ca này
+		await env.DB.prepare(
+			"UPDATE events SET status = 'finalized', finalized_at = ?1 WHERE status != 'finalized'",
+		)
+			.bind(NOW - 1)
+			.run();
+
+		seq += 100;
+		const tStart = 1_800_000_000;
+		const tEnd = tStart + 86_400;
+		const graceHours = 24;
+		const tGraceDeadline = tEnd + graceHours * 3600;
+
+		const evRow = await env.DB.prepare(
+			`INSERT INTO events (
+			   slug, name, timezone, registration_open_at, start_at, end_at, grace_hours,
+			   status, rules_json, published
+			 ) VALUES (?1, 'Giải Vòng Đời §8.6', 'Asia/Ho_Chi_Minh', ?2, ?3, ?4, ?5, 'upcoming', ?6, 1)
+			 RETURNING id`,
+		)
+			.bind(
+				`ev-lifecycle-${seq}`,
+				tStart - 86_400,
+				tStart,
+				tEnd,
+				graceHours,
+				JSON.stringify(DEFAULT_RULES),
+			)
+			.first<{ id: number }>();
+		const eventId = evRow?.id ?? 0;
+
+		const readStatus = async () =>
+			(
+				await env.DB.prepare("SELECT status FROM events WHERE id = ?1")
+					.bind(eventId)
+					.first<{ status: string }>()
+			)?.status;
+
+		const logLines: string[] = [];
+		const runAt = (ts: number) =>
+			runCronSchedule(CRON_EVERY_5_MIN, env, {
+				now: () => ts,
+				cronLogSink: (line) => logLines.push(line),
+				stravaFetch: async () => {
+					throw new Error(
+						"Strava API must not be called for event transitions",
+					);
+				},
+			});
+
+		// Trước start_at 1 giây -> giữ upcoming
+		const beforeStart = await runAt(tStart - 1);
+		expect(beforeStart).toMatchObject({
+			kind: "five_minute_queue",
+			eventsTransitioned: 0,
+			stravaCallsUsed: 0,
+		});
+		expect(await readStatus()).toBe("upcoming");
+
+		// Đúng start_at -> chuyển upcoming → running
+		const atStart = await runAt(tStart);
+		expect(atStart).toMatchObject({
+			kind: "five_minute_queue",
+			eventsTransitioned: 1,
+			stravaCallsUsed: 0,
+		});
+		expect(await readStatus()).toBe("running");
+		expect(JSON.parse(logLines.at(-1) ?? "{}")).toMatchObject({
+			event: "cron_completed",
+			kind: "five_minute_queue",
+			eventsTransitioned: 1,
+			stravaCallsUsed: 0,
+		});
+
+		// Trước end_at 1 giây -> giữ running
+		const beforeEnd = await runAt(tEnd - 1);
+		expect(beforeEnd).toMatchObject({
+			kind: "five_minute_queue",
+			eventsTransitioned: 0,
+		});
+		expect(await readStatus()).toBe("running");
+
+		// Đúng end_at -> chuyển running → grace
+		const atEnd = await runAt(tEnd);
+		expect(atEnd).toMatchObject({
+			kind: "five_minute_queue",
+			eventsTransitioned: 1,
+			stravaCallsUsed: 0,
+		});
+		expect(await readStatus()).toBe("grace");
+
+		// Trước (end_at + grace_hours * 3600) 1 giây -> giữ grace
+		const beforeGraceEnd = await runAt(tGraceDeadline - 1);
+		expect(beforeGraceEnd).toMatchObject({
+			kind: "five_minute_queue",
+			eventsTransitioned: 0,
+		});
+		expect(await readStatus()).toBe("grace");
+
+		// Đúng (end_at + grace_hours * 3600) -> chuyển grace → awaiting_finalize
+		const atGraceEnd = await runAt(tGraceDeadline);
+		expect(atGraceEnd).toMatchObject({
+			kind: "five_minute_queue",
+			eventsTransitioned: 1,
+			stravaCallsUsed: 0,
+		});
+		expect(await readStatus()).toBe("awaiting_finalize");
+
+		// Bắt kịp nhiều bước (upcoming → running → grace → awaiting_finalize) trong ĐÚNG 1 lần db.batch
+		const catchupRow = await env.DB.prepare(
+			`INSERT INTO events (
+			   slug, name, timezone, registration_open_at, start_at, end_at, grace_hours,
+			   status, rules_json, published
+			 ) VALUES (?1, 'Giải Catch-up 3 Bước', 'Asia/Ho_Chi_Minh', ?2, ?3, ?4, ?5, 'upcoming', ?6, 1)
+			 RETURNING id`,
+		)
+			.bind(
+				`ev-catchup-${seq}`,
+				tStart - 86_400,
+				tStart,
+				tEnd,
+				graceHours,
+				JSON.stringify(DEFAULT_RULES),
+			)
+			.first<{ id: number }>();
+		const catchupId = catchupRow?.id ?? 0;
+
+		let batchCalls = 0;
+		let statementsInBatch = 0;
+		const batchSpyDb = new Proxy(env.DB, {
+			get(target, prop, receiver) {
+				if (prop === "batch") {
+					return <T = unknown>(stmts: D1PreparedStatement[]) => {
+						batchCalls += 1;
+						statementsInBatch = stmts.length;
+						return target.batch<T>(stmts);
+					};
+				}
+				const value = Reflect.get(target, prop, receiver);
+				return typeof value === "function" ? value.bind(target) : value;
+			},
+		});
+
+		const catchupRes = await transitionEventStatuses(
+			batchSpyDb,
+			tGraceDeadline + 300,
+		);
+		expect(batchCalls).toBe(1);
+		expect(statementsInBatch).toBe(3);
+		expect(catchupRes).toEqual({
+			eventsTransitioned: 1,
+			toRunning: 1,
+			toGrace: 1,
+			toAwaitingFinalize: 1,
+		});
+
+		const caughtUpStatus = await env.DB.prepare(
+			"SELECT status, finalized_at FROM events WHERE id = ?1",
+		)
+			.bind(catchupId)
+			.first<{ status: string; finalized_at: number | null }>();
+		expect(caughtUpStatus).toEqual({
+			status: "awaiting_finalize",
+			finalized_at: null,
+		});
+
+		// Sự kiện `upcoming` kết thúc sớm trước `start_at` (`end_at = now < start_at`, BR-23) chuyển thẳng sang `grace`/`awaiting_finalize`
+		const earlyEndedNow = tStart - 3600;
+		const earlyEndRow = await env.DB.prepare(
+			`INSERT INTO events (
+			   slug, name, timezone, registration_open_at, start_at, end_at, ended_early_at, grace_hours,
+			   status, rules_json, published
+			 ) VALUES (?1, 'Giải Kết Thúc Sớm', 'Asia/Ho_Chi_Minh', ?2, ?3, ?4, ?4, 0, 'upcoming', ?5, 1)
+			 RETURNING id`,
+		)
+			.bind(
+				`ev-early-end-${seq}`,
+				tStart - 86_400,
+				tStart,
+				earlyEndedNow,
+				JSON.stringify(DEFAULT_RULES),
+			)
+			.first<{ id: number }>();
+		const earlyEndId = earlyEndRow?.id ?? 0;
+
+		const earlyRes = await transitionEventStatuses(env.DB, earlyEndedNow);
+		expect(earlyRes).toEqual({
+			eventsTransitioned: 1,
+			toRunning: 0,
+			toGrace: 1,
+			toAwaitingFinalize: 1,
+		});
+		const earlyStatus = await env.DB.prepare(
+			"SELECT status FROM events WHERE id = ?1",
+		)
+			.bind(earlyEndId)
+			.first<{ status: string }>();
+		expect(earlyStatus?.status).toBe("awaiting_finalize");
+	});
+
+	it("7) [BR-15, BR-22] */5 * * * *: NEVER auto-transitions awaiting_finalize → finalized and NEVER touches draft, unpublished (published = 0), or locked (blocked_at IS NOT NULL) events", async () => {
+		await env.DB.prepare(
+			"UPDATE events SET status = 'finalized', finalized_at = ?1 WHERE status != 'finalized'",
+		)
+			.bind(NOW - 1)
+			.run();
+
+		seq += 100;
+		const tStart = 1_801_000_000;
+		const tEnd = tStart + 86_400;
+		const farFuture = tEnd + 365 * 86_400;
+		const rules = JSON.stringify(DEFAULT_RULES);
+
+		const insertVariant = async (
+			suffix: string,
+			status: string,
+			published: 0 | 1,
+			blockedAt: number | null,
+		) => {
+			const row = await env.DB.prepare(
+				`INSERT INTO events (
+				   slug, name, timezone, registration_open_at, start_at, end_at, grace_hours,
+				   status, rules_json, published, blocked_at, blocked_reason, finalized_at
+				 ) VALUES (?1, ?2, 'Asia/Ho_Chi_Minh', ?3, ?4, ?5, 72, ?6, ?7, ?8, ?9, ?10, ?11)
+				 RETURNING id`,
+			)
+				.bind(
+					`ev-guard-${seq}-${suffix}`,
+					`Guard ${suffix}`,
+					tStart - 86_400,
+					tStart,
+					tEnd,
+					status,
+					rules,
+					published,
+					blockedAt,
+					blockedAt !== null ? "Sự kiện đang khoá bởi BTC" : null,
+					status === "finalized" ? tEnd + 100 : null,
+				)
+				.first<{ id: number }>();
+			return row?.id ?? 0;
+		};
+
+		const awaitingId = await insertVariant(
+			"awaiting",
+			"awaiting_finalize",
+			1,
+			null,
+		);
+		const finalizedId = await insertVariant("finalized", "finalized", 1, null);
+		const draftUnpubId = await insertVariant("draft-0", "draft", 0, null);
+		const draftPubId = await insertVariant("draft-1", "draft", 1, null);
+		const unpubUpcomingId = await insertVariant(
+			"unpub-upcoming",
+			"upcoming",
+			0,
+			null,
+		);
+		const unpubRunningId = await insertVariant(
+			"unpub-running",
+			"running",
+			0,
+			null,
+		);
+		const unpubGraceId = await insertVariant("unpub-grace", "grace", 0, null);
+		const lockedUpcomingId = await insertVariant(
+			"locked-upcoming",
+			"upcoming",
+			1,
+			tStart - 10,
+		);
+		const lockedRunningId = await insertVariant(
+			"locked-running",
+			"running",
+			1,
+			tStart + 10,
+		);
+		const lockedGraceId = await insertVariant(
+			"locked-grace",
+			"grace",
+			1,
+			tEnd + 10,
+		);
+
+		const summary = await runCronSchedule(CRON_EVERY_5_MIN, env, {
+			now: () => farFuture,
+			cronLogSink: () => {},
+			stravaFetch: async () => {
+				throw new Error("No Strava calls expected");
+			},
+		});
+
+		expect(summary).toMatchObject({
+			kind: "five_minute_queue",
+			eventsTransitioned: 0,
+			stravaCallsUsed: 0,
+		});
+
+		const { results: rows } = await env.DB.prepare(
+			`SELECT id, status, finalized_at
+			 FROM events
+			 WHERE id IN (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+			 ORDER BY id ASC`,
+		)
+			.bind(
+				awaitingId,
+				finalizedId,
+				draftUnpubId,
+				draftPubId,
+				unpubUpcomingId,
+				unpubRunningId,
+				unpubGraceId,
+				lockedUpcomingId,
+				lockedRunningId,
+				lockedGraceId,
+			)
+			.all<{ id: number; status: string; finalized_at: number | null }>();
+
+		expect(rows).toEqual([
+			{ id: awaitingId, status: "awaiting_finalize", finalized_at: null },
+			{ id: finalizedId, status: "finalized", finalized_at: tEnd + 100 },
+			{ id: draftUnpubId, status: "draft", finalized_at: null },
+			{ id: draftPubId, status: "draft", finalized_at: null },
+			{ id: unpubUpcomingId, status: "upcoming", finalized_at: null },
+			{ id: unpubRunningId, status: "running", finalized_at: null },
+			{ id: unpubGraceId, status: "grace", finalized_at: null },
+			{ id: lockedUpcomingId, status: "upcoming", finalized_at: null },
+			{ id: lockedRunningId, status: "running", finalized_at: null },
+			{ id: lockedGraceId, status: "grace", finalized_at: null },
+		]);
 	});
 });

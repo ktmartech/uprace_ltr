@@ -24,6 +24,7 @@ export interface AuthUser {
 	role: UserRole;
 	status: UserStatus;
 	consent_at: number | null;
+	consent_version?: number | null;
 }
 
 export interface SessionRecord {
@@ -51,6 +52,7 @@ interface SessionJoinRow {
 	role: UserRole;
 	status: UserStatus;
 	consent_at: number | null;
+	consent_version?: number | null;
 }
 
 /**
@@ -169,7 +171,8 @@ export async function getSession(
 				u.sex,
 				u.role,
 				u.status,
-				u.consent_at
+				u.consent_at,
+				u.consent_version
 			FROM sessions s
 			JOIN users u ON u.id = s.user_id
 			WHERE s.id = ? AND s.expires_at > ?`,
@@ -197,6 +200,7 @@ export async function getSession(
 			role: row.role,
 			status: row.status,
 			consent_at: row.consent_at,
+			consent_version: row.consent_version ?? null,
 		},
 	};
 }

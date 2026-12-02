@@ -1,5 +1,7 @@
-// Bộ điều phối Cron Triggers tối thiểu của Sprint 2 (T2.12 — docs/03 §2.3, docs/18 §5 & §8.7, rule 02, rule 04):
-// - Mỗi 5 phút ("*/5 * * * *"): xử lý lại `webhook_events` đang `pending`/`failed` (`attempts < 5`, lô ≤ 20, cũ nhất trước)
+// Bộ điều phối Cron Triggers (T2.12 + docs/19 §8.6 — docs/03 §2.3, docs/18 §5 & §8.7, rule 02, rule 04):
+// - Mỗi 5 phút ("*/5 * * * *"): tự chuyển trạng thái sự kiện công khai chưa bị khoá
+//   (`upcoming → running → grace → awaiting_finalize`, 0 call Strava, không bao giờ tự sang `finalized`),
+//   xử lý lại `webhook_events` đang `pending`/`failed` (`attempts < 5`, lô ≤ 20, cũ nhất trước)
 //   và chạy tiếp `backfill_jobs` còn dở, dưới giới hạn thời gian (`maxDurationMs`) và số call Strava (`maxStravaCalls`).
 // - 00:00 giờ Việt Nam ("0 17 * * *"): dọn `webhook_events` cũ hơn 30 ngày, rồi chấm lại toàn bộ VĐV thuộc các
 //   sự kiện `running`/`grace` chưa bị khoá (VĐV lâu chưa chấm nhất trước).
@@ -37,8 +39,16 @@ export interface CronRunOptions {
 	readonly cronLogSink?: (line: string) => void;
 }
 
+export interface EventStatusTransitionResult {
+	readonly eventsTransitioned: number;
+	readonly toRunning: number;
+	readonly toGrace: number;
+	readonly toAwaitingFinalize: number;
+}
+
 export interface FiveMinCronSummary {
 	readonly kind: "five_minute_queue";
+	readonly eventsTransitioned: number;
 	readonly webhooksSelected: number;
 	readonly webhooksProcessed: number;
 	readonly backfillUsersProcessed: number;
@@ -81,6 +91,77 @@ function isStravaUrl(input: RequestInfo | URL): boolean {
 	}
 }
 
+/**
+ * Tự động chuyển trạng thái vòng đời sự kiện công khai chưa bị khoá trong **một `db.batch`** (0 call Strava):
+ * 1) `upcoming → running` tại `start_at`
+ * 2) `running → grace` tại `end_at`
+ * 3) `grace → awaiting_finalize` tại `end_at + grace_hours * 3600`
+ * Tuyệt đối không đụng `draft`, sự kiện chưa xuất bản (`published = 0`), sự kiện đang khoá (`blocked_at IS NOT NULL`, BR-22)
+ * và không bao giờ tự chuyển sang `finalized` (BR-15, docs/19 §8.6).
+ */
+export async function transitionEventStatuses(
+	db: D1Database,
+	nowSec: number,
+): Promise<EventStatusTransitionResult> {
+	const batchResults = await db.batch<{ id: number }>([
+		db
+			.prepare(
+				`UPDATE events
+				 SET status = 'running'
+				 WHERE status = 'upcoming'
+				   AND published = 1
+				   AND blocked_at IS NULL
+				   AND start_at <= ?1
+				 RETURNING id`,
+			)
+			.bind(nowSec),
+		db
+			.prepare(
+				`UPDATE events
+				 SET status = 'grace'
+				 WHERE status IN ('running', 'upcoming')
+				   AND published = 1
+				   AND blocked_at IS NULL
+				   AND end_at <= ?1
+				 RETURNING id`,
+			)
+			.bind(nowSec),
+		db
+			.prepare(
+				`UPDATE events
+				 SET status = 'awaiting_finalize'
+				 WHERE status = 'grace'
+				   AND published = 1
+				   AND blocked_at IS NULL
+				   AND (end_at + grace_hours * 3600) <= ?1
+				 RETURNING id`,
+			)
+			.bind(nowSec),
+	]);
+
+	const runningRows = batchResults[0]?.results ?? [];
+	const graceRows = batchResults[1]?.results ?? [];
+	const awaitingRows = batchResults[2]?.results ?? [];
+
+	const transitionedIds = new Set<number>();
+	for (const row of runningRows) {
+		transitionedIds.add(row.id);
+	}
+	for (const row of graceRows) {
+		transitionedIds.add(row.id);
+	}
+	for (const row of awaitingRows) {
+		transitionedIds.add(row.id);
+	}
+
+	return {
+		eventsTransitioned: transitionedIds.size,
+		toRunning: runningRows.length,
+		toGrace: graceRows.length,
+		toAwaitingFinalize: awaitingRows.length,
+	};
+}
+
 async function runFiveMinuteQueueCron(
 	env: Env,
 	options: CronRunOptions,
@@ -108,6 +189,9 @@ async function runFiveMinuteQueueCron(
 
 	const isOverTimeBudget = () => clockMs() - startedAtMs >= maxDurationMs;
 	const isOverCallBudget = () => stravaCallsUsed >= maxStravaCalls;
+
+	// 0. Tự động chuyển trạng thái vòng đời sự kiện (docs/19 §8.6, BR-15, BR-22 — 1 db.batch, 0 call Strava)
+	const lifecycleRes = await transitionEventStatuses(env.DB, nowFn());
 
 	// 1. Lấy tối đa 20 bản ghi `pending`/`failed` có `attempts < 5`, cũ nhất trước (`idx_webhook_status`)
 	//    Bỏ qua bản ghi đang có lease (waitUntil đang xử lý) để không gọi Strava trùng (review B1).
@@ -172,6 +256,7 @@ async function runFiveMinuteQueueCron(
 
 	return {
 		kind: "five_minute_queue",
+		eventsTransitioned: lifecycleRes.eventsTransitioned,
 		webhooksSelected: candidateRows.length,
 		webhooksProcessed: webhookOutcomes.length,
 		backfillUsersProcessed,
@@ -283,6 +368,7 @@ export async function runCronSchedule(
 			kind: summary.kind,
 			...(summary.kind === "five_minute_queue"
 				? {
+						eventsTransitioned: summary.eventsTransitioned,
 						webhooksProcessed: summary.webhooksProcessed,
 						backfillUsersProcessed: summary.backfillUsersProcessed,
 						stravaCallsUsed: summary.stravaCallsUsed,
