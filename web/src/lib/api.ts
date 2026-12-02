@@ -1,6 +1,111 @@
-import type { MeResponse } from "@shared/me";
+import type {
+	ChangeTeamRequest,
+	EventDetail,
+	EventStatus,
+	EventSummary,
+	EventsListResponse,
+	EventTeamSummary,
+	JoinEventRequest,
+	RuleSummaryItem,
+} from "@shared/events";
+import type {
+	DailyLeaderboardResponse,
+	DailyRow,
+	IndividualLeaderboardResponse,
+	IndividualRow,
+	LeaderboardQuery,
+	LeaderboardResponse,
+	LeaderboardSort,
+	LeaderboardType,
+	TeamDetailResponse,
+	TeamDetailSummary,
+	TeamLeaderboardResponse,
+	TeamMemberRow,
+	TeamRow,
+} from "@shared/leaderboard";
+import type {
+	MeResponse,
+	MyActivitiesQuery,
+	MyActivitiesResponse,
+	MyActivityRow,
+	MyProgress,
+	PatchMeRequest,
+} from "@shared/me";
 
-export type { MeResponse };
+export type {
+	ChangeTeamRequest,
+	DailyLeaderboardResponse,
+	DailyRow,
+	EventDetail,
+	EventStatus,
+	EventSummary,
+	EventsListResponse,
+	EventTeamSummary,
+	IndividualLeaderboardResponse,
+	IndividualRow,
+	JoinEventRequest,
+	LeaderboardQuery,
+	LeaderboardResponse,
+	LeaderboardSort,
+	LeaderboardType,
+	MeResponse,
+	MyActivitiesQuery,
+	MyActivitiesResponse,
+	MyActivityRow,
+	MyProgress,
+	PatchMeRequest,
+	RuleSummaryItem,
+	TeamDetailResponse,
+	TeamDetailSummary,
+	TeamLeaderboardResponse,
+	TeamMemberRow,
+	TeamRow,
+};
+
+export interface JoinEventResponse {
+	joined: true;
+	event: string;
+	team_id: number | null;
+	joined_at: number;
+}
+
+export interface LeaveEventResponse {
+	joined: false;
+	event: string;
+}
+
+export interface ChangeTeamResponse {
+	joined: true;
+	event: string;
+	team_id: number;
+}
+
+export type ConsentRequiredListener = () => void;
+
+const consentRequiredListeners = new Set<ConsentRequiredListener>();
+
+/**
+ * Đăng ký listener khi bất kỳ API nào trả `403 CONSENT_REQUIRED` (T3.11c, docs/19).
+ * Trả về hàm huỷ đăng ký để gọi trong cleanup của `useEffect`.
+ */
+export function onConsentRequired(
+	listener: ConsentRequiredListener,
+): () => void {
+	consentRequiredListeners.add(listener);
+	return () => {
+		consentRequiredListeners.delete(listener);
+	};
+}
+
+function notifyConsentRequired(): void {
+	for (const listener of consentRequiredListeners) {
+		try {
+			listener();
+		} catch {
+			// Cô lập lỗi của listener để không nuốt ApiError trả về cho caller.
+		}
+	}
+}
 
 /** Lỗi API theo khung chuẩn `{ error: { code, message } }` (rule 06). */
 export class ApiError extends Error {
@@ -47,6 +152,9 @@ async function throwResponseError(res: Response): Promise<never> {
 	} catch {
 		// body không phải JSON — giữ thông báo mặc định
 	}
+	if (res.status === 403 && code === "CONSENT_REQUIRED") {
+		notifyConsentRequired();
+	}
 	throw new ApiError(res.status, code, message);
 }
 
@@ -63,6 +171,114 @@ async function request(
 	if (res.ok) return res;
 	return throwResponseError(res);
 }
+
+export interface NormalizedLeaderboardKeyParams {
+	readonly type: LeaderboardType;
+	readonly sex?: "M" | "F";
+	readonly team?: number;
+	readonly q?: string;
+	readonly sort?: LeaderboardSort;
+	readonly date?: string;
+}
+
+export type LeaderboardSnapshotExtra =
+	| LeaderboardSort
+	| string
+	| {
+			readonly sort?: LeaderboardSort;
+			readonly date?: string;
+			readonly sex?: "M" | "F";
+			readonly team?: number;
+			readonly q?: string;
+	  };
+
+function normalizeLeaderboardKeyParams(
+	params?: Partial<LeaderboardQuery>,
+): NormalizedLeaderboardKeyParams {
+	const type: LeaderboardType = params?.type ?? "individual";
+	const qTrimmed = params?.q?.normalize("NFC").trim();
+	const q = qTrimmed && qTrimmed.length > 0 ? qTrimmed : undefined;
+
+	if (type === "team") {
+		const sort: LeaderboardSort = params?.sort ?? "total";
+		return { type: "team", sort };
+	}
+
+	if (type === "daily") {
+		return {
+			type: "daily",
+			...(params?.date ? { date: params.date } : {}),
+			...(params?.sex ? { sex: params.sex } : {}),
+			...(params?.team !== undefined ? { team: params.team } : {}),
+			...(q !== undefined ? { q } : {}),
+		};
+	}
+
+	return {
+		type: "individual",
+		...(params?.sex ? { sex: params.sex } : {}),
+		...(params?.team !== undefined ? { team: params.team } : {}),
+		...(q !== undefined ? { q } : {}),
+	};
+}
+
+/**
+ * Query key factory tất định cho TanStack Query (T3.11c).
+ * Đặt ở tầng thuần dữ liệu (không import zod) để dùng chung giữa page chunks và `useLeaderboardLive`.
+ */
+export const eventKeys = {
+	all: ["events"] as const,
+	list: () => ["events", "list"] as const,
+	detail: (slug: string) => ["events", "detail", slug] as const,
+	leaderboards: (slug: string) => ["events", "leaderboard", slug] as const,
+	leaderboard: (slug: string, params?: Partial<LeaderboardQuery>) =>
+		[
+			"events",
+			"leaderboard",
+			slug,
+			normalizeLeaderboardKeyParams(params),
+		] as const,
+	leaderboardSnapshot: (
+		slug: string,
+		type: LeaderboardType = "individual",
+		extra?: LeaderboardSnapshotExtra,
+	) => {
+		if (typeof extra === "string") {
+			if (type === "team" && (extra === "total" || extra === "avg")) {
+				return eventKeys.leaderboard(slug, { type: "team", sort: extra });
+			}
+			if (type === "daily") {
+				return eventKeys.leaderboard(slug, { type: "daily", date: extra });
+			}
+			return eventKeys.leaderboard(slug, { type });
+		}
+		return eventKeys.leaderboard(slug, { type, ...extra });
+	},
+	teamDetail: (slug: string, teamId: number) =>
+		["events", "teamDetail", slug, teamId] as const,
+	myProgress: (slug: string) => ["events", "myProgress", slug] as const,
+	myActivities: (
+		slug: string,
+		cursor?: string | null | { cursor?: string; limit?: number },
+	) => {
+		if (cursor && typeof cursor === "object") {
+			const normalizedCursor =
+				cursor.cursor && cursor.cursor.length > 0 ? cursor.cursor : null;
+			if (cursor.limit !== undefined) {
+				return [
+					"events",
+					"myActivities",
+					slug,
+					{ cursor: normalizedCursor, limit: cursor.limit },
+				] as const;
+			}
+			return ["events", "myActivities", slug, normalizedCursor] as const;
+		}
+		const normalized =
+			typeof cursor === "string" && cursor.length > 0 ? cursor : null;
+		return ["events", "myActivities", slug, normalized] as const;
+	},
+} as const;
 
 /**
  * `GET /api/me`. Khách (401) → `null` ngay lập tức (không nạp chunk zod trên trang khách `/`).
@@ -82,8 +298,163 @@ export async function giveConsent(): Promise<MeResponse> {
 	return parseMePayload(await res.json());
 }
 
+export async function patchMe(body: PatchMeRequest): Promise<MeResponse> {
+	const { meResponseSchema, patchMeSchema } = await import("@shared/me");
+	const payload = patchMeSchema.parse(body);
+	const res = await request("/api/me", {
+		method: "PATCH",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(payload),
+	});
+	return meResponseSchema.parse(await res.json());
+}
+
 export async function logout(): Promise<void> {
 	await request("/auth/logout", { method: "POST" });
+}
+
+export async function fetchEvents(): Promise<EventsListResponse> {
+	const res = await request("/api/events");
+	const { eventsListResponseSchema } = await import("@shared/events");
+	return eventsListResponseSchema.parse(await res.json());
+}
+
+export async function fetchEventDetail(slug: string): Promise<EventDetail> {
+	const res = await request(`/api/events/${encodeURIComponent(slug)}`);
+	const { eventDetailSchema } = await import("@shared/events");
+	return eventDetailSchema.parse(await res.json());
+}
+
+export async function joinEvent(
+	slug: string,
+	body?: JoinEventRequest,
+): Promise<JoinEventResponse> {
+	let init: RequestInit = { method: "POST" };
+	if (body !== undefined) {
+		const { joinEventSchema } = await import("@shared/events");
+		const payload = joinEventSchema.parse(body);
+		init = {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify(payload),
+		};
+	}
+	const res = await request(
+		`/api/events/${encodeURIComponent(slug)}/join`,
+		init,
+	);
+	const rawText = await res.text();
+	if (rawText.trim().length === 0) {
+		return {
+			joined: true,
+			event: slug,
+			team_id: body?.team_id ?? null,
+			joined_at: Math.floor(Date.now() / 1000),
+		};
+	}
+	return JSON.parse(rawText) as JoinEventResponse;
+}
+
+export async function leaveEvent(slug: string): Promise<LeaveEventResponse> {
+	const res = await request(`/api/events/${encodeURIComponent(slug)}/leave`, {
+		method: "POST",
+	});
+	const rawText = await res.text();
+	if (rawText.trim().length === 0) {
+		return { joined: false, event: slug };
+	}
+	return JSON.parse(rawText) as LeaveEventResponse;
+}
+
+export async function changeEventTeam(
+	slug: string,
+	body: ChangeTeamRequest,
+): Promise<ChangeTeamResponse> {
+	const { changeTeamSchema } = await import("@shared/events");
+	const payload = changeTeamSchema.parse(body);
+	const res = await request(`/api/events/${encodeURIComponent(slug)}/team`, {
+		method: "PUT",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(payload),
+	});
+	const rawText = await res.text();
+	if (rawText.trim().length === 0) {
+		return { joined: true, event: slug, team_id: payload.team_id };
+	}
+	return JSON.parse(rawText) as ChangeTeamResponse;
+}
+
+export async function fetchLeaderboard(
+	slug: string,
+	params?: Partial<LeaderboardQuery>,
+): Promise<LeaderboardResponse> {
+	const { leaderboardQuerySchema, leaderboardResponseSchema } = await import(
+		"@shared/leaderboard"
+	);
+	const validated = leaderboardQuerySchema.parse(params ?? {});
+	const searchParams = new URLSearchParams();
+	searchParams.set("type", validated.type);
+
+	if (validated.sex !== undefined) {
+		searchParams.set("sex", validated.sex);
+	}
+	if (validated.team !== undefined) {
+		searchParams.set("team", String(validated.team));
+	}
+	if (validated.q !== undefined) {
+		searchParams.set("q", validated.q);
+	}
+	if (validated.type === "team") {
+		searchParams.set("sort", validated.sort);
+	}
+	if (validated.date !== undefined) {
+		searchParams.set("date", validated.date);
+	}
+
+	const query = searchParams.toString();
+	const path = `/api/events/${encodeURIComponent(slug)}/leaderboard${query ? `?${query}` : ""}`;
+	const res = await request(path);
+	return leaderboardResponseSchema.parse(await res.json());
+}
+
+export async function fetchTeamDetail(
+	slug: string,
+	teamId: number,
+): Promise<TeamDetailResponse> {
+	const res = await request(
+		`/api/events/${encodeURIComponent(slug)}/teams/${encodeURIComponent(String(teamId))}`,
+	);
+	const { teamDetailResponseSchema } = await import("@shared/leaderboard");
+	return teamDetailResponseSchema.parse(await res.json());
+}
+
+export async function fetchMyEventProgress(slug: string): Promise<MyProgress> {
+	const res = await request(`/api/events/${encodeURIComponent(slug)}/me`);
+	const { myProgressSchema } = await import("@shared/me");
+	return myProgressSchema.parse(await res.json());
+}
+
+export async function fetchMyEventActivities(
+	slug: string,
+	params?: { cursor?: string; limit?: number },
+): Promise<MyActivitiesResponse> {
+	const { myActivitiesQuerySchema, myActivitiesResponseSchema } = await import(
+		"@shared/me"
+	);
+	const searchParams = new URLSearchParams();
+	if (params !== undefined) {
+		const validated = myActivitiesQuerySchema.parse(params);
+		if (validated.cursor !== undefined) {
+			searchParams.set("cursor", validated.cursor);
+		}
+		if (params.limit !== undefined) {
+			searchParams.set("limit", String(validated.limit));
+		}
+	}
+	const query = searchParams.toString();
+	const path = `/api/events/${encodeURIComponent(slug)}/me/activities${query ? `?${query}` : ""}`;
+	const res = await request(path);
+	return myActivitiesResponseSchema.parse(await res.json());
 }
 
 /** Đường dẫn bắt đầu OAuth (điều hướng toàn trang, không fetch). */

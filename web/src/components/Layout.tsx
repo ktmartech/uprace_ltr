@@ -20,6 +20,7 @@ import {
 } from "@/components/StravaBrand";
 import { copy } from "@/copy";
 import { useMe } from "@/hooks/useMe";
+import { onConsentRequired } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const LazyConsentDialog = lazy(async () => ({
@@ -97,10 +98,23 @@ function ShellContent() {
 	const [dismissedUserId, setDismissedUserId] = useState<number | null>(null);
 	const [manualConsentOpen, setManualConsentOpen] = useState(false);
 
+	useEffect(() => {
+		return onConsentRequired(() => {
+			setManualConsentOpen(true);
+		});
+	}, []);
+
 	const signedIn = me.data ?? null;
 	const needsConsent = signedIn !== null && signedIn.consent_at === null;
+	const canShowConsent = me.isPending || signedIn !== null;
+	const shouldMountConsent =
+		canShowConsent && (needsConsent || manualConsentOpen);
 	const consentOpen =
-		needsConsent && (manualConsentOpen || dismissedUserId !== signedIn.id);
+		canShowConsent &&
+		(manualConsentOpen ||
+			(signedIn !== null &&
+				signedIn.consent_at === null &&
+				dismissedUserId !== signedIn.id));
 
 	const handleConsentOpenChange = useCallback(
 		(nextOpen: boolean) => {
@@ -328,7 +342,7 @@ function ShellContent() {
 					</Link>
 				</nav>
 
-				{needsConsent && (
+				{shouldMountConsent && (
 					<Suspense fallback={null}>
 						<LazyConsentDialog
 							open={consentOpen}
