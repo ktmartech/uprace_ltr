@@ -110,7 +110,22 @@ WHERE event_id = ?1 AND user_id = ?2
  * bộ khoá `(ROUND(points_km, 3) DESC, valid_days DESC, reached_at IS NULL ASC, reached_at ASC)`.
  */
 const ME_TRUE_RANK_SQL = `
-WITH me AS MATERIALIZED (
+WITH active_blocks AS MATERIALIZED (
+	SELECT ub.user_id
+	FROM user_blocks ub
+	WHERE ?3 = 0
+		AND ub.event_id = ?1
+		AND ub.status = 'active'
+		AND (ub.expires_at IS NULL OR ub.expires_at > ?4)
+	UNION
+	SELECT ub.user_id
+	FROM user_blocks ub
+	WHERE ?3 = 0
+		AND ub.event_id IS NULL
+		AND ub.status = 'active'
+		AND (ub.expires_at IS NULL OR ub.expires_at > ?4)
+),
+me AS MATERIALIZED (
 	SELECT
 		ROUND(COALESCE(MAX(points_km), 0), 3) AS points_km,
 		COALESCE(MAX(valid_days), 0) AS valid_days,
@@ -122,10 +137,12 @@ SELECT 1 + COUNT(*) AS rank
 FROM me
 CROSS JOIN user_event_stats ues INDEXED BY idx_stats_rank
 JOIN users u ON u.id = ues.user_id
+LEFT JOIN active_blocks ab ON ab.user_id = ues.user_id
 WHERE ues.event_id = ?1
 	AND ues.points_km > me.points_km - 0.001
 	AND ues.user_id != ?2
 	AND ues.blocked = 0
+	AND ab.user_id IS NULL
 	AND (
 		ROUND(ues.points_km, 3) > me.points_km
 		OR (
@@ -142,14 +159,6 @@ WHERE ues.event_id = ?1
 	AND (?3 = 1 OR (
 		u.status != 'revoked'
 		AND u.strava_athlete_hash IS NULL
-		AND NOT EXISTS (
-			SELECT 1
-			FROM user_blocks ub
-			WHERE ub.user_id = ues.user_id
-				AND ub.status = 'active'
-				AND (ub.event_id = ?1 OR ub.event_id IS NULL)
-				AND (ub.expires_at IS NULL OR ub.expires_at > ?4)
-		)
 	))
 `;
 

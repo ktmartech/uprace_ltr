@@ -1597,7 +1597,7 @@ describe("Leaderboard Query & Snapshot Service (T3.5)", () => {
 
 		expect(snapshot.rows_read).toBeGreaterThan(0);
 		expect(snapshot.rows_read).toBeLessThanOrEqual(1250);
-		expect(individualD1RowsRead).toBe(702);
+		expect(individualD1RowsRead).toBe(704);
 		expect(dailyRowsRead).toBeGreaterThan(0);
 		expect(dailyRowsRead).toBeLessThanOrEqual(1015);
 
@@ -1634,5 +1634,187 @@ describe("Leaderboard Query & Snapshot Service (T3.5)", () => {
 			},
 		});
 		expect(dailyRowsReadAfterMoreDates).toBe(dailyRowsRead);
+	});
+
+	it("[BR-15] [BR-19] masks active individual & team BXH immediately on global user_blocks (even when ues.blocked = 0) and ignores post-finalize blocks on finalized events", async () => {
+		const runningEvent = await createEvent({ status: "running" });
+		const finalizedEvent = await createEvent({ status: "finalized" });
+
+		const runningTeam = await createTeam({
+			eventId: runningEvent.id,
+			name: "Đội Đang Chạy",
+		});
+		const finalizedTeam = await createTeam({
+			eventId: finalizedEvent.id,
+			name: "Đội Đã Chốt",
+		});
+
+		const adminId = await createAthlete({
+			displayName: "Admin Toàn Cục",
+			role: "admin",
+		});
+		const globalBlockedUser = await createAthlete({
+			displayName: "VĐV Bị Chặn Global",
+			sex: "M",
+		});
+		const cleanUser = await createAthlete({
+			displayName: "VĐV Hợp Lệ",
+			sex: "M",
+		});
+
+		for (const [ev, teamId] of [
+			[runningEvent, runningTeam],
+			[finalizedEvent, finalizedTeam],
+		] as const) {
+			await seedParticipantAndStats({
+				eventId: ev.id,
+				userId: globalBlockedUser,
+				teamId,
+				pointsKm: 120,
+				totalKm: 120,
+				validDays: 12,
+				finished: true,
+				blocked: false,
+				reachedAt: START_AT + 100,
+			});
+			await seedParticipantAndStats({
+				eventId: ev.id,
+				userId: cleanUser,
+				teamId,
+				pointsKm: 75,
+				totalKm: 75,
+				validDays: 8,
+				finished: true,
+				blocked: false,
+				reachedAt: START_AT + 200,
+			});
+		}
+
+		// Chèn bản ghi chặn global (event_id IS NULL) trong khi ues.blocked ở cả 2 sự kiện vẫn đang = 0
+		await env.DB.prepare(
+			`INSERT INTO user_blocks (
+				user_id, event_id, status, reason_code, reason_public, reason_internal, blocked_by, blocked_at
+			) VALUES (?1, NULL, 'active', 'SHARED_ACCOUNT', 'Đình chỉ toàn CLB', 'Ghi chú nội bộ mật không được lộ', ?2, ?3)`,
+		)
+			.bind(globalBlockedUser, adminId, NOW - 60)
+			.run();
+
+		const viewer = { id: cleanUser, role: "member" as const };
+
+		// 1) Giải đang hoạt động (BR-19): ẩn điểm & hạ xuống cuối ngay lập tức ở cả cá nhân, lọc giới tính, lẫn đồng đội
+		const runSnap = await buildLeaderboardSnapshot(env.DB, runningEvent, NOW);
+		const runInd = projectIndividualLeaderboard(runSnap, {
+			viewer,
+			version: 1,
+		});
+		const runIndD1 = await queryIndividualLeaderboardD1(env.DB, runningEvent, {
+			viewer,
+			version: 1,
+			nowSec: NOW,
+		});
+		const runMaleD1 = await queryIndividualLeaderboardD1(env.DB, runningEvent, {
+			sex: "M",
+			viewer,
+			version: 1,
+			nowSec: NOW,
+		});
+		const runTeamSnap = projectTeamLeaderboard(runSnap, {
+			sort: "total",
+			version: 1,
+		});
+		const runTeamD1 = await queryTeamLeaderboardD1(env.DB, runningEvent, {
+			sort: "total",
+			version: 1,
+			nowSec: NOW,
+		});
+
+		expect(runInd).toEqual(runIndD1);
+		expect(runInd).toEqual(runMaleD1);
+		expect(runInd.total_km_event).toBe(75);
+		expect(runInd.rows).toHaveLength(2);
+		expect(runInd.rows[0]).toMatchObject({
+			rank: 1,
+			user_id: cleanUser,
+			points_km: 75,
+			status: "ok",
+		});
+		expect(runInd.rows[1]).toMatchObject({
+			rank: null,
+			user_id: globalBlockedUser,
+			points_km: null,
+			total_km: null,
+			valid_days: null,
+			finished: false,
+			status: "blocked",
+			block_public_reason: "Đình chỉ toàn CLB",
+		});
+		expect(JSON.stringify(runInd)).not.toContain("Ghi chú nội bộ mật");
+
+		expect(runTeamSnap).toEqual(runTeamD1);
+		expect(runTeamD1.total_km_event).toBe(75);
+		expect(runTeamSnap.rows[0]).toMatchObject({
+			team_id: runningTeam,
+			member_count: 1,
+			active_member_count: 1,
+			finished_member_count: 1,
+			points_km: 75,
+			total_km: 75,
+			avg_points_km: 75,
+		});
+
+		// 2) Giải đã chốt (BR-15): đóng băng theo ues.blocked = 0 lúc chốt, bỏ qua hoàn toàn user_blocks phát sinh sau
+		const finSnap = await buildLeaderboardSnapshot(env.DB, finalizedEvent, NOW);
+		const finInd = projectIndividualLeaderboard(finSnap, {
+			viewer,
+			version: 2,
+		});
+		const finIndD1 = await queryIndividualLeaderboardD1(
+			env.DB,
+			finalizedEvent,
+			{
+				viewer,
+				version: 2,
+				nowSec: NOW,
+			},
+		);
+		const finMaleD1 = await queryIndividualLeaderboardD1(
+			env.DB,
+			finalizedEvent,
+			{
+				sex: "M",
+				viewer,
+				version: 2,
+				nowSec: NOW,
+			},
+		);
+		const finTeamSnap = projectTeamLeaderboard(finSnap, {
+			sort: "total",
+			version: 2,
+		});
+		const finTeamD1 = await queryTeamLeaderboardD1(env.DB, finalizedEvent, {
+			sort: "total",
+			version: 2,
+			nowSec: NOW,
+		});
+
+		expect(finInd).toEqual(finIndD1);
+		expect(finInd).toEqual(finMaleD1);
+		expect(finInd.total_km_event).toBe(195);
+		expect(
+			finInd.rows.map((r) => [r.user_id, r.rank, r.points_km, r.status]),
+		).toEqual([
+			[globalBlockedUser, 1, 120, "ok"],
+			[cleanUser, 2, 75, "ok"],
+		]);
+
+		expect(finTeamSnap).toEqual(finTeamD1);
+		expect(finTeamD1.total_km_event).toBe(195);
+		expect(finTeamSnap.rows[0]).toMatchObject({
+			team_id: finalizedTeam,
+			member_count: 2,
+			points_km: 195,
+			total_km: 195,
+			avg_points_km: 97.5,
+		});
 	});
 });

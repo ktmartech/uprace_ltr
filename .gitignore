@@ -6,6 +6,8 @@ dist/
 .env.local
 .env.*.local
 /public/
+/test-results/
+/playwright-report/
 .DS_Store
 *.log
 

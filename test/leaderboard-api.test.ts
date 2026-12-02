@@ -191,10 +191,11 @@ function wrapTelemetryDb(db: D1Database): {
 function buildTestApp(options: LeaderboardRouteOptions & AppOptions = {}) {
 	const app = createApp({ requestLogSink: () => {}, ...options });
 	app.post("/auth/test-login/:userId", async (c) => {
+		const sessionNow = Math.max(BASE_NOW, Math.floor(Date.now() / 1000));
 		const session = await createSession(
 			c.env.DB,
 			Number(c.req.param("userId")),
-			BASE_NOW,
+			sessionNow,
 		);
 		await setSessionCookie(c, session.id);
 		return c.body(null, 204);
@@ -1980,6 +1981,46 @@ describe("T3.6 — Leaderboard, Team Detail & My Progress API", () => {
 				joined: true,
 				rank: 1,
 				finished: true,
+				blocked: null,
+			});
+
+			// Ngược lại trên sự kiện đang chạy (BR-19): VĐV xếp trên bị global block (dù ues.blocked = 0) lập tức bị loại khỏi ME_TRUE_RANK_SQL
+			const runningEv = await seedEvent({
+				status: "running",
+				timezone: "Asia/Ho_Chi_Minh",
+				startAt: START_AT,
+				endAt: afterEndNow + 86_400,
+			});
+			await seedParticipantStats({
+				eventId: runningEv.id,
+				userId: cleanFinisher.id, // đang có global block ở trên, nhưng ues.blocked = 0
+				pointsKm: 150,
+				totalKm: 150,
+				validDays: 15,
+				finished: true,
+				blocked: false,
+			});
+			const cleanActiveRunner = await seedUser({ sex: "M" });
+			await seedParticipantStats({
+				eventId: runningEv.id,
+				userId: cleanActiveRunner.id,
+				pointsKm: 60,
+				totalKm: 60,
+				validDays: 6,
+				finished: false,
+				blocked: false,
+			});
+			const activeCookie = await loginCookieFor(app, cleanActiveRunner.id);
+			const activeMeRes = await execFetch(
+				app,
+				`${ORIGIN}/api/events/${runningEv.slug}/me`,
+				{ headers: { Cookie: activeCookie } },
+			);
+			expect(activeMeRes.status).toBe(200);
+			const activeMeBody = myProgressSchema.parse(await activeMeRes.json());
+			expect(activeMeBody).toMatchObject({
+				joined: true,
+				rank: 1,
 				blocked: null,
 			});
 		});

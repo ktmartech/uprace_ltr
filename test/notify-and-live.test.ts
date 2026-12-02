@@ -192,10 +192,11 @@ function buildLiveTestApp(
 		...liveOptions,
 	});
 	app.post("/auth/test-login/:userId", async (c) => {
+		const sessionNow = Math.max(NOW, Math.floor(Date.now() / 1000));
 		const session = await createSession(
 			c.env.DB,
 			Number(c.req.param("userId")),
-			NOW,
+			sessionNow,
 		);
 		await setSessionCookie(c, session.id);
 		return c.body(null, 204);
@@ -929,7 +930,7 @@ describe("T3.8 — notifyLeaderboard & scoring pipeline integration", () => {
 		});
 	});
 
-	it("5) [BR-15, BR-22] deauthorize webhook notifies affected running event DO (even for 0-km participant) while skipping locked, finalized, draft, and unpublished events", async () => {
+	it("5) [BR-15, BR-16, BR-22] deauthorize webhook evicts revoked user sockets across non-draft rooms via POST /revoke-user, invalidates non-active touched rooms (including unpublished), and sends POST /changed only to active touched events", async () => {
 		const { namespace, calls } = createSpyLeaderboardNamespace({
 			delegateToReal: false,
 		});
@@ -941,6 +942,7 @@ describe("T3.8 — notifyLeaderboard & scoring pipeline integration", () => {
 		});
 
 		const runningEv = await seedEvent({ status: "running" });
+		const untouchedEv = await seedEvent({ status: "running" });
 		const lockedEv = await seedEvent({
 			status: "running",
 			blockedAt: NOW - 50,
@@ -968,19 +970,54 @@ describe("T3.8 — notifyLeaderboard & scoring pipeline integration", () => {
 		});
 		expect(deauthRes.outcome).toBe("deauthorized");
 
-		// Chỉ duy nhất `runningEv` công khai chưa khoá chưa chốt được gọi DO `/changed`;
-		// `finalizedEv` & `lockedEv` chỉ nhận `/invalidate` để xoá PII cũ (Strava §7.4), còn `draftEv` & `unpubEv` = 0 DO calls!
+		// Chỉ duy nhất `runningEv` công khai chưa khoá chưa chốt mà user có tham gia được gọi DO `/changed`;
+		// mọi phòng non-draft nhận `/revoke-user` (trong đó `finalizedEv`, `lockedEv`, `unpubEv` có `invalidate_snapshot: true`), còn `draftEv` = 0 DO calls!
 		const changedCalls = calls.filter((c) => c.url.endsWith("/changed"));
-		const invalidateCalls = calls.filter((c) => c.url.endsWith("/invalidate"));
+		const revokeCalls = calls.filter((c) => c.url.endsWith("/revoke-user"));
 		expect(changedCalls).toHaveLength(1);
 		expect(atOrThrow(changedCalls, 0).roomName).toBe(String(runningEv.id));
 		expect(JSON.parse(atOrThrow(changedCalls, 0).bodyText)).toEqual({
 			event_id: runningEv.id,
 			user_ids: [revokingRunner.userId],
 		});
-		expect(invalidateCalls.map((c) => c.roomName).sort()).toEqual(
-			[String(finalizedEv.id), String(lockedEv.id)].sort(),
+
+		expect(revokeCalls.some((c) => c.roomName === String(draftEv.id))).toBe(
+			false,
 		);
+		const invalidatedRooms = revokeCalls
+			.filter(
+				(c) =>
+					(
+						JSON.parse(c.bodyText) as {
+							user_id: number;
+							invalidate_snapshot: boolean;
+						}
+					).invalidate_snapshot === true,
+			)
+			.map((c) => c.roomName)
+			.sort();
+		expect(invalidatedRooms).toEqual(
+			[String(finalizedEv.id), String(lockedEv.id), String(unpubEv.id)].sort(),
+		);
+
+		const runningRevokeCall = revokeCalls.find(
+			(c) => c.roomName === String(runningEv.id),
+		);
+		const untouchedRevokeCall = revokeCalls.find(
+			(c) => c.roomName === String(untouchedEv.id),
+		);
+		expect(
+			runningRevokeCall ? JSON.parse(runningRevokeCall.bodyText) : null,
+		).toEqual({
+			user_id: revokingRunner.userId,
+			invalidate_snapshot: false,
+		});
+		expect(
+			untouchedRevokeCall ? JSON.parse(untouchedRevokeCall.bodyText) : null,
+		).toEqual({
+			user_id: revokingRunner.userId,
+			invalidate_snapshot: false,
+		});
 
 		// Gọi trực tiếp notifyLeaderboard với locked / finalized / draft / unpublished cũng tuyệt đối 0 DO calls
 		calls.length = 0;
@@ -1449,8 +1486,13 @@ describe("T3.9 — GET /api/events/:slug/live WebSocket route & security boundar
 		expect(leaveRes.status).toBe(200);
 		expect(spy.calls).toHaveLength(1);
 
-		// 2) Strava Policy §7.4: Warm DO snapshot on a finalized event, then deauthorize athlete -> cached DO snapshot is invalidated so /leaderboard serves anonymized "VĐV đã rời #id"
+		// 2) Strava Policy §7.4 & [BR-16]: Warm DO snapshots on finalized + unpublished events and open WS viewers,
+		//    then deauthorize athlete -> revoked WS closes (4001), viewer WS on finalized room closes (1012), and both snapshots purge PII!
 		const finalizedEv = await seedEvent({ status: "finalized" });
+		const toggledUnpubEv = await seedEvent({ status: "running", published: 1 });
+		trackRoom(finalizedEv.id);
+		trackRoom(toggledUnpubEv.id);
+
 		const realNameRunner = await seedUser({
 			displayName: "Tên Thật Trước Revoke",
 			withTokens: true,
@@ -1465,9 +1507,19 @@ describe("T3.9 — GET /api/events/:slug/live WebSocket route & security boundar
 					event_id, user_id, total_km, points_km, valid_days, valid_activities, finished, blocked, reached_at, updated_at
 				) VALUES (?1, ?2, 50, 50, 5, 5, 1, 0, ?3, ?3)`,
 			).bind(finalizedEv.id, realNameRunner.userId, START_AT + 100),
+			env.DB.prepare(
+				"INSERT INTO event_participants (event_id, user_id, joined_at) VALUES (?1, ?2, ?3)",
+			).bind(toggledUnpubEv.id, realNameRunner.userId, START_AT),
+			env.DB.prepare(
+				`INSERT INTO user_event_stats (
+					event_id, user_id, total_km, points_km, valid_days, valid_activities, finished, blocked, reached_at, updated_at
+				) VALUES (?1, ?2, 30, 30, 3, 3, 0, 0, ?3, ?3)`,
+			).bind(toggledUnpubEv.id, realNameRunner.userId, START_AT + 200),
 		]);
 
 		const obsCookie = await signInCookie(app, observer.userId);
+		const revokingCookie = await signInCookie(app, realNameRunner.userId);
+
 		const warmRes = await app.fetch(
 			new Request(`${APP_ORIGIN}/api/events/${finalizedEv.slug}/leaderboard`, {
 				headers: { Cookie: obsCookie },
@@ -1476,6 +1528,50 @@ describe("T3.9 — GET /api/events/:slug/live WebSocket route & security boundar
 		);
 		expect(warmRes.status).toBe(200);
 		expect(await warmRes.text()).toContain("Tên Thật Trước Revoke");
+
+		// Warm `toggledUnpubEv` DO snapshot, then unpublish (`published = 0`) BEFORE deauthorize
+		const warmUnpubRes = await app.fetch(
+			new Request(
+				`${APP_ORIGIN}/api/events/${toggledUnpubEv.slug}/leaderboard`,
+				{ headers: { Cookie: obsCookie } },
+			),
+			buildTestEnv(),
+		);
+		expect(warmUnpubRes.status).toBe(200);
+		expect(await warmUnpubRes.text()).toContain("Tên Thật Trước Revoke");
+		await env.DB.prepare("UPDATE events SET published = 0 WHERE id = ?1")
+			.bind(toggledUnpubEv.id)
+			.run();
+
+		// Open WS on finalized room for both the revoking user and the observer
+		const revokingFinalWs = await openLiveWs(app, finalizedEv.slug, {
+			cookie: revokingCookie,
+		});
+		const obsFinalWs = await openLiveWs(app, finalizedEv.slug, {
+			cookie: obsCookie,
+		});
+		expect(revokingFinalWs.res.status).toBe(101);
+		expect(obsFinalWs.res.status).toBe(101);
+		await revokingFinalWs.waitForCount(3);
+		await obsFinalWs.waitForCount(3);
+
+		const waitCloseCode = (socket: WebSocket | null) =>
+			new Promise<{ code: number; reason: string }>((resolve, reject) => {
+				if (!socket) {
+					reject(new Error("Expected upgraded WebSocket"));
+					return;
+				}
+				const timer = setTimeout(
+					() => reject(new Error("Timed out waiting for WS close")),
+					3_000,
+				);
+				socket.addEventListener("close", (ev) => {
+					clearTimeout(timer);
+					resolve({ code: ev.code, reason: ev.reason });
+				});
+			});
+		const revokingClosePromise = waitCloseCode(revokingFinalWs.ws);
+		const obsClosePromise = waitCloseCode(obsFinalWs.ws);
 
 		const deauthWh = await insertWebhookRow({
 			objectType: "athlete",
@@ -1490,6 +1586,15 @@ describe("T3.9 — GET /api/events/:slug/live WebSocket route & security boundar
 		});
 		expect(deauthOut.outcome).toBe("deauthorized");
 
+		expect(await revokingClosePromise).toEqual({
+			code: 4001,
+			reason: "Strava connection revoked",
+		});
+		expect(await obsClosePromise).toEqual({
+			code: 1012,
+			reason: "Snapshot invalidated",
+		});
+
 		const postRevokeFinalRes = await app.fetch(
 			new Request(`${APP_ORIGIN}/api/events/${finalizedEv.slug}/leaderboard`, {
 				headers: { Cookie: obsCookie },
@@ -1500,5 +1605,19 @@ describe("T3.9 — GET /api/events/:slug/live WebSocket route & security boundar
 		const postRevokeText = await postRevokeFinalRes.text();
 		expect(postRevokeText).not.toContain("Tên Thật Trước Revoke");
 		expect(postRevokeText).toContain(`VĐV đã rời #${realNameRunner.userId}`);
+
+		// Re-publish `toggledUnpubEv` -> its cached pre-revoke DO snapshot was purged while unpublished, so PII never resurfaces!
+		await env.DB.prepare("UPDATE events SET published = 1 WHERE id = ?1")
+			.bind(toggledUnpubEv.id)
+			.run();
+		const rePublishedRes = await app.fetch(
+			new Request(
+				`${APP_ORIGIN}/api/events/${toggledUnpubEv.slug}/leaderboard`,
+				{ headers: { Cookie: obsCookie } },
+			),
+			buildTestEnv(),
+		);
+		expect(rePublishedRes.status).toBe(200);
+		expect(await rePublishedRes.text()).not.toContain("Tên Thật Trước Revoke");
 	});
 });
