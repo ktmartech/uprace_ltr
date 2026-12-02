@@ -134,7 +134,7 @@ interface TimelineStep {
 	readonly state: "done" | "current" | "upcoming";
 }
 
-function buildTimelineSteps(
+export function buildTimelineSteps(
 	detail: EventDetail,
 	expanded: boolean,
 	nowSec: number,
@@ -144,6 +144,7 @@ function buildTimelineSteps(
 		key: string;
 		label: string;
 		at: number | null;
+		order: number;
 		fallbackText?: string;
 	}[] = [];
 
@@ -152,14 +153,7 @@ function buildTimelineSteps(
 			key: "registration",
 			label: leaderboardCopy.board.sidebar.steps.registrationOpen,
 			at: detail.registration_open_at,
-		});
-	}
-
-	if (detail.has_teams && detail.team_lock_at !== null) {
-		rawSteps.push({
-			key: "team_lock",
-			label: leaderboardCopy.board.sidebar.steps.teamLock,
-			at: detail.team_lock_at,
+			order: 1,
 		});
 	}
 
@@ -167,12 +161,23 @@ function buildTimelineSteps(
 		key: "start",
 		label: leaderboardCopy.board.sidebar.steps.start,
 		at: detail.start_at,
+		order: 2,
 	});
+
+	if (detail.has_teams && detail.team_lock_at !== null) {
+		rawSteps.push({
+			key: "team_lock",
+			label: leaderboardCopy.board.sidebar.steps.teamLock,
+			at: detail.team_lock_at,
+			order: 3,
+		});
+	}
 
 	rawSteps.push({
 		key: "end",
 		label: leaderboardCopy.board.sidebar.steps.end,
 		at: detail.end_at,
+		order: 4,
 	});
 
 	if (expanded) {
@@ -183,15 +188,24 @@ function buildTimelineSteps(
 					detail.grace_hours,
 				),
 				at: detail.end_at + detail.grace_hours * 3600,
+				order: 5,
 			});
 		}
 		rawSteps.push({
 			key: "finalize",
 			label: leaderboardCopy.board.sidebar.steps.finalize,
 			at: null,
+			order: 6,
 			fallbackText: leaderboardCopy.board.sidebar.steps.finalizeNote,
 		});
 	}
+
+	rawSteps.sort((a, b) => {
+		if (a.at === null && b.at === null) return a.order - b.order;
+		if (a.at === null) return 1;
+		if (b.at === null) return -1;
+		return a.at - b.at || a.order - b.order;
+	});
 
 	let markedCurrent = false;
 	return rawSteps.map((step) => {

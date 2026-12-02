@@ -13,7 +13,10 @@ import { HttpResponse, http } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Layout } from "@/components/Layout";
-import { BoardTab } from "@/components/leaderboard/BoardTab";
+import {
+	BoardTab,
+	buildTimelineSteps,
+} from "@/components/leaderboard/BoardTab";
 import { Podium } from "@/components/leaderboard/Podium";
 import { Loading } from "@/components/Status";
 import { copy } from "@/copy";
@@ -244,6 +247,24 @@ describe("Leaderboard & Team Detail UI (T3.12b)", () => {
 			configurable: true,
 			value: MockLiveWebSocket,
 		});
+	});
+
+	it("[BR-01] sorts sidebar timeline steps chronologically when team_lock_at is after start_at", () => {
+		const detail = makeSampleEventDetail({
+			registration_open_at: 1_795_971_600, // 30/11/2026 00:00 +07
+			start_at: 1_796_058_000, // 01/12/2026 00:00 +07
+			team_lock_at: 1_796_662_800, // 08/12/2026 00:00 +07
+			end_at: 1_798_736_399, // 31/12/2026 23:59 +07
+		});
+		const steps = buildTimelineSteps(detail, true, 1_796_211_429); // 02/12/2026 +07
+		expect(steps.map((s) => ({ key: s.key, state: s.state }))).toEqual([
+			{ key: "registration", state: "done" },
+			{ key: "start", state: "done" },
+			{ key: "team_lock", state: "current" },
+			{ key: "end", state: "upcoming" },
+			{ key: "grace", state: "upcoming" },
+			{ key: "finalize", state: "upcoming" },
+		]);
 	});
 
 	afterEach(() => {
