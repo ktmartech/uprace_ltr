@@ -19,42 +19,39 @@ export const routes: RouteObject[] = [
 			{
 				path: "/events",
 				lazy: async () => ({
-					Component: (await import("@/pages/EventsStubPages")).EventsPageStub,
+					Component: (await import("@/pages/EventsPage")).EventsPage,
 				}),
 			},
 			{
 				path: "/events/:slug",
 				lazy: async () => ({
-					Component: (await import("@/pages/EventsStubPages"))
-						.EventDetailPageStub,
+					Component: (await import("@/pages/EventDetailPage")).EventDetailPage,
 				}),
 			},
 			{
 				path: "/events/:slug/join",
 				lazy: async () => ({
-					Component: (await import("@/pages/EventsStubPages"))
-						.EventJoinPageStub,
+					Component: (await import("@/pages/EventJoinPage")).EventJoinPage,
 				}),
 			},
 			{
 				path: "/events/:slug/leaderboard",
 				lazy: async () => ({
-					Component: (await import("@/pages/EventsStubPages"))
-						.EventLeaderboardPageStub,
+					Component: (await import("@/pages/EventLeaderboardPage"))
+						.EventLeaderboardPage,
 				}),
 			},
 			{
 				path: "/events/:slug/teams/:id",
 				lazy: async () => ({
-					Component: (await import("@/pages/EventsStubPages"))
-						.EventTeamPageStub,
+					Component: (await import("@/pages/EventTeamPage")).EventTeamPage,
 				}),
 			},
 			{
 				path: "/events/:slug/me",
 				lazy: async () => ({
-					Component: (await import("@/pages/EventsStubPages"))
-						.EventMyProgressPageStub,
+					Component: (await import("@/pages/EventMyProgressPage"))
+						.EventMyProgressPage,
 				}),
 			},
 			{

@@ -30,13 +30,4 @@ export const shellCopy = {
 		compliance:
 			"Chỉ lưu & hiển thị chỉ số tổng hợp nội bộ CLB theo sự đồng ý của thành viên.",
 	},
-	stubs: {
-		eventsTitle: "Sự kiện CLB",
-		eventsLead: "Danh sách giải chạy nội bộ CLB đang được cập nhật.",
-		eventDetailTitle: "Chi tiết sự kiện",
-		joinTitle: "Tham gia sự kiện",
-		leaderboardTitle: "Bảng xếp hạng",
-		teamDetailTitle: "Thành viên đội thi đấu",
-		myProgressTitle: "Tiến độ của tôi",
-	},
 } as const;

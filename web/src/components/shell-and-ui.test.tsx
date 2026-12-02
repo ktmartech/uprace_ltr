@@ -19,6 +19,7 @@ import {
 	TabsTrigger,
 } from "@/components/ui/tabs";
 import { copy } from "@/copy";
+import { eventsCopy } from "@/copy/events";
 import { renderApp } from "@/test/render";
 import { api, member } from "@/test/server";
 
@@ -76,7 +77,7 @@ describe("Application Shell (T3.11b)", () => {
 
 		expect(
 			await screen.findByRole("heading", {
-				name: copy.shell.stubs.eventsTitle,
+				name: eventsCopy.list.noEventsTitle,
 			}),
 		).toBeInTheDocument();
 
@@ -147,7 +148,7 @@ describe("Application Shell (T3.11b)", () => {
 		const boardTab = renderApp("/events/uprace-clb?tab=board");
 		expect(
 			await screen.findByRole("heading", {
-				name: copy.shell.stubs.eventDetailTitle,
+				name: "Giải Chạy Nội Bộ CLB",
 			}),
 		).toBeInTheDocument();
 		expect(
@@ -160,7 +161,7 @@ describe("Application Shell (T3.11b)", () => {
 		const myLogTab = renderApp("/events/uprace-clb?tab=my-log");
 		expect(
 			await screen.findByRole("heading", {
-				name: copy.shell.stubs.eventDetailTitle,
+				name: "Giải Chạy Nội Bộ CLB",
 			}),
 		).toBeInTheDocument();
 		expect(
@@ -204,7 +205,7 @@ describe("Application Shell (T3.11b)", () => {
 		const { unmount } = renderApp("/events/uprace-clb/leaderboard");
 		expect(
 			await screen.findByRole("heading", {
-				name: copy.shell.stubs.leaderboardTitle,
+				name: "Giải Chạy Nội Bộ CLB",
 			}),
 		).toBeInTheDocument();
 
@@ -225,14 +226,14 @@ describe("Application Shell (T3.11b)", () => {
 
 		const joinView = renderApp("/events/uprace-clb/join");
 		expect(
-			await screen.findByRole("heading", { name: copy.shell.stubs.joinTitle }),
+			await screen.findByRole("heading", { name: eventsCopy.join.sec1Title }),
 		).toBeInTheDocument();
 		joinView.unmount();
 
 		renderApp("/events/uprace-clb/teams/42");
 		expect(
 			await screen.findByRole("heading", {
-				name: copy.shell.stubs.teamDetailTitle,
+				name: "Đội Tiên Phong",
 			}),
 		).toBeInTheDocument();
 	});
