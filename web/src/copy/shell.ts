@@ -4,7 +4,6 @@
  */
 export const shellCopy = {
 	brandMark: "UR",
-	brandSub: "Club Edition",
 	brandAriaLabel: "Trang chủ CLB Race",
 	skipToMain: "Bỏ qua tới nội dung",
 	desktopNavLabel: "Điều hướng chính",
@@ -20,13 +19,12 @@ export const shellCopy = {
 		mine: "Của tôi",
 	},
 	live: {
-		liveWs: "LIVE · WS",
-		liveWsTitle: "Kết nối thời gian thực đang hoạt động",
+		liveWs: "Trực tiếp",
+		liveWsTitle: "Tự động cập nhật thời gian thực",
 		livePolling: "Cập nhật 30 s",
 		livePollingTitle: "Tự động cập nhật mỗi 30 giây",
 	},
 	footer: {
-		stackNote: "Cloudflare Workers + D1 + Durable Objects",
 		compliance:
 			"Chỉ lưu & hiển thị chỉ số tổng hợp nội bộ CLB theo sự đồng ý của thành viên.",
 	},

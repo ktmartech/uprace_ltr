@@ -220,7 +220,7 @@ export const leaderboardCopy = {
 		generalRulesHint: "Tóm tắt thể lệ tự động từ cấu hình giải đấu:",
 		sportRulesHeading: "Quy định theo bộ môn",
 		leaderboardHeading: "Bảng xếp hạng",
-		refreshTitle: "Làm mới snapshot BXH",
+		refreshTitle: "Làm mới bảng xếp hạng",
 		finalizedBadge: "Đã khoá kết quả",
 		modeAriaLabel: "Chế độ bảng xếp hạng",
 		modes: {
@@ -252,7 +252,7 @@ export const leaderboardCopy = {
 				end: "Kết thúc thi đấu",
 				graceDeadline: (hours: number) =>
 					`Hạn chót đồng bộ Strava (+${hours}h)`,
-				finalize: "BTC chốt kết quả (Finalize)",
+				finalize: "BTC chốt kết quả chính thức",
 				finalizeNote: "Sau khi đối soát kết quả",
 			},
 			expandMore: "Xem thêm",

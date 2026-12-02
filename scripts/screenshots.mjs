@@ -1332,7 +1332,7 @@ async function captureReactScreenshots(browser, baseUrl) {
 					});
 
 					if (item.waitLiveWs) {
-						await page.getByText("LIVE · WS").waitFor({
+						await page.getByText("Trực tiếp").waitFor({
 							state: vp.width >= 640 ? "visible" : "attached",
 							timeout: 15_000,
 						});

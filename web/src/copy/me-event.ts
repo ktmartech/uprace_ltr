@@ -92,11 +92,11 @@ export const meEventCopy = {
 		totalEventKmValue: (km: string) => `${km} km`,
 		rulesLabel: "Tóm tắt thể lệ",
 		syncSecurityTitle: "Đồng bộ & Bảo mật dữ liệu",
-		webhookLead: "Webhook Strava:",
+		webhookLead: "Đồng bộ tự động:",
 		webhookValue: "Tự động cập nhật thời gian thực",
 		privacyNote:
 			"Chỉ hiển thị tổng km & số ngày cho thành viên khác; ẩn bản đồ, nhịp tim và giờ chạy riêng tư",
-		timezonePrefix: "TZ:",
+		timezonePrefix: "Múi giờ:",
 	},
 	changeTeam: {
 		title: "Chọn / Đổi đội thi đấu",

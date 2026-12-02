@@ -119,11 +119,16 @@ describe("Application Shell (T3.11b)", () => {
 			}),
 		).toBeInTheDocument();
 
-		// Ẩn hoàn toàn các mục Sprint 4 và thanh demo mockup.
+		// Ẩn hoàn toàn các mục Sprint 4, thanh demo mockup và thông tin hạ tầng nội bộ.
 		expect(screen.queryByText(/Nhật ký hoạt động/)).not.toBeInTheDocument();
 		expect(screen.queryByText(/Quản lý sự kiện/)).not.toBeInTheDocument();
 		expect(screen.queryByText(/Vai trò kiểm thử/)).not.toBeInTheDocument();
 		expect(screen.queryByText(/Mô phỏng Webhook/)).not.toBeInTheDocument();
+		expect(
+			screen.queryByText(
+				/Cloudflare|Durable Objects|D1|LIVE · WS|Club Edition/,
+			),
+		).not.toBeInTheDocument();
 		expect(document.querySelector(".sim-bar")).toBeNull();
 	});
 
@@ -262,7 +267,7 @@ describe("LiveStatusContext indicator", () => {
 		);
 	}
 
-	it("switches between idle, 'LIVE · WS', and 'Cập nhật 30 s'", async () => {
+	it("switches between idle, 'Trực tiếp', and 'Cập nhật 30 s'", async () => {
 		const user = userEvent.setup();
 		api.me = { ...member, consent_at: 1_796_000_000 };
 		renderShellWithHarness("ws");

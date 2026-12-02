@@ -208,9 +208,6 @@ function ShellContent() {
 								{copy.shell.brandMark}
 							</span>
 							<span>{copy.appName}</span>
-							<span className="rounded-pill bg-tint px-2 py-0.5 font-sans text-xs font-semibold tracking-normal text-brand-text">
-								{copy.shell.brandSub}
-							</span>
 						</Link>
 
 						{/* Điều hướng desktop Sprint 3: ẩn Nhật ký hoạt động & Quản lý sự kiện tới Sprint 4 (docs/19 §8.14). */}
@@ -293,8 +290,6 @@ function ShellContent() {
 					<div className="mx-auto flex w-full max-w-[var(--container-max)] flex-wrap items-center justify-between gap-3 px-4 py-5 text-xs text-ink-muted md:px-6">
 						<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
 							<strong className="font-bold text-ink">{copy.appName}</strong>
-							<span aria-hidden>·</span>
-							<span>{copy.shell.footer.stackNote}</span>
 							<span aria-hidden>·</span>
 							<span>{copy.shell.footer.compliance}</span>
 						</div>
