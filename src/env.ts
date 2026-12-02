@@ -4,6 +4,7 @@ import type { MiddlewareHandler } from "hono";
 export interface Env extends Omit<EnvConfig, "STRAVA_SUBSCRIPTION_ID"> {
 	DB: D1Database;
 	ASSETS?: Fetcher;
+	LEADERBOARD?: DurableObjectNamespace;
 	/** Trong `wrangler.jsonc` / `.dev.vars` có thể truyền số hoặc chuỗi số nguyên dương; đọc qua `validateEnvOnce` để nhận `number | undefined`. */
 	STRAVA_SUBSCRIPTION_ID?: number | string;
 }

@@ -70,6 +70,8 @@ export const scheduled: ExportedHandlerScheduledHandler<Env> = async (
 	await defaultScheduled(controller, env, ctx);
 };
 
+export { LeaderboardRoom } from "./do/leaderboard-room";
+
 export default {
 	fetch: app.fetch,
 	scheduled,
