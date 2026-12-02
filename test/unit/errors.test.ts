@@ -12,7 +12,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 
 describe("shared/errors (unit)", () => {
-	it("defines the standard error codes (7 initial + 2 Strava client + 1 OAuth + NOT_IMPLEMENTED)", () => {
+	it("defines the standard error codes including Sprint 3 event & consent codes", () => {
 		expect(ERROR_CODES).toEqual([
 			"UNAUTHENTICATED",
 			"FORBIDDEN",
@@ -25,6 +25,12 @@ describe("shared/errors (unit)", () => {
 			"UPSTREAM_ERROR",
 			"OAUTH_STATE_INVALID",
 			"NOT_IMPLEMENTED",
+			"CONSENT_REQUIRED",
+			"BLOCKED",
+			"TEAM_LOCKED",
+			"EVENT_NOT_JOINABLE",
+			"ALREADY_JOINED",
+			"LEAVE_NOT_ALLOWED",
 		]);
 	});
 

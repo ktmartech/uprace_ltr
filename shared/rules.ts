@@ -1,28 +1,18 @@
 import { z } from "zod";
 import { AppError, formatZodErrorMessage } from "./errors.ts";
+import {
+	isoDateSchema,
+	type LeaderboardVisibility,
+	leaderboardVisibilitySchema,
+} from "./primitives.ts";
 
-const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+export {
+	isoDateSchema,
+	type LeaderboardVisibility,
+	leaderboardVisibilitySchema,
+};
+
 const WEEKDAY_KEY_RE = /^[0-6]$/;
-
-/** Ngày lịch thực dạng `YYYY-MM-DD` (UTC). */
-export const isoDateSchema = z
-	.string({ error: "Date must be YYYY-MM-DD" })
-	.refine(
-		(val) => {
-			const match = ISO_DATE_RE.exec(val);
-			if (!match) return false;
-			const year = Number(match[1]);
-			const month = Number(match[2]);
-			const day = Number(match[3]);
-			const dt = new Date(Date.UTC(year, month - 1, day));
-			return (
-				dt.getUTCFullYear() === year &&
-				dt.getUTCMonth() + 1 === month &&
-				dt.getUTCDate() === day
-			);
-		},
-		{ error: "Date must be a valid calendar date in YYYY-MM-DD format" },
-	);
 
 export const weekdayKeySchema = z
 	.string({ error: "Weekday key must be a string '0'..'6'" })
@@ -147,6 +137,14 @@ export const activityLogSchema = z
 
 export type ActivityLogRules = z.infer<typeof activityLogSchema>;
 
+export const leaderboardRulesSchema = z
+	.object({
+		visibility: leaderboardVisibilitySchema,
+	})
+	.strict();
+
+export type LeaderboardRules = z.infer<typeof leaderboardRulesSchema>;
+
 export const fetchStreamsModeSchema = z.enum(["always", "on_risk", "off"]);
 export type FetchStreamsMode = z.infer<typeof fetchStreamsModeSchema>;
 
@@ -253,6 +251,10 @@ export const DEFAULT_ACTIVITY_LOG: ActivityLogRules = {
 	map_hr_cadence: "owner_and_admin",
 };
 
+export const DEFAULT_LEADERBOARD_RULES: LeaderboardRules = {
+	visibility: "members",
+};
+
 export const DEFAULT_ANTI_CHEAT: AntiCheatRules = {
 	enabled: true,
 	fetch_streams: "off",
@@ -314,6 +316,7 @@ export const rulesSchema = z
 		wearable_required_above_km: z.number().positive().nullable(),
 		count_before_join: z.boolean(),
 		activity_log: activityLogSchema.default(DEFAULT_ACTIVITY_LOG),
+		leaderboard: leaderboardRulesSchema.default(DEFAULT_LEADERBOARD_RULES),
 		anti_cheat: antiCheatSchema.default(DEFAULT_ANTI_CHEAT),
 		suspicion: suspicionSchema.optional(),
 	})
@@ -378,6 +381,7 @@ export const DEFAULT_RULES: Rules = {
 	wearable_required_above_km: null,
 	count_before_join: true,
 	activity_log: DEFAULT_ACTIVITY_LOG,
+	leaderboard: DEFAULT_LEADERBOARD_RULES,
 	anti_cheat: DEFAULT_ANTI_CHEAT,
 };
 

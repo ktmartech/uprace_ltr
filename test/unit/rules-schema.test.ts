@@ -2,7 +2,10 @@ import { AppError } from "@shared/errors";
 import * as sharedBarrel from "@shared/index";
 import {
 	DEFAULT_ANTI_CHEAT,
+	DEFAULT_LEADERBOARD_RULES,
 	DEFAULT_RULES,
+	leaderboardRulesSchema,
+	leaderboardVisibilitySchema,
 	parseRules,
 	type Rules,
 	rulesSchema,
@@ -140,15 +143,37 @@ describe("rulesSchema & parseRules (T2.0 / T2.1, docs/06 §2 & docs/09 §10)", (
 		expect(parsed.suspicion?.watch_at).toBe(30);
 	});
 
-	it("fills DEFAULT_ANTI_CHEAT and DEFAULT_ACTIVITY_LOG when omitted in legacy seed rules_json", () => {
+	it("fills DEFAULT_ANTI_CHEAT, DEFAULT_ACTIVITY_LOG, and DEFAULT_LEADERBOARD_RULES when omitted in legacy seed rules_json", () => {
 		const raw = cloneRules();
 		delete raw.anti_cheat;
 		delete raw.activity_log;
+		delete raw.leaderboard;
 
 		const parsed = parseRules(raw);
 		expect(parsed.anti_cheat).toEqual(DEFAULT_ANTI_CHEAT);
 		expect(parsed.activity_log.visibility).toBe("summary");
+		expect(parsed.leaderboard).toEqual(DEFAULT_LEADERBOARD_RULES);
+		expect(parsed.leaderboard.visibility).toBe("members");
 	});
+
+	it.each(["members", "self_only"] as const)(
+		"[BR-25] [BR-27] accepts leaderboard.visibility = '%s' and rejects unknown fields/values (docs/19 §8.1)",
+		(visibility) => {
+			const raw = cloneRules();
+			raw.leaderboard = { visibility };
+			expect(parseRules(raw).leaderboard.visibility).toBe(visibility);
+
+			expect(
+				leaderboardRulesSchema.safeParse({
+					visibility,
+					extra: true,
+				}).success,
+			).toBe(false);
+			expect(leaderboardVisibilitySchema.safeParse("public").success).toBe(
+				false,
+			);
+		},
+	);
 
 	it.each(["always", "on_risk", "off"] as const)(
 		"accepts anti_cheat.fetch_streams = '%s'",
@@ -284,6 +309,13 @@ describe("rulesSchema & parseRules (T2.0 / T2.1, docs/06 §2 & docs/09 §10)", (
 	it("re-exports rules utilities from @shared/index", () => {
 		expect(sharedBarrel.rulesSchema).toBe(rulesSchema);
 		expect(sharedBarrel.DEFAULT_RULES).toBe(DEFAULT_RULES);
+		expect(sharedBarrel.DEFAULT_LEADERBOARD_RULES).toBe(
+			DEFAULT_LEADERBOARD_RULES,
+		);
+		expect(sharedBarrel.leaderboardVisibilitySchema).toBe(
+			leaderboardVisibilitySchema,
+		);
+		expect(sharedBarrel.leaderboardRulesSchema).toBe(leaderboardRulesSchema);
 		expect(sharedBarrel.parseRules).toBe(parseRules);
 	});
 });

@@ -49,6 +49,9 @@
     "visibility": "summary",             // off | summary | full (xem docs/13)
     "map_hr_cadence": "owner_and_admin"
   },
+  "leaderboard": {
+    "visibility": "members"              // members | self_only (xem docs/05 §7, docs/19 §8 ý 1)
+  },
   "anti_cheat": { /* xem docs/09-chong-gian-lan.md §10 */ },
   "suspicion": { /* xem docs/10-giam-sat.md §2 */ }
 }

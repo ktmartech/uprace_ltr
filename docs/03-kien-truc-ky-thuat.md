@@ -80,7 +80,7 @@ sequenceDiagram
 
 | Lịch | Việc |
 |------|------|
-| `*/5 * * * *` | Xử lý lại `webhook_events` `pending`/`failed` (`attempts < 5`, lô ≤ 20, bỏ qua bản ghi đang có lease `locked_until > now` để không xử lý trùng với `waitUntil`) + tiếp tục `backfill_jobs` còn dở (Sprint 2); chuyển trạng thái sự kiện & gỡ block hết hạn (Sprint 4). |
+| `*/5 * * * *` | Xử lý lại `webhook_events` `pending`/`failed` (`attempts < 5`, lô ≤ 20, bỏ qua bản ghi đang có lease `locked_until > now` để không xử lý trùng với `waitUntil`) + tiếp tục `backfill_jobs` còn dở (Sprint 2); tự chuyển trạng thái sự kiện `upcoming → running → grace → awaiting_finalize` (kéo sớm về Sprint 3 — [19 §8 ý 6](19-roadmap-buoc-3-bxh-va-real-time.md), không bao giờ tự sang `finalized` theo BR-15 và không đụng `draft`/sự kiện đang khoá); gỡ `user_blocks` hết hạn (Sprint 4). |
 | `0 */3 * * *` | *(Sprint 4)* Với mỗi VĐV có sự kiện đang chạy: `GET /athlete/activities?after=<now-72h>&per_page=50` → phát hiện hoạt động bị lỡ webhook. |
 | `0 17 * * *` (00:00 VN) | Chấm lại toàn bộ VĐV thuộc sự kiện `running`/`grace` (Sprint 2 — an toàn, 0 call Strava). |
 
@@ -88,9 +88,9 @@ Workers Free cho phép 5 cron trigger/tài khoản — đủ.
 
 ## 3. Real-time
 
-- Client: tải `GET /api/events/:id/leaderboard` (snapshot), rồi mở `wss://…/api/events/:id/live`.
-- DO dùng **WebSocket Hibernation** (`state.acceptWebSocket`) → 100 kết nối nhàn rỗi không tính duration.
-- Khi Worker báo `changed`, DO **debounce 2 giây** (gom nhiều hoạt động cùng lúc), đọc lại BXH từ D1, gửi `{"type":"leaderboard","version":n,"rows":[…]}` (100 dòng ~10 KB – gửi nguyên snapshot, không cần diff).
+- Client: tải `GET /api/events/:slug/leaderboard` (snapshot lưu trong DO `/snapshot`, fallback D1 khi DO lỗi/chưa có), rồi mở `wss://…/api/events/:slug/live`.
+- DO dùng **WebSocket Hibernation** (`ctx.acceptWebSocket` + `ctx.setWebSocketAutoResponse` cho `ping`/`pong`) → 100 kết nối nhàn rỗi không tính duration và ping không đánh thức object.
+- Khi Worker báo `changed`, DO **debounce 2 giây bằng `ctx.storage.setAlarm(now + 2000)`** (chỉ đặt khi chưa có alarm — không dùng `setTimeout` vì hibernation xoá timer trong bộ nhớ, [19 §8 ý 4](19-roadmap-buoc-3-bxh-va-real-time.md)), đọc lại BXH từ D1 trong `alarm()`, lưu snapshot + `version` vào `ctx.storage`, rồi broadcast `{"type":"leaderboard","board":"individual","version":n,"updated_at":ts,"rows":[…]}` và `{"type":"team_leaderboard","version":n,"updated_at":ts,"rows":[…]}` (100 dòng ~10 KB – gửi nguyên snapshot, không cần diff; `ticker` tắt trong Sprint 3 theo [19 §8 ý 7](19-roadmap-buoc-3-bxh-va-real-time.md)).
 - Fallback: nếu WebSocket rớt, client poll 30 giây/lần.
 - Lưu ý kỳ vọng: độ trễ thực = thời gian đồng hồ sync lên Strava + Strava gửi webhook (thường vài giây – vài phút) + < 3 giây phía mình.
 
