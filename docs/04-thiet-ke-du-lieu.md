@@ -30,6 +30,9 @@ erDiagram
 7. **`first_seen_at`** *(chốt 2026-12-01)*: webhook = `min(event_time, lần đầu thấy)`; backfill khi kết nối lần đầu/khi tham gia = `start_at + elapsed_time_s` (không `LATE_SYNC` oan); đối soát định kỳ = `now`.
 8. **`activity_results.risk_score`** (migration `0002_activity_risk.sql`, Sprint 2): điểm rủi ro [09 §6](09-chong-gian-lan-va-truong-du-lieu.md), dùng sắp hàng chờ duyệt.
 9. **`backfill_jobs`** (migration `0003_backfill_jobs.sql`, Sprint 2): lưu con trỏ tiến độ backfill theo `user_id` (`after_ts`, `before_ts`, `next_page`, `pending_detail_ids_json`) khi chạm ngưỡng 80% quota Strava hoặc lỗi `429`/`5xx` tạm thời để cron `*/5` chạy tiếp không lặp lại các trang đã lấy.
+10. **`app_state`** (migration `0007_sprint4_admin_ops.sql`, Sprint 4 — chốt [20 §8 ý 10](20-roadmap-buoc-4-admin-va-van-hanh.md)): bảng khoá–giá trị `(key, value_json, updated_at)` lưu rate limit Strava lần cuối (ghi tối đa 1 lần/phút) và mốc chạy cuối của từng cron cho `/api/admin/health`; không chứa dữ liệu người dùng. Cùng migration thêm `idx_audit_created`, `idx_audit_target`, `idx_blocks_expiry`.
+11. **Thành viên bảng thi đấu suy ra lúc đọc** (chốt [20 §8 ý 5](20-roadmap-buoc-4-admin-va-van-hanh.md)): không có `event_participants.board_id`; bảng cá nhân lọc theo `event_boards.sex_filter` + `users.sex`, bảng đồng đội theo `team_id` ([16 §6](16-bang-thi-dau.md)).
+12. **Slug sự kiện** (chốt [20 §8 ý 6](20-roadmap-buoc-4-admin-va-van-hanh.md)): server sinh khi tạo = phần tên đã bỏ dấu + mã ngẫu nhiên 9 ký tự `[a-z0-9]` (vd `pilot-dec-2026-2d15s1d2s`), `UNIQUE`, không đổi khi sửa tên.
 
 ## 3. Truy vấn mẫu
 

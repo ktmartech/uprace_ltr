@@ -12,7 +12,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 
 describe("shared/errors (unit)", () => {
-	it("defines the standard error codes including Sprint 3 event & consent codes", () => {
+	it("defines the standard error codes including Sprint 3 and Sprint 4 codes", () => {
 		expect(ERROR_CODES).toEqual([
 			"UNAUTHENTICATED",
 			"FORBIDDEN",
@@ -31,6 +31,18 @@ describe("shared/errors (unit)", () => {
 			"EVENT_NOT_JOINABLE",
 			"ALREADY_JOINED",
 			"LEAVE_NOT_ALLOWED",
+			"REASON_REQUIRED",
+			"EVENT_LOCKED",
+			"EVENT_ENDED",
+			"EVENT_FINALIZED",
+			"EVENT_NOT_FINALIZABLE",
+			"REVIEW_QUEUE_NOT_EMPTY",
+			"ALREADY_BLOCKED",
+			"APPEAL_EXISTS",
+			"APPEAL_SAME_ADMIN",
+			"BOARD_HAS_PARTICIPANTS",
+			"RESYNC_TOO_SOON",
+			"ACTIVITY_LOG_OFF",
 		]);
 	});
 

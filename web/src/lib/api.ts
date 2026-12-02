@@ -1,4 +1,19 @@
 import type {
+	ActivityAdminDetail,
+	ActivityDetailResponse,
+	ActivityLogAdminRow,
+	ActivityLogMemberRow,
+	ActivityLogQuery,
+	ActivityLogResponse,
+	ActivityLogRow,
+	ActivityMemberDetail,
+	ActivityOwnerDetail,
+	ActivitySplitItem,
+	ActivityStreamsResponse,
+	StreamKmPoint,
+	StreamSvgPoint,
+} from "@shared/activities";
+import type {
 	ChangeTeamRequest,
 	EventDetail,
 	EventStatus,
@@ -11,12 +26,14 @@ import type {
 import type {
 	DailyLeaderboardResponse,
 	DailyRow,
+	EventBoardsResponse,
 	IndividualLeaderboardResponse,
 	IndividualRow,
 	LeaderboardQuery,
 	LeaderboardResponse,
 	LeaderboardSort,
 	LeaderboardType,
+	PublicEventBoard,
 	TeamDetailResponse,
 	TeamDetailSummary,
 	TeamLeaderboardResponse,
@@ -24,18 +41,37 @@ import type {
 	TeamRow,
 } from "@shared/leaderboard";
 import type {
+	AppealCreatedResponse,
+	AppealCreateRequest,
 	MeResponse,
 	MyActivitiesQuery,
 	MyActivitiesResponse,
 	MyActivityRow,
+	MyBlockItem,
 	MyProgress,
 	PatchMeRequest,
+	ResyncResponse,
 } from "@shared/me";
+import type { OverviewResponse } from "@shared/stats";
 
 export type {
+	ActivityAdminDetail,
+	ActivityDetailResponse,
+	ActivityLogAdminRow,
+	ActivityLogMemberRow,
+	ActivityLogQuery,
+	ActivityLogResponse,
+	ActivityLogRow,
+	ActivityMemberDetail,
+	ActivityOwnerDetail,
+	ActivitySplitItem,
+	ActivityStreamsResponse,
+	AppealCreatedResponse,
+	AppealCreateRequest,
 	ChangeTeamRequest,
 	DailyLeaderboardResponse,
 	DailyRow,
+	EventBoardsResponse,
 	EventDetail,
 	EventStatus,
 	EventSummary,
@@ -52,9 +88,15 @@ export type {
 	MyActivitiesQuery,
 	MyActivitiesResponse,
 	MyActivityRow,
+	MyBlockItem,
 	MyProgress,
+	OverviewResponse,
 	PatchMeRequest,
+	PublicEventBoard,
+	ResyncResponse,
 	RuleSummaryItem,
+	StreamKmPoint,
+	StreamSvgPoint,
 	TeamDetailResponse,
 	TeamDetailSummary,
 	TeamLeaderboardResponse,
@@ -174,6 +216,7 @@ async function request(
 
 export interface NormalizedLeaderboardKeyParams {
 	readonly type: LeaderboardType;
+	readonly board?: string;
 	readonly sex?: "M" | "F";
 	readonly team?: number;
 	readonly q?: string;
@@ -185,6 +228,7 @@ export type LeaderboardSnapshotExtra =
 	| LeaderboardSort
 	| string
 	| {
+			readonly board?: string;
 			readonly sort?: LeaderboardSort;
 			readonly date?: string;
 			readonly sex?: "M" | "F";
@@ -198,15 +242,23 @@ function normalizeLeaderboardKeyParams(
 	const type: LeaderboardType = params?.type ?? "individual";
 	const qTrimmed = params?.q?.normalize("NFC").trim();
 	const q = qTrimmed && qTrimmed.length > 0 ? qTrimmed : undefined;
+	const boardTrimmed = params?.board?.trim();
+	const board =
+		boardTrimmed && boardTrimmed.length > 0 ? boardTrimmed : undefined;
 
 	if (type === "team") {
 		const sort: LeaderboardSort = params?.sort ?? "total";
-		return { type: "team", sort };
+		return {
+			type: "team",
+			sort,
+			...(board !== undefined ? { board } : {}),
+		};
 	}
 
 	if (type === "daily") {
 		return {
 			type: "daily",
+			...(board !== undefined ? { board } : {}),
 			...(params?.date ? { date: params.date } : {}),
 			...(params?.sex ? { sex: params.sex } : {}),
 			...(params?.team !== undefined ? { team: params.team } : {}),
@@ -216,6 +268,7 @@ function normalizeLeaderboardKeyParams(
 
 	return {
 		type: "individual",
+		...(board !== undefined ? { board } : {}),
 		...(params?.sex ? { sex: params.sex } : {}),
 		...(params?.team !== undefined ? { team: params.team } : {}),
 		...(q !== undefined ? { q } : {}),
@@ -223,13 +276,14 @@ function normalizeLeaderboardKeyParams(
 }
 
 /**
- * Query key factory tất định cho TanStack Query (T3.11c).
+ * Query key factory tất định cho TanStack Query (T3.11c, mở rộng T4.4/T4.10/T4.11).
  * Đặt ở tầng thuần dữ liệu (không import zod) để dùng chung giữa page chunks và `useLeaderboardLive`.
  */
 export const eventKeys = {
 	all: ["events"] as const,
 	list: () => ["events", "list"] as const,
 	detail: (slug: string) => ["events", "detail", slug] as const,
+	boards: (slug: string) => ["events", "boards", slug] as const,
 	leaderboards: (slug: string) => ["events", "leaderboard", slug] as const,
 	leaderboard: (slug: string, params?: Partial<LeaderboardQuery>) =>
 		[
@@ -278,6 +332,19 @@ export const eventKeys = {
 			typeof cursor === "string" && cursor.length > 0 ? cursor : null;
 		return ["events", "myActivities", slug, normalized] as const;
 	},
+	clubActivities: (slug: string, params?: Partial<ActivityLogQuery>) =>
+		["events", "clubActivities", slug, params ?? {}] as const,
+} as const;
+
+export const statsKeys = {
+	overview: () => ["stats", "overview"] as const,
+} as const;
+
+export const activityKeys = {
+	all: ["activities"] as const,
+	detail: (id: number, event?: string | null) =>
+		["activities", "detail", id, event ?? null] as const,
+	streams: (id: number) => ["activities", "streams", id] as const,
 } as const;
 
 /**
@@ -395,6 +462,9 @@ export async function fetchLeaderboard(
 	const searchParams = new URLSearchParams();
 	searchParams.set("type", validated.type);
 
+	if (validated.board !== undefined) {
+		searchParams.set("board", validated.board);
+	}
 	if (validated.sex !== undefined) {
 		searchParams.set("sex", validated.sex);
 	}
@@ -455,6 +525,107 @@ export async function fetchMyEventActivities(
 	const path = `/api/events/${encodeURIComponent(slug)}/me/activities${query ? `?${query}` : ""}`;
 	const res = await request(path);
 	return myActivitiesResponseSchema.parse(await res.json());
+}
+
+// ───────────── Sprint 4: Kháng nghị, Đồng bộ lại, Xoá tài khoản, Bảng đấu, Dashboard, Nhật ký & Chi tiết ─────────────
+
+export async function createAppeal(
+	body: AppealCreateRequest,
+): Promise<AppealCreatedResponse> {
+	const { appealCreateSchema, appealCreatedResponseSchema } = await import(
+		"@shared/me"
+	);
+	const payload = appealCreateSchema.parse(body);
+	const res = await request("/api/me/appeals", {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(payload),
+	});
+	return appealCreatedResponseSchema.parse(await res.json());
+}
+
+export async function resyncMyActivities(): Promise<ResyncResponse> {
+	const { resyncResponseSchema } = await import("@shared/me");
+	const res = await request("/api/me/resync", { method: "POST" });
+	return resyncResponseSchema.parse(await res.json());
+}
+
+export async function deleteMyAccount(): Promise<void> {
+	await request("/api/me", { method: "DELETE" });
+}
+
+export async function fetchStatsOverview(): Promise<OverviewResponse> {
+	const res = await request("/api/stats/overview");
+	const { overviewSchema } = await import("@shared/stats");
+	return overviewSchema.parse(await res.json());
+}
+
+export async function fetchEventBoards(
+	slug: string,
+): Promise<EventBoardsResponse> {
+	const res = await request(`/api/events/${encodeURIComponent(slug)}/boards`);
+	const { eventBoardsResponseSchema } = await import("@shared/leaderboard");
+	return eventBoardsResponseSchema.parse(await res.json());
+}
+
+export async function fetchClubActivities(
+	slug: string,
+	params?: Partial<ActivityLogQuery>,
+): Promise<ActivityLogResponse> {
+	const { activityLogQuerySchema, activityLogResponseSchema } = await import(
+		"@shared/activities"
+	);
+	const searchParams = new URLSearchParams();
+	if (params !== undefined) {
+		const validated = activityLogQuerySchema.parse(params);
+		if (validated.athlete !== undefined) {
+			searchParams.set("athlete", String(validated.athlete));
+		}
+		if (validated.team !== undefined) {
+			searchParams.set("team", String(validated.team));
+		}
+		if (validated.status !== undefined) {
+			searchParams.set("status", validated.status);
+		}
+		if (validated.q !== undefined) {
+			searchParams.set("q", validated.q);
+		}
+		if (validated.cursor !== undefined) {
+			searchParams.set("cursor", validated.cursor);
+		}
+		if (params.limit !== undefined) {
+			searchParams.set("limit", String(validated.limit));
+		}
+	}
+	const query = searchParams.toString();
+	const path = `/api/events/${encodeURIComponent(slug)}/activities${query ? `?${query}` : ""}`;
+	const res = await request(path);
+	return activityLogResponseSchema.parse(await res.json());
+}
+
+export async function fetchActivityDetail(
+	id: number,
+	eventSlug?: string | null,
+): Promise<ActivityDetailResponse> {
+	const searchParams = new URLSearchParams();
+	if (eventSlug && eventSlug.trim().length > 0) {
+		searchParams.set("event", eventSlug.trim());
+	}
+	const query = searchParams.toString();
+	const path = `/api/activities/${encodeURIComponent(String(id))}${query ? `?${query}` : ""}`;
+	const res = await request(path);
+	const { activityDetailResponseSchema } = await import("@shared/activities");
+	return activityDetailResponseSchema.parse(await res.json());
+}
+
+export async function fetchActivityStreams(
+	id: number,
+): Promise<ActivityStreamsResponse> {
+	const res = await request(
+		`/api/activities/${encodeURIComponent(String(id))}/streams`,
+	);
+	const { activityStreamsResponseSchema } = await import("@shared/activities");
+	return activityStreamsResponseSchema.parse(await res.json());
 }
 
 /** Đường dẫn bắt đầu OAuth (điều hướng toàn trang, không fetch). */

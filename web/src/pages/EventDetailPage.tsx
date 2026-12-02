@@ -108,6 +108,11 @@ const LazyMyActivitiesTab = lazy(async () => ({
 	default: (await import("@/components/me/MyActivitiesTab")).MyActivitiesTab,
 }));
 
+const LazyOrganizerSidebar = lazy(async () => ({
+	default: (await import("@/components/admin/OrganizerSidebar"))
+		.OrganizerSidebar,
+}));
+
 /**
  * Trang Chi tiết sự kiện (`/events/:slug`) khớp `renderEventDetailPage` (`mockup/app.js:2181`).
  * Đồng bộ tab qua `?tab=overview|board|me|my-log`; ẩn nút "Chia sẻ" tới Sprint 4 (`docs/19 §8.14`).
@@ -214,6 +219,14 @@ export function EventDetailPage({
 						eventName={detail.name}
 						timezone={detail.timezone}
 					/>
+				)}
+
+				{me.data?.role === "admin" && (
+					<div className="mb-5">
+						<Suspense fallback={null}>
+							<LazyOrganizerSidebar eventSlug={detail.slug} />
+						</Suspense>
+					</div>
 				)}
 
 				<div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">

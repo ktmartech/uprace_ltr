@@ -55,7 +55,7 @@ Tab **Bảng thi đấu** của trang sự kiện liệt kê đúng các bảng 
 
 ## 6. Dữ liệu và API
 
-Bảng mới `event_boards` (xem [schema.sql](schema.sql)): `id`, `event_id`, `slug`, `name`, `format` (`individual | team | open`), `sex_filter`, `goal_km`, `goal_days`, `sort_order`, `UNIQUE(event_id, slug)`. `event_participants` thêm `board_id` (bảng cá nhân VĐV thuộc về; bảng đồng đội suy ra từ `team_id`).
+Bảng mới `event_boards` (xem [schema.sql](schema.sql)): `id`, `event_id`, `slug`, `name`, `format` (`individual | team | open`), `sex_filter`, `goal_km`, `goal_days`, `sort_order`, `UNIQUE(event_id, slug)`. **Không** lưu `board_id` ở `event_participants` (đã chốt [20 §8 ý 5](20-roadmap-buoc-4-admin-va-van-hanh.md)): VĐV thuộc bảng được **suy ra** từ `sex_filter` của bảng và `users.sex` (bảng đồng đội: từ `team_id`), nên không lệch khi VĐV sửa giới tính và không cần migration. VĐV chưa có giới tính chỉ xuất hiện ở bảng `all`.
 
 | Method | Path | Mô tả |
 |--------|------|-------|
@@ -67,6 +67,6 @@ Ràng buộc khi sự kiện **đã bắt đầu**: không xoá bảng đã có 
 
 ## 7. Điểm cần cân nhắc
 
-1. VĐV có tự chọn bảng (vd bảng nam/nữ theo hồ sơ) hay hệ thống tự xếp theo giới tính? Hiện đề xuất tự xếp theo `sex` + bảng chung.
+1. ~~VĐV có tự chọn bảng hay hệ thống tự xếp?~~ **Đã chốt:** hệ thống tự xếp theo `sex` + bảng chung, suy ra lúc đọc, không lưu `board_id` ([20 §8 ý 5](20-roadmap-buoc-4-admin-va-van-hanh.md)).
 2. Bảng theo nhóm tuổi hoặc theo đội/đơn vị: có thể thêm bộ lọc sau; schema nên dành chỗ `filter_json`.
 3. Mockup: số VĐV mỗi bảng chỉ là số mẫu; mục tiêu bảng ĐLPC cá nhân mặc định theo luật.

@@ -113,17 +113,20 @@ Webhook dev: `cloudflared tunnel --url http://localhost:8787` → đăng ký sub
 - **Done khi:** 2 trình duyệt mở BXH, upload hoạt động → cả hai cập nhật không cần F5. *(Đã đạt tự động qua `test/realtime-2clients.test.ts`, test tải 100 WS `test/realtime-load.test.ts` và Playwright 2 trình duyệt `e2e/leaderboard-live.spec.ts`; phần deploy & E2E với Strava thật trên prod chờ chủ repo hoàn tất `T3.0` — [19 §10](19-roadmap-buoc-3-bxh-va-real-time.md))*
 - Chi tiết task, check done, rules, skills: [19](19-roadmap-buoc-3-bxh-va-real-time.md).
 
-### Sprint 4 (tuần 4) — Admin & vận hành
-- [ ] Nhật ký hoạt động + trang chi tiết hoạt động theo vai trò (API chiếu dữ liệu phía server, audit khi admin xem dữ liệu chủ-sở-hữu-only; xem [13](13-chi-tiet-hoat-dong-va-nhat-ky.md)).
-- [ ] Bảng thi đấu & đội theo sự kiện: bảng `event_boards`, `PUT /api/admin/events/:id/boards`, BXH theo `board` ([16](16-bang-thi-dau.md)).
-- [ ] Quyết định phê duyệt: hộp thoại giải thích + lý do bắt buộc, `REASON_REQUIRED` ở API, `audit_logs` cùng giao dịch, tab Nhật ký quyết định ([15](15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md)).
-- [ ] Dashboard tổng quan toàn bộ sự kiện ở trang Sự kiện (`/api/stats/overview`, cache ngắn; xem [14](14-dashboard-tong-quan.md)).
-- [ ] Trang admin: quản lý sự kiện (danh sách, trang tạo/sửa riêng kèm cấu hình luật theo từng sự kiện, xuất bản, nhân bản, khoá, kết thúc sớm, **và các tab duyệt/giám sát/chặn/chốt giải theo từng sự kiện**; xem [12](12-quan-ly-su-kien.md)) + form luật, đội, hàng chờ duyệt, override, finalize, export CSV.
-- [ ] Cron: đối soát 3h, gỡ `user_blocks` hết hạn, dọn dữ liệu cũ *(retry webhook + chấm lại hằng đêm đã làm ở Sprint 2; chuyển trạng thái sự kiện tự động kéo sang Sprint 3)*.
-- [ ] Deauthorize chủ động từ app (`DELETE /api/me` + `POST /oauth/deauthorize`) *(xoá dữ liệu khi revoke từ phía Strava đã làm ở Sprint 2)*.
-- [ ] `/api/admin/health`.
+### Sprint 4 (tuần 4–5, ~11 ngày) — Admin & vận hành
+*(Chốt 2026-12-02, [20 §8 ý 1](20-roadmap-buoc-4-admin-va-van-hanh.md): **P1** — khung admin, quản lý sự kiện, duyệt/override, chấm lại/chốt/CSV, điểm nghi vấn, chặn/kháng nghị, nhật ký quyết định, cron + health, xoá tài khoản/resync và giao diện tương ứng — xong ở mốc ngày 8, đủ để mở pilot; **P2** — bảng thi đấu nhiều bảng, nhật ký CLB + chi tiết hoạt động, dashboard — chạy song song pilot.)*
+- [x] Nhật ký hoạt động + trang chi tiết hoạt động theo vai trò (API chiếu dữ liệu phía server, audit khi admin xem dữ liệu chủ-sở-hữu-only; xem [13](13-chi-tiet-hoat-dong-va-nhat-ky.md)).
+- [x] Bảng thi đấu & đội theo sự kiện: bảng `event_boards`, `PUT /api/admin/events/:id/boards`, BXH theo `board` ([16](16-bang-thi-dau.md)).
+- [x] Quyết định phê duyệt: hộp thoại giải thích + lý do bắt buộc, `REASON_REQUIRED` ở API, `audit_logs` cùng giao dịch, tab Nhật ký quyết định ([15](15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md)).
+- [x] Dashboard tổng quan toàn bộ sự kiện ở trang Sự kiện (`/api/stats/overview`, cache ngắn; xem [14](14-dashboard-tong-quan.md)).
+- [x] Trang admin: quản lý sự kiện (danh sách, trang tạo/sửa riêng kèm cấu hình luật theo từng sự kiện, xuất bản, nhân bản, khoá, kết thúc sớm, **và các tab duyệt/giám sát/chặn/chốt giải theo từng sự kiện**; xem [12](12-quan-ly-su-kien.md)) + form luật, đội, hàng chờ duyệt, override, finalize, export CSV.
+- [x] Cron: đối soát 3h, gỡ `user_blocks` hết hạn, dọn dữ liệu cũ *(retry webhook + chấm lại hằng đêm đã làm ở Sprint 2; chuyển trạng thái sự kiện tự động kéo sang Sprint 3)*.
+- [x] Deauthorize chủ động từ app (`DELETE /api/me` + `POST /oauth/deauthorize`) *(xoá dữ liệu khi revoke từ phía Strava đã làm ở Sprint 2)*.
+- [x] `/api/admin/health`.
+- **Done khi:** toàn bộ code & kiểm thử tự động (Worker + Web + Playwright E2E) của cả P1 lẫn P2 đã hoàn tất cục bộ; phần thao tác tay trên prod (`T4.0` + deploy `0007` qua `production-migrations` + E2E prod 2 admin thật) bàn giao rõ ở [20 §10](20-roadmap-buoc-4-admin-va-van-hanh.md).
+- Chi tiết task, check done, rules, skills, phân mức P1 (trước pilot) / P2 (song song pilot): [20](20-roadmap-buoc-4-admin-va-van-hanh.md).
 
-### Sprint 5 (tuần 5) — Pilot
+### Sprint 5 (từ mốc P1 của Sprint 4) — Pilot
 - [ ] Chạy giải thử 1 tuần với ≤ 10 người (giới hạn Strava trước khi duyệt).
 - [ ] So sánh km với số liệu Strava từng người; sửa luật/biên.
 - [ ] Sau khi Strava duyệt: mở cho toàn CLB, kêu gọi kết nối **trước** ngày khai mạc.

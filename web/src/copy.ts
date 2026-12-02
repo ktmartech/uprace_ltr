@@ -13,6 +13,8 @@ export const copy = {
 		events: shellCopy.desktopNav.events,
 		leaderboard: shellCopy.desktopNav.leaderboard,
 		myProgress: shellCopy.desktopNav.myProgress,
+		activityLog: shellCopy.desktopNav.activityLog,
+		manageEvents: shellCopy.desktopNav.manageEvents,
 		me: "Hồ sơ",
 		privacy: "Quyền riêng tư",
 	},

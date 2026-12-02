@@ -29,6 +29,7 @@ const DOC_06_AND_09_CODES: readonly StaticReasonCode[] = [
 	"OVERRIDE",
 	"MULTIPLIER",
 	"PENDING_CHECKS",
+	"HELD_SUSPECT",
 	// docs/09 §5 (luật cứng chống gian lận)
 	"RETYPED",
 	"SPEED_IMPOSSIBLE",

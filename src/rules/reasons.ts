@@ -286,6 +286,13 @@ export const REASON_DEFINITIONS = {
 		labelVi:
 			"Đang chờ kiểm tra dữ liệu chi tiết; được tính tạm, có thể điều chỉnh",
 	},
+	HELD_SUSPECT: {
+		code: "HELD_SUSPECT",
+		kind: "info",
+		points: 0,
+		directReview: false,
+		labelVi: "Hoạt động mới đang chờ BTC kiểm tra thủ công",
+	},
 } as const satisfies Record<string, ReasonDefinition>;
 
 export type StaticReasonCode = keyof typeof REASON_DEFINITIONS;

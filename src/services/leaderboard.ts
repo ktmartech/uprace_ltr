@@ -26,7 +26,11 @@ import {
 	teamDetailResponseSchema,
 	teamLeaderboardResponseSchema,
 } from "@shared/leaderboard";
-import { type LeaderboardVisibility, parseRules } from "@shared/rules";
+import {
+	type FinishRules,
+	type LeaderboardVisibility,
+	parseRules,
+} from "@shared/rules";
 
 export interface LeaderboardEventContext {
 	readonly id: number;
@@ -75,6 +79,34 @@ export interface SnapshotTeamEntry {
 	readonly avg_points_km: number;
 }
 
+export interface SnapshotBoardEntry {
+	readonly id: number;
+	readonly slug: string;
+	readonly name: string;
+	readonly format: "individual" | "team" | "open";
+	readonly sex_filter: "all" | "M" | "F";
+	readonly goal_km: number | null;
+	readonly goal_days: number | null;
+	readonly sort_order: number;
+}
+
+export interface BoardFinishPolicy {
+	readonly rulesFinish: FinishRules;
+	readonly boardGoalKm: number | null;
+	readonly boardGoalDays: number | null;
+}
+
+export const DEFAULT_VIRTUAL_BOARD: SnapshotBoardEntry = {
+	id: 1,
+	slug: "bang-chung",
+	name: "Bảng chung toàn CLB",
+	format: "open",
+	sex_filter: "all",
+	goal_km: null,
+	goal_days: null,
+	sort_order: 0,
+};
+
 export interface LeaderboardSnapshot {
 	readonly event_id: number;
 	readonly event_slug: string;
@@ -84,6 +116,7 @@ export interface LeaderboardSnapshot {
 	readonly total_km_event: number;
 	readonly individuals: readonly SnapshotIndividualEntry[];
 	readonly teams: readonly SnapshotTeamEntry[];
+	readonly boards?: readonly SnapshotBoardEntry[];
 	/** Tổng `meta.rows_read` từ D1 trong lần build snapshot (theo dõi ngân sách quota D1). */
 	readonly rows_read: number;
 }
@@ -94,6 +127,7 @@ export interface ProjectIndividualOptions {
 	readonly q?: string;
 	readonly viewer: LeaderboardViewer;
 	readonly version: number;
+	readonly finishPolicy?: BoardFinishPolicy;
 }
 
 export interface ProjectTeamOptions {
@@ -109,6 +143,7 @@ export interface QueryIndividualD1Options {
 	readonly viewer: LeaderboardViewer;
 	readonly version?: number;
 	readonly nowSec?: number;
+	readonly finishPolicy?: BoardFinishPolicy;
 	readonly onQueryMeta?: (meta: QueryMeta) => void;
 }
 
@@ -209,18 +244,22 @@ function sumRowsRead(results: readonly D1Result[]): number {
 export const INDIVIDUAL_LEADERBOARD_SQL = `
 WITH active_blocks AS MATERIALIZED (
 	SELECT ub.user_id
-	FROM user_blocks ub
+	FROM user_blocks ub INDEXED BY idx_blocks_event
 	WHERE ?3 = 0
 		AND ub.event_id = ?1
 		AND ub.status = 'active'
-		AND (ub.expires_at IS NULL OR ub.expires_at > ?2)
+		AND (ub.expires_at IS NULL OR +ub.expires_at > ?2)
 	UNION
 	SELECT ub.user_id
-	FROM user_blocks ub
+	FROM user_blocks ub INDEXED BY idx_blocks_event
 	WHERE ?3 = 0
 		AND ub.event_id IS NULL
 		AND ub.status = 'active'
-		AND (ub.expires_at IS NULL OR ub.expires_at > ?2)
+		AND (ub.expires_at IS NULL OR +ub.expires_at > ?2)
+	UNION
+	SELECT -1 WHERE 0
+	UNION
+	SELECT -2 WHERE 0
 ),
 ranked AS (
 	SELECT
@@ -322,18 +361,22 @@ WHERE ues.event_id = ?1
 export const SNAPSHOT_TEAM_SQL = `
 WITH active_blocks AS MATERIALIZED (
 	SELECT ub.user_id
-	FROM user_blocks ub
+	FROM user_blocks ub INDEXED BY idx_blocks_event
 	WHERE ?3 = 0
 		AND ub.event_id = ?1
 		AND ub.status = 'active'
-		AND (ub.expires_at IS NULL OR ub.expires_at > ?2)
+		AND (ub.expires_at IS NULL OR +ub.expires_at > ?2)
 	UNION
 	SELECT ub.user_id
-	FROM user_blocks ub
+	FROM user_blocks ub INDEXED BY idx_blocks_event
 	WHERE ?3 = 0
 		AND ub.event_id IS NULL
 		AND ub.status = 'active'
-		AND (ub.expires_at IS NULL OR ub.expires_at > ?2)
+		AND (ub.expires_at IS NULL OR +ub.expires_at > ?2)
+	UNION
+	SELECT -1 WHERE 0
+	UNION
+	SELECT -2 WHERE 0
 )
 SELECT
 	m.team_id,
@@ -606,6 +649,32 @@ interface RawTeamHeaderRow {
 	captain_display_name: string | null;
 }
 
+export const SNAPSHOT_BOARDS_SQL = `
+SELECT
+	id,
+	slug,
+	name,
+	format,
+	sex_filter,
+	goal_km,
+	goal_days,
+	sort_order
+FROM event_boards
+WHERE event_id = ?1
+ORDER BY sort_order ASC, id ASC
+`;
+
+interface RawBoardDbRow {
+	id: number;
+	slug: string;
+	name: string;
+	format: "individual" | "team" | "open";
+	sex_filter: "all" | "M" | "F";
+	goal_km: number | null;
+	goal_days: number | null;
+	sort_order: number;
+}
+
 interface RawTeamMemberDbRow {
 	user_id: number;
 	display_name: string;
@@ -622,6 +691,77 @@ interface RawTeamMemberDbRow {
 }
 
 // ───────────── Mapping & Ranking Helpers ─────────────
+
+function mapRawToSnapshotBoard(row: RawBoardDbRow): SnapshotBoardEntry {
+	return {
+		id: Number(row.id),
+		slug: row.slug,
+		name: row.name,
+		format: row.format,
+		sex_filter: row.sex_filter,
+		goal_km: row.goal_km === null ? null : roundKm(Number(row.goal_km)),
+		goal_days: row.goal_days === null ? null : Number(row.goal_days),
+		sort_order: Number(row.sort_order ?? 0),
+	};
+}
+
+export function resolveEffectiveBoards(
+	boards: readonly SnapshotBoardEntry[],
+): readonly SnapshotBoardEntry[] {
+	return boards.length > 0 ? boards : [DEFAULT_VIRTUAL_BOARD];
+}
+
+export async function queryEventBoardsD1(
+	db: D1Database,
+	eventId: number,
+): Promise<SnapshotBoardEntry[]> {
+	const { results } = await db
+		.prepare(SNAPSHOT_BOARDS_SQL)
+		.bind(eventId)
+		.all<RawBoardDbRow>();
+	return results.map(mapRawToSnapshotBoard);
+}
+
+/**
+ * Tính lại trạng thái `finished` của một VĐV hợp lệ (`status = 'ok'`) theo mục tiêu hiệu lực của bảng (BR-35):
+ * - `effectiveGoalKm = board.goal_km ?? (sex ? rules.finish.min_km[sex] : undefined) ?? rules.finish.min_km.default`
+ * - `effectiveGoalDays = board.goal_days ?? rules.finish.min_days`
+ * - Cơ sở cự ly theo `rules.finish.km_basis` (`total_km` | `points_km`).
+ */
+export function computeBoardEntryFinished(
+	entry: Pick<
+		SnapshotIndividualEntry,
+		"status" | "sex" | "points_km" | "total_km" | "valid_days"
+	>,
+	policy: BoardFinishPolicy,
+): boolean {
+	if (entry.status !== "ok") {
+		return false;
+	}
+	const sexMinKm = entry.sex ? policy.rulesFinish.min_km[entry.sex] : undefined;
+	const effectiveGoalKm =
+		policy.boardGoalKm ?? sexMinKm ?? policy.rulesFinish.min_km.default;
+	const effectiveGoalDays = policy.boardGoalDays ?? policy.rulesFinish.min_days;
+	const basisKm =
+		policy.rulesFinish.km_basis === "points_km"
+			? (entry.points_km ?? 0)
+			: (entry.total_km ?? 0);
+	const validDays = entry.valid_days ?? 0;
+	return validDays >= effectiveGoalDays && basisKm >= effectiveGoalKm;
+}
+
+function applyFinishPolicyToEntry(
+	entry: SnapshotIndividualEntry,
+	policy: BoardFinishPolicy | undefined,
+): SnapshotIndividualEntry {
+	if (policy === undefined || entry.status !== "ok") {
+		return entry;
+	}
+	return {
+		...entry,
+		finished: computeBoardEntryFinished(entry, policy),
+	};
+}
 
 function mapRawToSnapshotIndividual(
 	row: RawIndividualDbRow,
@@ -798,14 +938,20 @@ export async function buildLeaderboardSnapshot(
 	const teamStmt = db
 		.prepare(SNAPSHOT_TEAM_SQL)
 		.bind(event.id, now, isFinalized);
+	const boardsStmt = db.prepare(SNAPSHOT_BOARDS_SQL).bind(event.id);
 
-	const [indRes, teamRes] = await db.batch([indStmt, teamStmt]);
+	const [indRes, teamRes, boardsRes] = await db.batch([
+		indStmt,
+		teamStmt,
+		boardsStmt,
+	]);
 	const rowsRead = sumRowsRead(
-		[indRes, teamRes].filter((r): r is D1Result => r !== undefined),
+		[indRes, teamRes, boardsRes].filter((r): r is D1Result => r !== undefined),
 	);
 
 	const rawIndividuals = (indRes?.results ?? []) as RawIndividualDbRow[];
 	const rawTeams = (teamRes?.results ?? []) as RawTeamDbRow[];
+	const rawBoards = (boardsRes?.results ?? []) as RawBoardDbRow[];
 
 	const individuals = rawIndividuals.map(mapRawToSnapshotIndividual);
 	let totalKmSum = 0;
@@ -816,6 +962,7 @@ export async function buildLeaderboardSnapshot(
 	}
 
 	const teams = rawTeams.map(mapRawToSnapshotTeam);
+	const boards = rawBoards.map(mapRawToSnapshotBoard);
 
 	return {
 		event_id: event.id,
@@ -826,6 +973,7 @@ export async function buildLeaderboardSnapshot(
 		total_km_event: roundKm(totalKmSum),
 		individuals,
 		teams,
+		boards,
 		rows_read: rowsRead,
 	};
 }
@@ -835,7 +983,8 @@ export async function buildLeaderboardSnapshot(
  * 1. Nếu lọc `sex` hoặc `team`: lọc trước rồi tính lại `RANK()` trên các VĐV hợp lệ (`status = 'ok'`).
  * 2. Nếu có `q`: lọc theo `display_name` (NFC, không phân biệt hoa/thường) **giữ nguyên** hạng.
  * 3. Nếu `visibility = 'self_only'` và `viewer.role !== 'admin'`: chỉ giữ dòng của chính `viewer.id` + `total_km_event`.
- * 4. Loại bỏ hoàn toàn `sex` và `reached_at`, validate nghiêm ngặt bằng `individualLeaderboardResponseSchema`.
+ * 4. Nếu có `finishPolicy` (`?board=<slug>`, BR-35): tính lại `finished` theo mục tiêu hiệu lực của bảng.
+ * 5. Loại bỏ hoàn toàn `sex` và `reached_at`, validate nghiêm ngặt bằng `individualLeaderboardResponseSchema`.
  */
 export function projectIndividualLeaderboard(
 	snapshot: LeaderboardSnapshot,
@@ -876,7 +1025,11 @@ export function projectIndividualLeaderboard(
 		entries = entries.filter((e) => e.user_id === options.viewer.id);
 	}
 
-	const rows: IndividualRow[] = entries.map(toPublicIndividualRow);
+	const rows: IndividualRow[] = entries.map((entry) =>
+		toPublicIndividualRow(
+			applyFinishPolicyToEntry(entry, options.finishPolicy),
+		),
+	);
 
 	return individualLeaderboardResponseSchema.parse({
 		event: snapshot.event_slug,
@@ -1057,7 +1210,11 @@ export async function queryIndividualLeaderboardD1(
 		entries = entries.filter((e) => matchesSearchQuery(e.display_name, q));
 	}
 
-	const rows = entries.map(toPublicIndividualRow);
+	const rows = entries.map((entry) =>
+		toPublicIndividualRow(
+			applyFinishPolicyToEntry(entry, options.finishPolicy),
+		),
+	);
 
 	return individualLeaderboardResponseSchema.parse({
 		event: event.slug,

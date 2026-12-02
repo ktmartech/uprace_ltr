@@ -1,4 +1,4 @@
-import { Calendar, Trophy, User } from "lucide-react";
+import { Activity, Calendar, Shield, Trophy, User } from "lucide-react";
 import {
 	lazy,
 	Suspense,
@@ -25,6 +25,10 @@ import { cn } from "@/lib/utils";
 
 const LazyConsentDialog = lazy(async () => ({
 	default: (await import("@/components/ConsentDialog")).ConsentDialog,
+}));
+
+const LazyAdminNavBadge = lazy(async () => ({
+	default: (await import("@/components/admin/AdminNavBadge")).AdminNavBadge,
 }));
 
 /** Rút 2 chữ cái đầu từ tên hiển thị (vd "Nguyễn Tất Thủy" → "NT", "Lan" → "LA"). */
@@ -141,8 +145,12 @@ function ShellContent() {
 
 	const searchParams = new URLSearchParams(search);
 	const tab = searchParams.get("tab");
+	const isAdmin = signedIn?.role === "admin";
 
 	const leaderboardTo = slug ? `/events/${slug}/leaderboard` : "/events";
+	const activityLogTo = slug
+		? `/activities?event=${encodeURIComponent(slug)}`
+		: "/activities";
 	const myProgressTo = slug
 		? `/events/${slug}/me`
 		: signedIn
@@ -153,6 +161,9 @@ function ShellContent() {
 		pathname.endsWith("/leaderboard") ||
 		pathname.includes("/teams/") ||
 		(Boolean(slug) && pathname === `/events/${slug}` && tab === "board");
+
+	const isActivityLogActive = pathname.startsWith("/activities");
+	const isAdminActive = pathname.startsWith("/admin");
 
 	const isMyProgressActive =
 		pathname === "/me" ||
@@ -210,7 +221,6 @@ function ShellContent() {
 							<span>{copy.appName}</span>
 						</Link>
 
-						{/* Điều hướng desktop Sprint 3: ẩn Nhật ký hoạt động & Quản lý sự kiện tới Sprint 4 (docs/19 §8.14). */}
 						<nav
 							aria-label={copy.shell.desktopNavLabel}
 							className="hidden items-center gap-1 lg:flex"
@@ -232,6 +242,14 @@ function ShellContent() {
 								<span>{copy.shell.desktopNav.leaderboard}</span>
 							</Link>
 							<Link
+								to={activityLogTo}
+								aria-current={isActivityLogActive ? "page" : undefined}
+								className={desktopItemClass(isActivityLogActive)}
+							>
+								<Activity aria-hidden className="size-4" />
+								<span>{copy.shell.desktopNav.activityLog}</span>
+							</Link>
+							<Link
 								to={myProgressTo}
 								aria-current={isMyProgressActive ? "page" : undefined}
 								className={desktopItemClass(isMyProgressActive)}
@@ -239,6 +257,19 @@ function ShellContent() {
 								<User aria-hidden className="size-4" />
 								<span>{copy.shell.desktopNav.myProgress}</span>
 							</Link>
+							{isAdmin && (
+								<Link
+									to="/admin/events"
+									aria-current={isAdminActive ? "page" : undefined}
+									className={desktopItemClass(isAdminActive)}
+								>
+									<Shield aria-hidden className="size-4" />
+									<span>{copy.shell.desktopNav.manageEvents}</span>
+									<Suspense fallback={null}>
+										<LazyAdminNavBadge />
+									</Suspense>
+								</Link>
+							)}
 						</nav>
 
 						<div className="flex items-center gap-2.5">
@@ -309,7 +340,10 @@ function ShellContent() {
 
 				<nav
 					aria-label={copy.shell.mobileNavLabel}
-					className="fixed inset-x-0 bottom-0 z-35 grid h-[calc(var(--spacing-mobile-nav)+env(safe-area-inset-bottom,0px))] grid-cols-3 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md lg:hidden"
+					className={cn(
+						"fixed inset-x-0 bottom-0 z-35 grid h-[calc(var(--spacing-mobile-nav)+env(safe-area-inset-bottom,0px))] border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md lg:hidden",
+						isAdmin ? "grid-cols-5" : "grid-cols-4",
+					)}
 				>
 					<Link
 						to="/events"
@@ -328,6 +362,14 @@ function ShellContent() {
 						<span>{copy.shell.mobileNav.boards}</span>
 					</Link>
 					<Link
+						to={activityLogTo}
+						aria-current={isActivityLogActive ? "page" : undefined}
+						className={mobileItemClass(isActivityLogActive)}
+					>
+						<Activity aria-hidden className="size-5" />
+						<span>{copy.shell.mobileNav.activities}</span>
+					</Link>
+					<Link
 						to={myProgressTo}
 						aria-current={isMyProgressActive ? "page" : undefined}
 						className={mobileItemClass(isMyProgressActive)}
@@ -335,6 +377,16 @@ function ShellContent() {
 						<User aria-hidden className="size-5" />
 						<span>{copy.shell.mobileNav.mine}</span>
 					</Link>
+					{isAdmin && (
+						<Link
+							to="/admin/events"
+							aria-current={isAdminActive ? "page" : undefined}
+							className={mobileItemClass(isAdminActive)}
+						>
+							<Shield aria-hidden className="size-5" />
+							<span>{copy.shell.mobileNav.admin}</span>
+						</Link>
+					)}
 				</nav>
 
 				{shouldMountConsent && (

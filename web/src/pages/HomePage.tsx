@@ -19,8 +19,15 @@ export function HomePage() {
 
 	if (me.isPending) return <Loading />;
 	if (me.isError) return <LoadError />;
-	// Đã đăng nhập → chuyển thẳng sang danh sách sự kiện như mockup (docs/19 §8.16).
-	if (me.data) return <Navigate to="/events" replace />;
+	// Đã đăng nhập → admin vào thẳng `/admin/events`, thành viên vào `/events` (docs/20 T4.14, docs/19 §8.16).
+	if (me.data) {
+		return (
+			<Navigate
+				to={me.data.role === "admin" ? "/admin/events" : "/events"}
+				replace
+			/>
+		);
+	}
 
 	return (
 		<section

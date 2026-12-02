@@ -19,14 +19,14 @@ Bổ sung cho [02](02-phan-tich-nghiep-vu.md) (BR-29..32), [07](07-api-spec.md) 
 | Chặn VĐV | `block_user` | Tab Giám sát nghi vấn; trang chi tiết hoạt động | Km bị loại khỏi BXH, trừ khỏi tổng đội; VĐV vẫn xem trang cá nhân và kháng nghị (form chặn có thêm mã lý do, lý do công khai, ghi chú nội bộ) | Ghi chú nội bộ bắt buộc |
 | Gỡ chặn VĐV | `unblock_user` | Tab Chặn & kháng nghị | Chấm lại, phục hồi BXH và km đội; bản ghi chặn được giữ | Bắt buộc |
 | Chấp nhận / Từ chối kháng nghị | `resolve_appeal` | Tab Chặn & kháng nghị | Chấp nhận = gỡ chặn + chấm lại; từ chối = giữ nguyên; admin xử lý phải khác admin đã chặn (BR-20) | Bắt buộc |
-| Chốt giải | `finalize_event` | Đầu trang sự kiện | BXH đóng băng, webhook mới không đổi kết quả (BR-15) | Bắt buộc |
+| Chốt giải | `finalize_event` | Đầu trang sự kiện | BXH đóng băng, webhook mới không đổi kết quả (BR-15). Chỉ khi `status = awaiting_finalize` và hàng chờ duyệt rỗng (`409 REVIEW_QUEUE_NOT_EMPTY`); kháng nghị đang mở hiện cảnh báo nhưng không chặn ([20 §8 ý 7](20-roadmap-buoc-4-admin-va-van-hanh.md)) | Bắt buộc |
 | Mở khoá giải | `unfinalize_event` | Đầu trang sự kiện | Webhook tiếp tục cập nhật; kết quả đã công bố có thể đổi | Bắt buộc |
 | Chấm lại toàn giải | `reevaluate_event` | Đầu trang sự kiện | Chạy lại `evaluate()` cho mọi hoạt động; override thủ công được giữ | Bắt buộc |
 | Khoá sự kiện | `block_event` | Danh sách sự kiện | Ẩn khỏi công khai, ngừng chấm webhook, đóng băng BXH | Bắt buộc |
 | Mở khoá sự kiện | `unblock_event` | Danh sách sự kiện | Hiển thị lại, chấm bù webhook tồn đọng | Bắt buộc |
 | Kết thúc sớm | `end_event_early` | Danh sách sự kiện | Một chiều, ngừng nhận hoạt động mới | Bắt buộc |
 
-Không cần lý do (không phải phê duyệt): xuất bản/gỡ xuất bản, nhân bản, sửa thông tin/luật (đã có `update_event` tự ghi diff), xuất CSV.
+Không cần lý do (không phải phê duyệt): tạo sự kiện, xuất bản/gỡ xuất bản, nhân bản, sửa thông tin/luật (`update_event` tự ghi diff), sửa bảng thi đấu, xuất CSV, đồng bộ lại, xoá tài khoản, cấp/thu quyền admin. Các thao tác này **vẫn ghi `audit_logs`** với `reason = NULL` để truy vết (`create_event`, `publish_event`, `unpublish_event`, `duplicate_event`, `update_event`, `update_boards`, `export_event_csv`, `resync_user`, `delete_account`, `grant_admin`, `revoke_admin`); máy ghi `auto_flag`, `expire_block` với `actor_role = 'system'` ([20 §8 ý 12](20-roadmap-buoc-4-admin-va-van-hanh.md)).
 
 ## 3. Mẫu hộp thoại quyết định
 
@@ -92,5 +92,5 @@ Tab **Nhật ký quyết định (n)** trong trang sự kiện: bảng Thời gi
 ## 8. Điểm cần cân nhắc
 
 1. Lý do tối thiểu 10 ký tự chỉ ngăn nhập bừa ở mức cơ bản; có thể yêu cầu thêm mã lý do chuẩn (dropdown) để thống kê.
-2. Hai admin: với hành động nặng (chặn, chốt giải) có thể yêu cầu đồng ý của admin thứ hai (4-eyes); hiện chỉ BR-20 áp dụng cho kháng nghị.
+2. Hai admin: với hành động nặng (chặn, chốt giải) có thể yêu cầu đồng ý của admin thứ hai (4-eyes). **Đã chốt cho Sprint 4 ([20 §8 ý 8](20-roadmap-buoc-4-admin-va-van-hanh.md)):** chỉ BR-20 (kháng nghị); xem lại sau pilot.
 3. Gợi ý lý do mẫu nên được BTC cấu hình để phản ánh thể lệ thực tế của CLB.

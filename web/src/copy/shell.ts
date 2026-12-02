@@ -12,11 +12,15 @@ export const shellCopy = {
 		events: "Sự kiện",
 		leaderboard: "Bảng xếp hạng",
 		myProgress: "Tiến độ của tôi",
+		activityLog: "Nhật ký hoạt động",
+		manageEvents: "Quản lý sự kiện",
 	},
 	mobileNav: {
 		events: "Sự kiện",
 		boards: "Bảng đấu",
+		activities: "Nhật ký",
 		mine: "Của tôi",
+		admin: "Quản trị",
 	},
 	live: {
 		liveWs: "Trực tiếp",

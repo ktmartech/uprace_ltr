@@ -34,9 +34,11 @@ import {
 	projectIndividualLeaderboard,
 	projectTeamLeaderboard,
 	queryDailyLeaderboard,
+	queryEventBoardsD1,
 	queryIndividualLeaderboardD1,
 	queryTeamDetail,
 	queryTeamLeaderboardD1,
+	resolveEffectiveBoards,
 	roundKm,
 } from "../services/leaderboard";
 
@@ -294,7 +296,8 @@ function isValidSnapshotResponse(
 		(snap.public_display === "badge" || snap.public_display === "hidden") &&
 		typeof snap.total_km_event === "number" &&
 		Array.isArray(snap.individuals) &&
-		Array.isArray(snap.teams)
+		Array.isArray(snap.teams) &&
+		(snap.boards === undefined || Array.isArray(snap.boards))
 	);
 }
 
@@ -394,6 +397,101 @@ export function createLeaderboardRoutes(
 			const rules = parseStoredRules(event.rules_json);
 
 			const viewer: LeaderboardViewer = { id: user.id, role: user.role };
+
+			if (query.board !== undefined) {
+				const canUseRoomSnapshot =
+					event.published === 1 && event.status !== "draft";
+				const roomSnapshot = canUseRoomSnapshot
+					? await readRoomSnapshot(c.env.LEADERBOARD, event.id)
+					: null;
+
+				if (
+					roomSnapshot !== null &&
+					Array.isArray(roomSnapshot.snapshot.boards)
+				) {
+					const effectiveBoards = resolveEffectiveBoards(
+						roomSnapshot.snapshot.boards,
+					);
+					const board = effectiveBoards.find((b) => b.slug === query.board);
+					if (!board) {
+						throw new AppError("NOT_FOUND", 404, "Board not found");
+					}
+
+					try {
+						const effectiveSnapshot = {
+							...roomSnapshot.snapshot,
+							visibility: rules.leaderboard.visibility,
+							public_display: rules.suspicion?.public_display ?? "badge",
+						};
+						const projected: LeaderboardResponse =
+							board.format === "team"
+								? projectTeamLeaderboard(effectiveSnapshot, {
+										sort: query.sort,
+										viewer,
+										version: roomSnapshot.version,
+									})
+								: projectIndividualLeaderboard(effectiveSnapshot, {
+										sex:
+											board.sex_filter === "all" ? undefined : board.sex_filter,
+										team: query.team,
+										q: query.q,
+										viewer,
+										version: roomSnapshot.version,
+										finishPolicy: {
+											rulesFinish: rules.finish,
+											boardGoalKm: board.goal_km,
+											boardGoalDays: board.goal_days,
+										},
+									});
+						return respondProjectedJson(
+							c,
+							leaderboardResponseSchema,
+							projected,
+						);
+					} catch (err) {
+						if (err instanceof AppError) {
+							throw err;
+						}
+						logDoFallbackWarning(event.id, "invalid_payload");
+					}
+				}
+
+				const dbBoards = await queryEventBoardsD1(db, event.id);
+				const board = resolveEffectiveBoards(dbBoards).find(
+					(b) => b.slug === query.board,
+				);
+				if (!board) {
+					throw new AppError("NOT_FOUND", 404, "Board not found");
+				}
+
+				const boardFallback: LeaderboardResponse =
+					board.format === "team"
+						? await queryTeamLeaderboardD1(db, event, {
+								sort: query.sort,
+								viewer,
+								version: 0,
+								nowSec,
+							})
+						: await queryIndividualLeaderboardD1(db, event, {
+								sex: board.sex_filter === "all" ? undefined : board.sex_filter,
+								team: query.team,
+								q: query.q,
+								viewer,
+								version: 0,
+								nowSec,
+								finishPolicy: {
+									rulesFinish: rules.finish,
+									boardGoalKm: board.goal_km,
+									boardGoalDays: board.goal_days,
+								},
+							});
+
+				return respondProjectedJson(
+					c,
+					leaderboardResponseSchema,
+					boardFallback,
+				);
+			}
 
 			if (query.type === "daily") {
 				const date = query.date ?? formatDateInTimezone(nowSec, event.timezone);

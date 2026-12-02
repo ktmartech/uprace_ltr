@@ -119,8 +119,17 @@ describe("Application Shell (T3.11b)", () => {
 			}),
 		).toBeInTheDocument();
 
-		// Ẩn hoàn toàn các mục Sprint 4, thanh demo mockup và thông tin hạ tầng nội bộ.
-		expect(screen.queryByText(/Nhật ký hoạt động/)).not.toBeInTheDocument();
+		// Sprint 4: hiển thị Nhật ký hoạt động cho thành viên, nhưng ẩn Quản lý sự kiện (chỉ admin), thanh demo mockup và thông tin hạ tầng nội bộ.
+		expect(
+			within(desktopNav).getByRole("link", {
+				name: copy.shell.desktopNav.activityLog,
+			}),
+		).toHaveAttribute("href", "/activities");
+		expect(
+			within(mobileNav).getByRole("link", {
+				name: copy.shell.mobileNav.activities,
+			}),
+		).toBeInTheDocument();
 		expect(screen.queryByText(/Quản lý sự kiện/)).not.toBeInTheDocument();
 		expect(screen.queryByText(/Vai trò kiểm thử/)).not.toBeInTheDocument();
 		expect(screen.queryByText(/Mô phỏng Webhook/)).not.toBeInTheDocument();

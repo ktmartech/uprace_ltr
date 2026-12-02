@@ -10,6 +10,7 @@ import {
 	type ReasonCode,
 	type StaticReasonCode,
 } from "./reasons.ts";
+import { inferFirstSuspectSeenAt } from "./suspicion.ts";
 
 export type ActivityStatus = "valid" | "review" | "rejected" | "duplicate";
 export type OverrideStatus = "valid" | "rejected";
@@ -103,6 +104,13 @@ export interface EvaluateInput {
 	readonly overrides?: ReadonlyMap<number, OverrideStatus>;
 	readonly participant: RuleParticipantInput | null;
 	readonly otherAthleteHashes?: readonly PeerRouteHash[];
+	/**
+	 * Mốc `first_flagged_at` khi VĐV đang ở mức `suspect` và `rules.suspicion.action_on_suspect === "hold_new"` (T4.7).
+	 * - Truyền số `epoch`: giữ các hoạt động mới (`first_seen_at > suspicionHoldAfter`) sang `review` (`HELD_SUSPECT`).
+	 * - Truyền `null`: tường minh không áp `hold_new` trong lượt này.
+	 * - Bỏ trống (`undefined`): tự suy ra mốc vượt `suspect` nếu các hoạt động trong lượt chấm đạt mức `suspect`.
+	 */
+	readonly suspicionHoldAfter?: number | null;
 	readonly now: number;
 }
 
@@ -571,6 +579,8 @@ export function evaluate(input: EvaluateInput): EvaluateOutput {
 		overrides = new Map<number, OverrideStatus>(),
 		participant,
 		otherAthleteHashes = [],
+		suspicionHoldAfter,
+		now,
 	} = input;
 
 	if (!participant) {
@@ -680,6 +690,28 @@ export function evaluate(input: EvaluateInput): EvaluateOutput {
 		}
 	}
 
+	const holdNewEnabled =
+		rules.suspicion.enabled && rules.suspicion.action_on_suspect === "hold_new";
+
+	const applyHoldNew = (holdAfter: number): boolean => {
+		let heldAny = false;
+		for (const a of candidates) {
+			if (a.first_seen_at <= holdAfter) continue;
+			const r = working.get(a.id);
+			if (r?.auto_status !== "valid") continue;
+			r.auto_status = "review";
+			if (!r.baseReasons.includes("HELD_SUSPECT")) {
+				r.baseReasons.push("HELD_SUSPECT");
+			}
+			heldAny = true;
+		}
+		return heldAny;
+	};
+
+	if (holdNewEnabled && typeof suspicionHoldAfter === "number") {
+		applyHoldNew(suspicionHoldAfter);
+	}
+
 	// ─── B3–B5: Override, daily_cap (trước hệ số), multiplier & tổng hợp stats ───
 	const settle = (): EvaluatedUserStats => {
 		const usedByDate = new Map<string, number>();
@@ -787,6 +819,37 @@ export function evaluate(input: EvaluateInput): EvaluateOutput {
 			}
 		}
 		if (changed) {
+			stats = settle();
+		}
+	}
+
+	// ─── B7: Tự suy ra mốc hold_new khi không truyền tường minh suspicionHoldAfter (T4.7, docs/10 §2) ───
+	if (holdNewEnabled && suspicionHoldAfter === undefined) {
+		const snapshotResults: EvaluatedActivityResult[] = [];
+		for (const a of candidates) {
+			const r = working.get(a.id);
+			if (!r) continue;
+			snapshotResults.push({
+				activity_id: r.activity.id,
+				auto_status: r.auto_status,
+				final_status: r.final_status,
+				reasons: r.reasons,
+				risk_score: r.risk_score,
+				local_date: r.local_date,
+				distance_km: r.distance_km,
+				counted_km: r.counted_km,
+				multiplier: r.multiplier,
+				points_km: r.points_km,
+			});
+		}
+		const inferredHoldAfter = inferFirstSuspectSeenAt({
+			results: snapshotResults,
+			activities: candidates,
+			overrides,
+			rules,
+			now,
+		});
+		if (inferredHoldAfter !== null && applyHoldNew(inferredHoldAfter)) {
 			stats = settle();
 		}
 	}

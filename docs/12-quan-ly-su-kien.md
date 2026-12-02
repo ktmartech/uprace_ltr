@@ -65,8 +65,8 @@ stateDiagram-v2
 ## 5. Màn hình danh sách
 
 - Đầu trang: tiêu đề + tóm tắt ("N sự kiện · M đang diễn ra") và nút **Tạo sự kiện**.
-- Ô tìm theo tên/mã; hàng **tab trạng thái có số đếm** (Tất cả, Đang diễn ra, Sắp diễn ra, Ân hạn, Đã kết thúc, Bản nháp, Đã khoá) thay cho dải thống kê và ô chọn lọc. Số đếm theo kết quả tìm kiếm.
-- Cột: Sự kiện (tên bấm vào để sửa, mã, thể loại), Thời gian (dạng `21/11 → 30/11/2026`, kèm "Kết thúc trong N ngày" nếu đang chạy), Trạng thái (kèm dòng hiển thị: Công khai / Nổi bật / Ẩn, và lý do khoá), VĐV · km, Thao tác.
+- Ô tìm theo tên/slug; hàng **tab trạng thái có số đếm** (Tất cả, Đang diễn ra, Sắp diễn ra, Ân hạn, Đã kết thúc, Bản nháp, Đã khoá) thay cho dải thống kê và ô chọn lọc. Số đếm theo kết quả tìm kiếm.
+- Cột: Sự kiện (tên bấm vào để sửa, slug, thể loại), Thời gian (dạng `21/11 → 30/11/2026`, kèm "Kết thúc trong N ngày" nếu đang chạy), Trạng thái (kèm dòng hiển thị: Công khai / Nổi bật / Ẩn, và lý do khoá), VĐV · km, Thao tác.
 
 Nút icon theo trạng thái:
 
@@ -95,7 +95,7 @@ Trường và kiểm tra:
 | Trường | Kiểm tra |
 |--------|----------|
 | Tên | ≥ 5 ký tự |
-| Mã | 3–12 ký tự `A-Z 0-9 -`, duy nhất, **không sửa được** sau khi tạo |
+| Slug | **Không nhập tay.** Server sinh khi tạo = phần tên (bỏ dấu, `đ → d`, chữ thường, `-`, ≤ 40 ký tự) + mã ngẫu nhiên 9 ký tự `[a-z0-9]`, vd `pilot-dec-2026-2d15s1d2s`; duy nhất; **không đổi** khi sửa tên; hiển thị chỉ đọc dưới tên ([20 §8 ý 6](20-roadmap-buoc-4-admin-va-van-hanh.md)) |
 | Thể loại | Thử thách tích luỹ / Thi đấu đồng đội / Thi đấu cự ly |
 | Ngày bắt đầu (00:00) – kết thúc (23:59) | Bắt buộc, kết thúc ≥ bắt đầu |
 | Đơn vị tổ chức | Mặc định "BTC CLB" |

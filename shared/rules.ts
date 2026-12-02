@@ -299,6 +299,17 @@ export const DEFAULT_ANTI_CHEAT: AntiCheatRules = {
 	home_area: { lat: 10.78, lng: 106.7, radius_km: 80 },
 };
 
+export const DEFAULT_SUSPICION: SuspicionRules = {
+	enabled: true,
+	watch_at: 30,
+	suspect_at: 60,
+	decay_half_life_days: 7,
+	action_on_suspect: "flag_only",
+	notify_admin: true,
+	keep_syncing_when_blocked: true,
+	public_display: "badge",
+};
+
 export const rulesSchema = z
 	.object({
 		sports: sportsMapSchema,
@@ -318,7 +329,7 @@ export const rulesSchema = z
 		activity_log: activityLogSchema.default(DEFAULT_ACTIVITY_LOG),
 		leaderboard: leaderboardRulesSchema.default(DEFAULT_LEADERBOARD_RULES),
 		anti_cheat: antiCheatSchema.default(DEFAULT_ANTI_CHEAT),
-		suspicion: suspicionSchema.optional(),
+		suspicion: suspicionSchema.default(DEFAULT_SUSPICION),
 	})
 	.strict();
 
@@ -383,6 +394,7 @@ export const DEFAULT_RULES: Rules = {
 	activity_log: DEFAULT_ACTIVITY_LOG,
 	leaderboard: DEFAULT_LEADERBOARD_RULES,
 	anti_cheat: DEFAULT_ANTI_CHEAT,
+	suspicion: DEFAULT_SUSPICION,
 };
 
 /**

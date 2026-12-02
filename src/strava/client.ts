@@ -1,6 +1,7 @@
 import { AppError } from "@shared/errors";
 import { z } from "zod";
 import { decrypt, encrypt } from "../auth/crypto";
+import { recordStravaRateLimitState } from "../services/app-state";
 
 export const STRAVA_API_BASE = "https://www.strava.com/api/v3";
 export const STRAVA_TOKEN_URL = "https://www.strava.com/oauth/token";
@@ -479,8 +480,16 @@ export class StravaClient {
 				continue;
 			}
 
+			const rateLimit = parseRateLimit(res.headers);
+			if (rateLimit !== null) {
+				await Promise.resolve()
+					.then(() =>
+						recordStravaRateLimitState(this.db, rateLimit, this.now()),
+					)
+					.catch(() => {});
+			}
+
 			if (res.status === 429) {
-				const rateLimit = parseRateLimit(res.headers);
 				await discard(res);
 				throw new RateLimitedError(rateLimit);
 			}
@@ -490,6 +499,7 @@ export class StravaClient {
 					throw new StravaApiError(
 						res.status,
 						`Strava returned ${res.status} after ${MAX_RETRIES} retries`,
+						rateLimit,
 					);
 				}
 				await this.sleep(backoffDelayMs(attempt, this.random()));

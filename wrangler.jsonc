@@ -27,7 +27,7 @@
 	},
 	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["LeaderboardRoom"] }],
 	"triggers": {
-		"crons": ["*/5 * * * *", "0 17 * * *"]
+		"crons": ["*/5 * * * *", "0 */3 * * *", "0 17 * * *"]
 	},
 	"vars": {
 		"APP_URL": "https://ltr.uprace.workers.dev",

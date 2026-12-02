@@ -80,11 +80,13 @@ sequenceDiagram
 
 | Lịch | Việc |
 |------|------|
-| `*/5 * * * *` | Xử lý lại `webhook_events` `pending`/`failed` (`attempts < 5`, lô ≤ 20, bỏ qua bản ghi đang có lease `locked_until > now` để không xử lý trùng với `waitUntil`) + tiếp tục `backfill_jobs` còn dở (Sprint 2); tự chuyển trạng thái sự kiện `upcoming → running → grace → awaiting_finalize` (kéo sớm về Sprint 3 — [19 §8 ý 6](19-roadmap-buoc-3-bxh-va-real-time.md), không bao giờ tự sang `finalized` theo BR-15 và không đụng `draft`/sự kiện đang khoá); gỡ `user_blocks` hết hạn (Sprint 4). |
-| `0 */3 * * *` | *(Sprint 4)* Với mỗi VĐV có sự kiện đang chạy: `GET /athlete/activities?after=<now-72h>&per_page=50` → phát hiện hoạt động bị lỡ webhook. |
-| `0 17 * * *` (00:00 VN) | Chấm lại toàn bộ VĐV thuộc sự kiện `running`/`grace` (Sprint 2 — an toàn, 0 call Strava). |
+| `*/5 * * * *` | Xử lý lại `webhook_events` `pending`/`failed` (`attempts < 5`, lô ≤ 20, bỏ qua bản ghi đang có lease `locked_until > now` để không xử lý trùng với `waitUntil`) + tiếp tục `backfill_jobs` còn dở (Sprint 2); tự chuyển trạng thái sự kiện `upcoming → running → grace → awaiting_finalize` (kéo sớm về Sprint 3 — [19 §8 ý 6](19-roadmap-buoc-3-bxh-va-real-time.md), không bao giờ tự sang `finalized` theo BR-15 và không đụng `draft`/sự kiện đang khoá); gỡ `user_blocks` hết hạn → `expired`, `blocked = 0`, audit `expire_block` cùng batch, chấm lại + báo DO (Sprint 4). |
+| `0 */3 * * *` | *(Sprint 4)* Đối soát: VĐV có token hợp lệ thuộc sự kiện `running`/`grace` chưa khoá, đối soát cũ nhất trước: `GET /athlete/activities?after=<now-72h>&per_page=50` → hoạt động lỡ webhook được upsert với `first_seen_at = now` rồi chấm; trần 25 VĐV/lượt, dừng ở 80% quota, phần còn lại để lượt sau; gộp 1 `/changed`/sự kiện. |
+| `0 17 * * *` (00:00 VN) | Chấm lại toàn bộ VĐV thuộc sự kiện `running`/`grace` (Sprint 2 — an toàn, 0 call Strava); dọn `webhook_events` > 30 ngày, *(Sprint 4)* `rate_limits` cũ, `sessions` hết hạn, `backfill_jobs` đã xong > 30 ngày (không bao giờ đụng `audit_logs`). |
 
-Workers Free cho phép 5 cron trigger/tài khoản — đủ.
+Mỗi cron ghi mốc chạy cuối + tóm tắt vào `app_state`; Worker lưu rate limit Strava lần cuối vào `app_state` tối đa 1 lần/phút để `/api/admin/health` đọc (chốt [20 §8 ý 10](20-roadmap-buoc-4-admin-va-van-hanh.md)).
+
+Workers Free cho phép 5 cron trigger/tài khoản — sau Sprint 4 dùng 3/5 (`*/5`, `0 */3`, `0 17`).
 
 ## 3. Real-time
 
@@ -112,7 +114,7 @@ Giả định: 100 VĐV, 1,5 hoạt động/người/ngày, 2 người xem/phút
 | Strava API | 150 (chi tiết) + 800 (đối soát 3h × 100) + ~50 refresh = ~1.000 | 2.000/ngày, 200/15 phút | Đối soát chia lô 25 user/phút để không vượt 200/15'. Nếu sát ngưỡng: đối soát 6h/lần. |
 | Worker requests | < 10.000 | 100.000/ngày | |
 | D1 rows read | BXH 100 dòng × vài nghìn lượt ≈ < 1 triệu | 5 triệu/ngày | Snapshot cache trong DO làm giảm mạnh. |
-| D1 rows written | < 5.000 | 100.000/ngày | |
+| D1 rows written | < 5.000 | 100.000/ngày | Gồm `app_state` (≤ 1 dòng/phút khi có call Strava) và `user_suspicion` (chỉ ghi khi điểm/mức đổi). |
 | DO requests | < 20.000 | 100.000/ngày | |
 | CPU | Mỗi request vài ms | 10 ms/request (Free) | Chấm luật cho 1 user (≤100 hoạt động) < 2 ms. Nếu vượt → gói Paid. |
 

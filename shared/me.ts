@@ -39,9 +39,59 @@ export const patchMeSchema = z
 
 export type PatchMeRequest = z.infer<typeof patchMeSchema>;
 
+export const appealStatusSchema = z.enum(["open", "accepted", "rejected"]);
+export type AppealStatus = z.infer<typeof appealStatusSchema>;
+
 /**
- * Hợp đồng `GET /api/me` (docs/07 §1), dùng chung server + web.
- * `.strict()` để test bắt được mọi trường thừa (token, trường nội bộ) lọt ra response.
+ * Bản ghi chặn trả cho chính VĐV trong `GET /api/me` (`docs/10 §7–8`, `docs/20 T4.1 & T4.8`).
+ * `.strict()` cấm tuyệt đối `reason_internal` và `blocked_by` (rule 07).
+ */
+export const myBlockItemSchema = z
+	.object({
+		id: z.number().int().positive(),
+		scope: z.enum(["event", "global"]),
+		event_slug: z.string().min(1).nullable().optional(),
+		event_name: z.string().min(1).nullable().optional(),
+		reason_public: z.string(),
+		expires_at: z.number().int().nullable(),
+		appeal_status: appealStatusSchema.nullable(),
+	})
+	.strict();
+export type MyBlockItem = z.infer<typeof myBlockItemSchema>;
+
+export const appealCreateSchema = z
+	.object({
+		block_id: z.number().int().positive(),
+		message: z
+			.string({ error: "message must be a string" })
+			.trim()
+			.min(10, { error: "Appeal message must be at least 10 characters" })
+			.max(1000, { error: "Appeal message must be at most 1000 characters" }),
+	})
+	.strict();
+export type AppealCreateRequest = z.infer<typeof appealCreateSchema>;
+
+export const appealCreatedResponseSchema = z
+	.object({
+		id: z.number().int().positive(),
+		block_id: z.number().int().positive(),
+		status: z.literal("open"),
+		created_at: z.number().int(),
+	})
+	.strict();
+export type AppealCreatedResponse = z.infer<typeof appealCreatedResponseSchema>;
+
+export const resyncResponseSchema = z
+	.object({
+		queued: z.literal(true),
+		window_days: z.number().int().positive(),
+	})
+	.strict();
+export type ResyncResponse = z.infer<typeof resyncResponseSchema>;
+
+/**
+ * Hợp đồng `GET /api/me` (docs/07 §1, mở rộng `blocks[]` ở Sprint 4 theo docs/20 T4.1), dùng chung server + web.
+ * `.strict()` để test bắt được mọi trường thừa (token, `reason_internal`, `blocked_by`) lọt ra response.
  */
 export const meResponseSchema = z
 	.object({
@@ -52,6 +102,7 @@ export const meResponseSchema = z
 		role: z.enum(["member", "admin"]),
 		scope_ok: z.boolean(),
 		consent_at: z.number().int().nullable(),
+		blocks: z.array(myBlockItemSchema).optional(),
 	})
 	.strict();
 

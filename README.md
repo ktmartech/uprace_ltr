@@ -47,6 +47,7 @@ Các khoá bắt buộc trong `.dev.vars`:
 ```bash
 pnpm db:migrate:local   # áp dụng toàn bộ migrations/*.sql vào D1 local
 pnpm db:seed:local      # nạp 1 admin giả + 1 sự kiện mẫu từ seed/dev.sql (idempotent)
+pnpm user:role -- --athlete 900001 --role admin                        # cấp/thu hồi quyền admin + ghi audit_logs (thêm --remote cho prod)
 pnpm event:create -- --file events/pilot.json                          # tạo/cập nhật sự kiện pilot (thêm --remote cho D1 prod)
 pnpm event:join -- --event pilot-dec-2026 --athlete 900001 --team "Đội Tia Chớp" # tham gia sự kiện theo Strava athlete id (thêm --remote cho prod)
 ```
@@ -93,13 +94,15 @@ pnpm dev:web     # Vite dev server :5173, proxy /api và /auth sang `pnpm dev` (
 ```bash
 pnpm lint          # Biome lint + format check
 pnpm check:schema  # Đối chiếu docs/schema.sql với cấu trúc SQLite sau khi áp toàn bộ migrations/*.sql
-pnpm typecheck     # TypeScript strict (Worker + test)
+pnpm typecheck     # TypeScript strict (Worker + test + web + e2e)
 pnpm test:unit     # Unit tests
 pnpm test          # Test Worker (vitest-pool-workers) + test giao diện (jsdom + msw)
 pnpm test:web      # Chỉ test giao diện
+pnpm test:e2e      # Playwright E2E (live WS, admin block/appeal 2-admin, vòng đời sự kiện + CSV)
+pnpm screenshots   # Xuất bộ ảnh chụp màn hình light/dark 1280 & 390 đối chiếu mockup
 pnpm check:secrets # Quét secret trong các file sẽ commit
-pnpm check         # Chạy tất cả: schema, secrets, lint, typecheck, test, build
-pnpm build         # Dry-run bundle Worker + Static Assets
+pnpm check         # Chạy tất cả: schema, secrets, lint, typecheck, test, build (kèm check-bundle ≤ 140 KB gzip)
+pnpm build         # Build giao diện + kiểm tra bundle + dry-run bundle Worker & Static Assets
 ```
 
 ## Đặt Secrets & Deploy Production

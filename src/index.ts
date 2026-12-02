@@ -13,6 +13,16 @@ import {
 	handleAppError,
 	handleNotFound,
 } from "./middleware/common";
+import {
+	type ActivitiesRouteOptions,
+	createActivitiesRoutes,
+} from "./routes/activities";
+import {
+	type AdminRouteOptions,
+	createAdminRoutes,
+} from "./routes/admin/index";
+import { createBoardsPublicRoutes } from "./routes/boards-public";
+import { createEventActivitiesRoutes } from "./routes/event-activities";
 import { createEventsRoutes, type EventsRouteOptions } from "./routes/events";
 import {
 	createLeaderboardRoutes,
@@ -24,6 +34,7 @@ import {
 	createMeActivitiesRoutes,
 	type MeActivitiesRouteOptions,
 } from "./routes/me-activities";
+import { createStatsRoutes, type StatsRouteOptions } from "./routes/stats";
 import {
 	createWebhookRoutes,
 	type WebhookRouteOptions,
@@ -36,12 +47,18 @@ export interface AppOptions
 		EventsRouteOptions,
 		LeaderboardRouteOptions,
 		LiveRouteOptions,
-		MeActivitiesRouteOptions {
+		MeActivitiesRouteOptions,
+		ActivitiesRouteOptions,
+		StatsRouteOptions {
 	readonly requestLogSink?: (line: string) => void;
+	readonly clubActivitiesMaxPerMinute?: number;
+	readonly randomBytes?: AdminRouteOptions["randomBytes"];
+	readonly onAdminLeaderboardChanged?: AdminRouteOptions["onLeaderboardChanged"];
 }
 
 export function createApp(options: AppOptions = {}) {
 	const instance = new Hono<AppEnvConfig>();
+	const resolvedLogSink = options.logSink ?? options.requestLogSink;
 
 	// 1. Header bảo mật (CSP, X-Content-Type-Options...), Request ID & Safe Logger bọc ngoài cùng
 	instance.use("*", appSecureHeaders);
@@ -69,16 +86,36 @@ export function createApp(options: AppOptions = {}) {
 	// 5. Đăng nhập Strava OAuth + đăng xuất (T1.8)
 	instance.route("/auth", createAuthRoutes(options));
 
-	// 6. Hồ sơ người dùng & consent (T1.9)
-	instance.route("/api/me", createMeRoutes());
+	// 6. Hồ sơ người dùng, consent, kháng nghị, đồng bộ lại & xoá tài khoản (T1.9, T4.8, T4.13)
+	instance.route(
+		"/api/me",
+		createMeRoutes({
+			now: options.now,
+			stravaFetch: options.stravaFetch,
+			logSink: resolvedLogSink,
+			runBackfill: options.runBackfill,
+		}),
+	);
 
-	// 7. Sự kiện, BXH, đội, tiến độ, hoạt động cá nhân & WebSocket live (T3.3–T3.10)
+	// 7. Dashboard tổng quan CLB & chi tiết hoạt động theo tier + streams (T4.10, T4.11)
+	instance.route("/api/stats", createStatsRoutes(options));
+	instance.route("/api/activities", createActivitiesRoutes(options));
+
+	// 8. Sự kiện, bảng thi đấu, BXH, đội, tiến độ, nhật ký & WebSocket live (T3.3–T3.10, T4.4, T4.10)
 	instance.route("/api/events", createMeActivitiesRoutes(options));
+	instance.route(
+		"/api/events",
+		createEventActivitiesRoutes({
+			now: options.now,
+			maxPerMinute: options.clubActivitiesMaxPerMinute,
+		}),
+	);
+	instance.route("/api/events", createBoardsPublicRoutes(options));
 	instance.route("/api/events", createLeaderboardRoutes(options));
 	instance.route(
 		"/api/events",
 		createLiveRoutes({
-			logSink: options.logSink ?? options.requestLogSink,
+			logSink: resolvedLogSink,
 		}),
 	);
 	instance.route(
@@ -89,13 +126,35 @@ export function createApp(options: AppOptions = {}) {
 				options.onLeaderboardChanged ??
 				(async (env, eventIds, userId) => {
 					await notifyLeaderboard(env, eventIds, [userId], {
-						logSink: options.logSink ?? options.requestLogSink,
+						logSink: resolvedLogSink,
 					});
 				}),
 		}),
 	);
 
-	// 8. Strava Webhook — ngoài CSRF/session (T2.8)
+	// 9. Quản trị & vận hành `/api/admin/*` (T4.2–T4.9, T4.12, T4.13)
+	instance.route(
+		"/api/admin",
+		createAdminRoutes({
+			now: options.now,
+			stravaFetch: options.stravaFetch,
+			logSink: resolvedLogSink,
+			randomBytes: options.randomBytes,
+			onLeaderboardChanged:
+				options.onAdminLeaderboardChanged ??
+				(options.onLeaderboardChanged
+					? async (env, eventIds, userIds) => {
+							await options.onLeaderboardChanged?.(
+								env,
+								eventIds,
+								userIds?.[0] ?? 0,
+							);
+						}
+					: undefined),
+		}),
+	);
+
+	// 10. Strava Webhook — ngoài CSRF/session (T2.8)
 	instance.route("/webhooks", createWebhookRoutes(options));
 
 	return instance;

@@ -113,3 +113,36 @@ export async function findActiveUserBlock(
 
 	return row ?? null;
 }
+
+/**
+ * Kiểm tra nhanh `userId` có đang bị chặn hiệu lực (`status = 'active'` và chưa hết hạn `expires_at > nowSec`)
+ * ngay cả khi cron gỡ chặn chưa chạy (`T4.8`, `docs/10 §4–5`, `BR-19`):
+ * - `eventId` là số nguyên dương: kiểm tra cả chặn riêng sự kiện lẫn chặn `global` (`event_id IS NULL`).
+ * - `eventId === null`: chỉ kiểm tra chặn `global` (`event_id IS NULL`).
+ */
+export async function isBlocked(
+	db: D1Database,
+	userId: number,
+	eventId: number | null = null,
+	nowSec = Math.floor(Date.now() / 1000),
+): Promise<boolean> {
+	if (eventId !== null) {
+		const active = await findActiveUserBlock(db, userId, eventId, nowSec);
+		return active !== null;
+	}
+
+	const row = await db
+		.prepare(
+			`SELECT id
+			 FROM user_blocks
+			 WHERE user_id = ?1
+			   AND event_id IS NULL
+			   AND status = 'active'
+			   AND (expires_at IS NULL OR expires_at > ?2)
+			 LIMIT 1`,
+		)
+		.bind(userId, nowSec)
+		.first<{ id: number }>();
+
+	return row !== null;
+}

@@ -22,6 +22,19 @@ export const ERROR_CODES = [
 	"EVENT_NOT_JOINABLE",
 	"ALREADY_JOINED",
 	"LEAVE_NOT_ALLOWED",
+	// T4.1 — admin, phê duyệt, chặn/kháng nghị & vận hành (Sprint 4)
+	"REASON_REQUIRED",
+	"EVENT_LOCKED",
+	"EVENT_ENDED",
+	"EVENT_FINALIZED",
+	"EVENT_NOT_FINALIZABLE",
+	"REVIEW_QUEUE_NOT_EMPTY",
+	"ALREADY_BLOCKED",
+	"APPEAL_EXISTS",
+	"APPEAL_SAME_ADMIN",
+	"BOARD_HAS_PARTICIPANTS",
+	"RESYNC_TOO_SOON",
+	"ACTIVITY_LOG_OFF",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

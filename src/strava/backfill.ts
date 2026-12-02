@@ -318,7 +318,7 @@ export async function runUserBackfill(
 			 FROM event_participants ep
 			 JOIN events e ON e.id = ep.event_id
 			 WHERE ep.user_id = ?1
-			   AND e.status IN ('upcoming', 'running', 'grace')
+			   AND e.status IN ('upcoming', 'running', 'grace', 'awaiting_finalize')
 			   AND e.blocked_at IS NULL
 			 ORDER BY e.start_at ASC, e.id ASC`,
 		)
@@ -406,8 +406,7 @@ export async function runUserBackfill(
 		existingJob !== null &&
 		existingJob.status !== "done" &&
 		existingJob.after_ts !== null &&
-		existingJob.before_ts !== null &&
-		existingJob.after_ts <= minStartAt;
+		existingJob.before_ts !== null;
 
 	const afterTs = canResumeExisting
 		? (existingJob.after_ts as number)

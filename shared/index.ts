@@ -1,3 +1,6 @@
+export * from "./activities";
+export * from "./admin";
+export * from "./audit";
 export {
 	decodeBase64Strict,
 	type EnvConfig,
@@ -44,6 +47,8 @@ export {
 	type DailyRow,
 	dailyLeaderboardResponseSchema,
 	dailyRowSchema,
+	type EventBoardsResponse,
+	eventBoardsResponseSchema,
 	type IndividualLeaderboardResponse,
 	type IndividualRow,
 	individualLeaderboardResponseSchema,
@@ -58,6 +63,8 @@ export {
 	leaderboardSearchQuerySchema,
 	leaderboardSortSchema,
 	leaderboardTypeSchema,
+	type PublicEventBoard,
+	publicEventBoardSchema,
 	type TeamDetailResponse,
 	type TeamDetailSummary,
 	type TeamLeaderboardResponse,
@@ -82,6 +89,12 @@ export {
 	wsTeamLeaderboardMessageSchema,
 } from "./leaderboard";
 export {
+	type AppealCreatedResponse,
+	type AppealCreateRequest,
+	type AppealStatus,
+	appealCreatedResponseSchema,
+	appealCreateSchema,
+	appealStatusSchema,
 	type BackfillStatus,
 	backfillStatusSchema,
 	CONSENT_COPY_VI,
@@ -98,6 +111,7 @@ export {
 	type MyActivityReasonKind,
 	type MyActivityRow,
 	type MyActivityStatus,
+	type MyBlockItem,
 	type MyEventBlockBanner,
 	type MyProgress,
 	type MyProgressJoined,
@@ -109,12 +123,15 @@ export {
 	myActivityReasonSchema,
 	myActivityRowSchema,
 	myActivityStatusSchema,
+	myBlockItemSchema,
 	myEventBlockBannerSchema,
 	myProgressJoinedSchema,
 	myProgressNotJoinedSchema,
 	myProgressSchema,
 	type PatchMeRequest,
 	patchMeSchema,
+	type ResyncResponse,
+	resyncResponseSchema,
 	sexSchema,
 } from "./me";
 export {
@@ -126,6 +143,7 @@ export {
 	DEFAULT_ANTI_CHEAT,
 	DEFAULT_LEADERBOARD_RULES,
 	DEFAULT_RULES,
+	DEFAULT_SUSPICION,
 	type DedupeRules,
 	dedupeSchema,
 	type FetchStreamsMode,
@@ -163,6 +181,9 @@ export {
 	type SqliteNamedDdlObject,
 	type SqliteTableSpec,
 } from "./schema-check";
+export * from "./slug";
+export * from "./stats";
+export * from "./time";
 export {
 	type StravaWebhookEventPayload,
 	sanitizeWebhookUpdatesJson,

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Calendar, Search } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { AuthGate } from "@/components/events/AuthGate";
+import { ClubDashboard } from "@/components/events/ClubDashboard";
 import { deriveEventCode, EventCard } from "@/components/events/EventCard";
 import {
 	EventFilters,
@@ -166,6 +167,8 @@ export function EventsPage() {
 		<div>
 			<h1 className="sr-only">{eventsCopy.list.pageHeading}</h1>
 			<FeaturedCarousel events={events} />
+
+			<ClubDashboard />
 
 			<section aria-labelledby={allEventsHeadingId} className="mt-9">
 				<EventFilters

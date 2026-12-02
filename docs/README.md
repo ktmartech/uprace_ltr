@@ -27,6 +27,7 @@ Bộ tài liệu khởi động dự án: web app login bằng Strava, tự kéo
 | 17 | [17-roadmap-buoc-1-nen-tang.md](17-roadmap-buoc-1-nen-tang.md) | Roadmap chi tiết Bước 1 (Sprint 1 — Nền tảng): task, check done, rules, skills, nghiệm thu, rủi ro |
 | 18 | [18-roadmap-buoc-2-du-lieu-va-luat.md](18-roadmap-buoc-2-du-lieu-va-luat.md) | Roadmap chi tiết Bước 2 (Sprint 2 — Dữ liệu & luật): rule engine TDD, webhook, sync, backfill, chấm điểm, cron tối thiểu |
 | 19 | [19-roadmap-buoc-3-bxh-va-real-time.md](19-roadmap-buoc-3-bxh-va-real-time.md) | Roadmap chi tiết Bước 3 (Sprint 3 — BXH & real-time): API sự kiện/tham gia, truy vấn BXH, Durable Object + WebSocket, màn hình BXH/trang cá nhân |
+| 20 | [20-roadmap-buoc-4-admin-va-van-hanh.md](20-roadmap-buoc-4-admin-va-van-hanh.md) | Roadmap chi tiết Bước 4 (Sprint 4 — Admin & vận hành): quản lý sự kiện, duyệt/override, lý do bắt buộc + nhật ký quyết định, điểm nghi vấn, chặn/kháng nghị, chốt giải, cron đối soát 3h, health, xoá tài khoản; phân mức P1/P2 |
 | — | [schema.sql](schema.sql) | Migration D1 đầu tiên, dùng được ngay |
 
 ## Tóm tắt kết luận

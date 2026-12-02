@@ -33,6 +33,8 @@ risk_i       = điểm rủi ro của hoạt động i (09 §6); hoạt động 
 | `ONBOARD_SPIKE` ngày đầu tham gia > 3 lần trung vị CLB | +15 |
 | `DUPLICATE_SELF` ≥ 2 hoạt động của chính họ trùng stream | +20 |
 
+**Phạm vi Sprint 4 (đã chốt [20 §8 ý 9](20-roadmap-buoc-4-admin-va-van-hanh.md)):** cài đặt `COPIED_ROUTE`, `RETYPED`, `SPEED_IMPOSSIBLE`, `REPEATED_REVIEW`, `DUPLICATE_SELF` (đã có dữ liệu). `SHARED_DEVICE`, `HR_BASELINE_BREAK`, `ONBOARD_SPIKE` để sau pilot vì cần dữ liệu thiết bị/baseline chưa thu (prod đang `fetch_streams: "off"`); trong lúc chưa có, các pattern này **không** cộng điểm.
+
 Admin "Bỏ qua" (clear) một pattern → pattern đó không cộng lại trong 14 ngày (tránh cờ đi cờ lại).
 
 **"Bỏ qua 14 ngày" nghĩa là gì:** admin xem hồ sơ và kết luận các pattern đang hiện là vô hại (vd `GPS_JUMPS` do nhà cao tầng, đồng hồ Apple Watch thật). Hệ thống đặt `review_status = cleared` và **miễn cộng điểm cho đúng các pattern đó trong 14 ngày**, để cùng một lý do không làm điểm tăng lại sau mỗi bài chạy. Không có nghĩa là:

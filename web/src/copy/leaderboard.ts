@@ -212,6 +212,21 @@ export const leaderboardCopy = {
 	board: {
 		headingWithTeams: "Bảng thi đấu Cá nhân & Đồng đội",
 		headingIndividual: "Bảng thi đấu Cá nhân",
+		boardsSelectorHeading: "Chọn bảng thi đấu",
+		boardsSelectorAriaLabel: "Danh sách bảng thi đấu của sự kiện",
+		boardBadge: {
+			team: "Đồng đội",
+			open: "Mở rộng",
+			male: "Nam",
+			female: "Nữ",
+			individual: "Cá nhân",
+		},
+		boardGoalBoth: (km: string, days: number) => `${km} km · ${days} ngày`,
+		boardGoalKmOnly: (km: string) => `${km} km`,
+		boardGoalDaysOnly: (days: number) => `${days} ngày`,
+		boardParticipants: (count: string) => `${count} VĐV`,
+		boardOverriddenSubLabel: (boardName: string) =>
+			`Mục tiêu áp dụng cho bảng "${boardName}"`,
 		goalHeading: "Mục tiêu hoàn thành bảng đấu",
 		goalSubLabel: "Tổng quãng đường thực & số ngày hợp lệ tối thiểu",
 		goalFallback: "Hoàn thành theo thể lệ sự kiện",

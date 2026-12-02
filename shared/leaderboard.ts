@@ -32,6 +32,10 @@ const coerceOptionalPositiveInt = z.preprocess((v) => {
 export const leaderboardQuerySchema = z
 	.object({
 		type: leaderboardTypeSchema.default("individual"),
+		board: z.preprocess(
+			emptyQueryToUndefined,
+			z.string().trim().min(1).max(64).optional(),
+		),
 		sex: z.preprocess(emptyQueryToUndefined, sexSchema.optional()),
 		team: coerceOptionalPositiveInt,
 		q: leaderboardSearchQuerySchema
@@ -42,6 +46,31 @@ export const leaderboardQuerySchema = z
 	})
 	.strict();
 export type LeaderboardQuery = z.infer<typeof leaderboardQuerySchema>;
+
+export const publicEventBoardSchema = z
+	.object({
+		id: z.number().int().positive(),
+		slug: z.string().min(1),
+		name: z.string().min(1),
+		format: z.enum(["individual", "team", "open"]),
+		sex_filter: z.enum(["all", "M", "F"]),
+		goal_km: z.number().nonnegative(),
+		goal_days: z.number().int().nonnegative(),
+		is_goal_overridden: z.boolean(),
+		sort_order: z.number().int().nonnegative(),
+		participant_count: z.number().int().nonnegative(),
+	})
+	.strict();
+export type PublicEventBoard = z.infer<typeof publicEventBoardSchema>;
+
+export const eventBoardsResponseSchema = z
+	.object({
+		event: z.string().min(1),
+		sports: z.array(z.string()),
+		boards: z.array(publicEventBoardSchema),
+	})
+	.strict();
+export type EventBoardsResponse = z.infer<typeof eventBoardsResponseSchema>;
 
 /**
  * Dòng BXH cá nhân công khai (`docs/07 §3`, BR-12, BR-19, BR-27).

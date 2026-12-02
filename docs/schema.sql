@@ -185,6 +185,7 @@ CREATE TABLE activity_results (
 );
 CREATE INDEX idx_results_event_user ON activity_results(event_id, user_id);
 CREATE INDEX idx_results_event_status ON activity_results(event_id, auto_status);
+CREATE INDEX idx_results_event_final ON activity_results(event_id, final_status);
 CREATE INDEX idx_results_event_date ON activity_results(event_id, local_date, final_status);
 
 -- Bảng tổng hợp (materialized) — cập nhật mỗi lần evaluateUser
@@ -241,6 +242,12 @@ CREATE TABLE rate_limits (
   PRIMARY KEY (user_id, bucket)
 );
 
+CREATE TABLE app_state (
+  key         TEXT PRIMARY KEY,
+  value_json  TEXT NOT NULL,
+  updated_at  INTEGER NOT NULL DEFAULT (unixepoch())
+);
+
 -- ───────────── Giám sát & chặn user (docs/10) ─────────────
 CREATE TABLE user_suspicion (
   event_id        INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
@@ -278,6 +285,7 @@ CREATE TABLE user_blocks (
 );
 CREATE INDEX idx_blocks_user ON user_blocks(user_id, status);
 CREATE INDEX idx_blocks_event ON user_blocks(event_id, status);
+CREATE INDEX idx_blocks_expiry ON user_blocks(status, expires_at);
 
 CREATE TABLE block_appeals (
   id               INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -309,6 +317,8 @@ CREATE TABLE audit_logs (
   created_at     INTEGER NOT NULL DEFAULT (unixepoch())
 );
 CREATE INDEX idx_audit_event_created ON audit_logs(event_id, created_at DESC);
+CREATE INDEX idx_audit_created ON audit_logs(created_at DESC);
+CREATE INDEX idx_audit_target ON audit_logs(target_type, target_id);
 
 -- audit_logs bất biến: chỉ INSERT, chặn UPDATE/DELETE ở tầng DB (rule 03, docs/15 §5)
 CREATE TRIGGER trg_audit_logs_no_update

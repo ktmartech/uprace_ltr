@@ -1,9 +1,16 @@
+import type { ActivityLogResponse } from "@shared/activities";
+import type {
+	AdminEventsListResponse,
+	AdminHealthResponse,
+} from "@shared/admin";
 import type { EventDetail, EventsListResponse } from "@shared/events";
 import type {
+	EventBoardsResponse,
 	IndividualLeaderboardResponse,
 	TeamDetailResponse,
 } from "@shared/leaderboard";
 import type { MeResponse, MyActivitiesResponse, MyProgress } from "@shared/me";
+import type { OverviewResponse } from "@shared/stats";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 
@@ -108,11 +115,110 @@ export const server = setupServer(
 		api.me = null;
 		return new HttpResponse(null, { status: 204 });
 	}),
+	http.get("*/api/admin/health", ({ request }) => {
+		record(request);
+		if (!api.me) return unauthenticated();
+		if (api.me.role !== "admin") {
+			return HttpResponse.json(
+				{ error: { code: "FORBIDDEN", message: "Admin access required" } },
+				{ status: 403 },
+			);
+		}
+		const body: AdminHealthResponse = {
+			ok: true,
+			checked_at: 1_796_000_000,
+			webhooks: { pending: 0, failed: 0, oldest_pending_at: null },
+			backfills: { incomplete: 0, failed: 0 },
+			strava_rate_limit: null,
+			reauth_required_users: 0,
+			crons: [],
+			ops: { events_awaiting_finalize: 0, open_suspects: 0, open_appeals: 0 },
+		};
+		return HttpResponse.json(body);
+	}),
+	http.get("*/api/admin/events", ({ request }) => {
+		record(request);
+		if (!api.me) return unauthenticated();
+		if (api.me.role !== "admin") {
+			return HttpResponse.json(
+				{ error: { code: "FORBIDDEN", message: "Admin access required" } },
+				{ status: 403 },
+			);
+		}
+		const body: AdminEventsListResponse = {
+			events: [],
+			tab_counts: {
+				all: 0,
+				running: 0,
+				upcoming: 0,
+				grace: 0,
+				ended: 0,
+				draft: 0,
+				blocked: 0,
+			},
+			pending_badge_total: 0,
+		};
+		return HttpResponse.json(body);
+	}),
+	http.get("*/api/stats/overview", ({ request }) => {
+		record(request);
+		if (!api.me) return unauthenticated();
+		if (api.me.consent_at === null) return consentRequired();
+		const body: OverviewResponse = {
+			events: { total: 0, live: 0, upcoming: 0, grace: 0, ended: 0 },
+			participations: 0,
+			unique_athletes: 0,
+			total_km: 0,
+			activities: 0,
+			valid_activities: 0,
+			valid_rate: 0,
+			km_14d: [],
+			top_events: [],
+		};
+		return HttpResponse.json(body);
+	}),
 	http.get("*/api/events", ({ request }) => {
 		record(request);
 		if (!api.me) return unauthenticated();
 		if (api.me.consent_at === null) return consentRequired();
 		const body: EventsListResponse = { events: [] };
+		return HttpResponse.json(body);
+	}),
+	http.get("*/api/events/:slug/boards", ({ request, params }) => {
+		record(request);
+		if (!api.me) return unauthenticated();
+		if (api.me.consent_at === null) return consentRequired();
+		const body: EventBoardsResponse = {
+			event: String(params.slug),
+			sports: ["run"],
+			boards: [
+				{
+					id: 1,
+					slug: "bang-chung",
+					name: "Bảng chung",
+					format: "open",
+					sex_filter: "all",
+					goal_km: 60,
+					goal_days: 12,
+					is_goal_overridden: false,
+					sort_order: 0,
+					participant_count: 12,
+				},
+			],
+		};
+		return HttpResponse.json(body);
+	}),
+	http.get("*/api/events/:slug/activities", ({ request, params }) => {
+		record(request);
+		if (!api.me) return unauthenticated();
+		if (api.me.consent_at === null) return consentRequired();
+		const body: ActivityLogResponse = {
+			event: String(params.slug),
+			visibility: "summary",
+			tier: api.me.role === "admin" ? "admin" : "member",
+			items: [],
+			next_cursor: null,
+		};
 		return HttpResponse.json(body);
 	}),
 	http.get("*/api/events/:slug/leaderboard", ({ request, params }) => {

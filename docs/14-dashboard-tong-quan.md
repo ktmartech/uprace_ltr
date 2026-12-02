@@ -4,7 +4,7 @@ Bổ sung cho [02](02-phan-tich-nghiep-vu.md) (UC-11) và [07](07-api-spec.md). 
 
 ## 1. Mục đích
 
-Cho **mọi thành viên** (kể cả khách chưa đăng nhập, vì chỉ là số tổng hợp) thấy nhanh sức khoẻ của cả CLB: đang có bao nhiêu sự kiện, bao nhiêu người chạy, tổng km, tỷ lệ hợp lệ. Giúp người mới biết CLB đang hoạt động và chọn sự kiện để tham gia.
+Cho **mọi thành viên đã đăng nhập và đồng ý consent** thấy nhanh sức khoẻ của cả CLB: đang có bao nhiêu sự kiện, bao nhiêu người chạy, tổng km, tỷ lệ hợp lệ. Giúp người mới biết CLB đang hoạt động và chọn sự kiện để tham gia.
 
 ## 2. Chỉ số
 
@@ -26,15 +26,15 @@ Hai biểu đồ:
 ## 3. Quyền riêng tư
 
 - Chỉ **số tổng hợp cấp CLB và cấp sự kiện**, không có dữ liệu từng VĐV, nên rủi ro điều khoản Strava ([05 §7](05-tich-hop-strava.md)) thấp hơn BXH hay nhật ký hoạt động.
-- Khách chưa đăng nhập xem được dashboard; bảng xếp hạng và nhật ký vẫn yêu cầu đăng nhập.
+- **Đã chốt ([20 §8 ý 4](20-roadmap-buoc-4-admin-va-van-hanh.md)):** dashboard yêu cầu đăng nhập + consent như BXH, vì số tổng hợp vẫn là dữ liệu dẫn xuất từ Strava. Chỉ cân nhắc mở cho khách sau khi Strava xác nhận bằng văn bản.
 - Cân nhắc làm tròn số (km làm tròn đơn vị) và không hiển thị chỉ số cho nhóm < 5 người nếu sau này có chia theo đội/giới tính.
 
 ## 4. API và hiệu năng
 
 | Method | Path | Mô tả |
 |--------|------|-------|
-| GET | `/api/stats/overview` | `{ events: {total, live, upcoming, ended, by_status}, participations, total_km, activities, valid_rate, km_14d: [{date, km, sunday}], top_events: [{slug, code, status, total_km}] }` |
+| GET | `/api/stats/overview` | Đăng nhập + consent. `{ events: {total, live, upcoming, ended, by_status}, participations, total_km, activities, valid_rate, km_14d: [{date, km, sunday}], top_events: [{slug, code, status, total_km}] }` |
 
-- Không truy vấn thẳng bảng lớn mỗi lần mở trang. Dùng bảng tổng hợp theo sự kiện (`user_event_stats` đã có, [04](04-thiet-ke-du-lieu.md)) cộng với đếm theo ngày; kết quả cache ngắn (30–60 giây) ở Worker. Quy mô ~100 VĐV thì rất nhẹ.
+- Không truy vấn thẳng bảng lớn mỗi lần mở trang. Dùng bảng tổng hợp theo sự kiện (`user_event_stats` đã có, [04](04-thiet-ke-du-lieu.md)) cộng với đếm theo ngày; kết quả cache 60 giây bằng Cache API theo khoá cố định (không theo người xem). Quy mô ~100 VĐV thì rất nhẹ.
 - Cập nhật trực tiếp: khi có thay đổi BXH, DO đã phát snapshot; client có thể tải lại `overview` mỗi vài phút hoặc theo sự kiện WebSocket `snapshot`.
 - Dữ liệu mockup là số mẫu cộng từ danh sách sự kiện và hoạt động mẫu, chưa phải số thật.

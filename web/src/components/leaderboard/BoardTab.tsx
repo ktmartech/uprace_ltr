@@ -7,6 +7,7 @@ import {
 	LEADERBOARD_SEARCH_MAX,
 	type LeaderboardSort,
 	type LeaderboardType,
+	type PublicEventBoard,
 	type TeamRow,
 } from "@shared/leaderboard";
 import { isoDateSchema } from "@shared/primitives";
@@ -46,7 +47,12 @@ import {
 	useLeaderboardLive,
 } from "@/hooks/useLeaderboardLive";
 import { useMe } from "@/hooks/useMe";
-import { ApiError, eventKeys, fetchLeaderboard } from "@/lib/api";
+import {
+	ApiError,
+	eventKeys,
+	fetchEventBoards,
+	fetchLeaderboard,
+} from "@/lib/api";
 import { cn } from "@/lib/utils";
 import {
 	LeaderboardFilters,
@@ -99,6 +105,49 @@ function extractMinGoalDays(finishValue: string | undefined): number | null {
 	if (!match?.[1]) return null;
 	const parsed = Number(match[1]);
 	return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function formatCleanGoalKm(goalKm: number): string {
+	if (Number.isInteger(goalKm)) {
+		return formatLeaderboardInt(goalKm);
+	}
+	return formatLeaderboardKm(goalKm);
+}
+
+function formatBoardGoalLabel(board: PublicEventBoard): string {
+	const kmText = formatCleanGoalKm(board.goal_km);
+	if (board.goal_km > 0 && board.goal_days > 0) {
+		return leaderboardCopy.board.boardGoalBoth(kmText, board.goal_days);
+	}
+	if (board.goal_km > 0) {
+		return leaderboardCopy.board.boardGoalKmOnly(kmText);
+	}
+	if (board.goal_days > 0) {
+		return leaderboardCopy.board.boardGoalDaysOnly(board.goal_days);
+	}
+	return leaderboardCopy.board.goalFallback;
+}
+
+function getBoardBadgeMeta(board: PublicEventBoard): {
+	label: string;
+	variant: "blue" | "ok" | "neutral";
+} {
+	if (board.format === "team") {
+		return { label: leaderboardCopy.board.boardBadge.team, variant: "blue" };
+	}
+	if (board.format === "open") {
+		return { label: leaderboardCopy.board.boardBadge.open, variant: "neutral" };
+	}
+	if (board.sex_filter === "M") {
+		return { label: leaderboardCopy.board.boardBadge.male, variant: "blue" };
+	}
+	if (board.sex_filter === "F") {
+		return { label: leaderboardCopy.board.boardBadge.female, variant: "ok" };
+	}
+	return {
+		label: leaderboardCopy.board.boardBadge.individual,
+		variant: "neutral",
+	};
 }
 
 function RuleMiniIcon({ ruleKey }: { ruleKey: string }) {
@@ -235,7 +284,7 @@ export interface BoardTabProps {
 }
 
 /**
- * Tab Bảng thi đấu & Bảng xếp hạng (`renderBoardDetailView`, `mockup/app.js:1663`, `T3.12b`).
+ * Tab Bảng thi đấu & Bảng xếp hạng (`renderBoardDetailView` + `renderBoardsListView`, `T3.12b` & `T4.4`/`T4.15`).
  */
 export function BoardTab({ detail, liveOptions }: BoardTabProps) {
 	const me = useMe();
@@ -250,12 +299,68 @@ export function BoardTab({ detail, liveOptions }: BoardTabProps) {
 	const isMeError = me.isError && !isMeUnauthorized;
 	const canFetchProtected = !me.isPending && !me.isError && me.data != null;
 
+	const boardsQuery = useQuery({
+		queryKey: eventKeys.boards(detail.slug),
+		queryFn: () => fetchEventBoards(detail.slug),
+		staleTime: 60_000,
+		retry: shouldRetryLeaderboardQuery,
+		enabled: canFetchProtected,
+	});
+
+	const boards = boardsQuery.data?.boards ?? [];
+	const hasMultipleBoards = boards.length > 1;
+	const rawBoardParam = searchParams.get("board")?.trim() || null;
+	const showBoardsSelector =
+		(hasMultipleBoards || rawBoardParam !== null) && boards.length > 0;
+
+	const selectedBoard: PublicEventBoard | null = useMemo(() => {
+		if (rawBoardParam !== null) {
+			return (
+				boards.find((b) => b.slug === rawBoardParam) ??
+				(hasMultipleBoards ? (boards[0] ?? null) : null)
+			);
+		}
+		if (hasMultipleBoards) {
+			return boards[0] ?? null;
+		}
+		return null;
+	}, [boards, hasMultipleBoards, rawBoardParam]);
+
+	const activeBoardSlug: string | undefined =
+		rawBoardParam ??
+		(hasMultipleBoards ? selectedBoard?.slug : undefined) ??
+		undefined;
+
 	const rawModeParam = searchParams.get("mode");
 	const effectiveMode: LeaderboardType = useMemo(() => {
 		if (rawModeParam === "team" && detail.has_teams) return "team";
 		if (rawModeParam === "daily") return "daily";
+		if (
+			rawModeParam === null &&
+			selectedBoard?.format === "team" &&
+			detail.has_teams
+		) {
+			return "team";
+		}
 		return "individual";
-	}, [detail.has_teams, rawModeParam]);
+	}, [detail.has_teams, rawModeParam, selectedBoard?.format]);
+
+	const handleSelectBoard = (board: PublicEventBoard) => {
+		setSearchParams(
+			(prev) => {
+				const next = new URLSearchParams(prev);
+				next.set("board", board.slug);
+				if (board.format === "team" && detail.has_teams) {
+					next.set("mode", "team");
+				} else {
+					next.set("mode", "individual");
+				}
+				next.delete("sex");
+				return next;
+			},
+			{ replace: true },
+		);
+	};
 
 	const handleModeChange = (nextMode: LeaderboardType) => {
 		setSearchParams(
@@ -384,20 +489,19 @@ export function BoardTab({ detail, liveOptions }: BoardTabProps) {
 
 	const sexQueryParam = sexFilter === "all" ? undefined : sexFilter;
 
+	const individualQueryParams = useMemo(
+		() => ({
+			type: "individual" as const,
+			...(activeBoardSlug !== undefined ? { board: activeBoardSlug } : {}),
+			...(sexQueryParam !== undefined ? { sex: sexQueryParam } : {}),
+		}),
+		[activeBoardSlug, sexQueryParam],
+	);
+
 	const individualQuery = useQuery({
-		queryKey: eventKeys.leaderboard(
-			detail.slug,
-			sexQueryParam
-				? { type: "individual", sex: sexQueryParam }
-				: { type: "individual" },
-		),
+		queryKey: eventKeys.leaderboard(detail.slug, individualQueryParams),
 		queryFn: async () => {
-			const res = await fetchLeaderboard(
-				detail.slug,
-				sexQueryParam
-					? { type: "individual", sex: sexQueryParam }
-					: { type: "individual" },
-			);
+			const res = await fetchLeaderboard(detail.slug, individualQueryParams);
 			if (res.type !== "individual") {
 				throw new Error("Unexpected leaderboard response type");
 			}
@@ -408,16 +512,19 @@ export function BoardTab({ detail, liveOptions }: BoardTabProps) {
 		enabled: canFetchProtected && effectiveMode === "individual",
 	});
 
-	const teamQuery = useQuery({
-		queryKey: eventKeys.leaderboard(detail.slug, {
-			type: "team",
-			sort: "total",
+	const teamQueryParams = useMemo(
+		() => ({
+			type: "team" as const,
+			sort: "total" as const,
+			...(activeBoardSlug !== undefined ? { board: activeBoardSlug } : {}),
 		}),
+		[activeBoardSlug],
+	);
+
+	const teamQuery = useQuery({
+		queryKey: eventKeys.leaderboard(detail.slug, teamQueryParams),
 		queryFn: async () => {
-			const res = await fetchLeaderboard(detail.slug, {
-				type: "team",
-				sort: "total",
-			});
+			const res = await fetchLeaderboard(detail.slug, teamQueryParams);
 			if (res.type !== "team") {
 				throw new Error("Unexpected leaderboard response type");
 			}
@@ -428,18 +535,20 @@ export function BoardTab({ detail, liveOptions }: BoardTabProps) {
 		enabled: canFetchProtected && detail.has_teams && effectiveMode === "team",
 	});
 
-	const dailyQuery = useQuery({
-		queryKey: eventKeys.leaderboard(detail.slug, {
-			type: "daily",
+	const dailyQueryParams = useMemo(
+		() => ({
+			type: "daily" as const,
 			date: selectedDate,
-			...(sexQueryParam ? { sex: sexQueryParam } : {}),
+			...(activeBoardSlug !== undefined ? { board: activeBoardSlug } : {}),
+			...(sexQueryParam !== undefined ? { sex: sexQueryParam } : {}),
 		}),
+		[activeBoardSlug, selectedDate, sexQueryParam],
+	);
+
+	const dailyQuery = useQuery({
+		queryKey: eventKeys.leaderboard(detail.slug, dailyQueryParams),
 		queryFn: async () => {
-			const res = await fetchLeaderboard(detail.slug, {
-				type: "daily",
-				date: selectedDate,
-				...(sexQueryParam ? { sex: sexQueryParam } : {}),
-			});
+			const res = await fetchLeaderboard(detail.slug, dailyQueryParams);
 			if (res.type !== "daily") {
 				throw new Error("Unexpected leaderboard response type");
 			}
@@ -523,10 +632,31 @@ export function BoardTab({ detail, liveOptions }: BoardTabProps) {
 		return nonFinish.length > 0 ? nonFinish : detail.rules_summary;
 	}, [detail.rules_summary]);
 
-	const minGoalDays = useMemo(
+	const defaultMinGoalDays = useMemo(
 		() => extractMinGoalDays(finishSummaryItem?.value),
 		[finishSummaryItem?.value],
 	);
+
+	const effectiveMinGoalDays = useMemo(() => {
+		if (selectedBoard !== null) {
+			return selectedBoard.goal_days > 0 ? selectedBoard.goal_days : null;
+		}
+		return defaultMinGoalDays;
+	}, [defaultMinGoalDays, selectedBoard]);
+
+	const goalDisplayValue = useMemo(() => {
+		if (selectedBoard !== null) {
+			return formatBoardGoalLabel(selectedBoard);
+		}
+		return finishSummaryItem?.value ?? leaderboardCopy.board.goalFallback;
+	}, [finishSummaryItem?.value, selectedBoard]);
+
+	const goalDisplaySubLabel = useMemo(() => {
+		if (selectedBoard !== null) {
+			return leaderboardCopy.board.boardOverriddenSubLabel(selectedBoard.name);
+		}
+		return leaderboardCopy.board.goalSubLabel;
+	}, [selectedBoard]);
 
 	const snapshotRows = useMemo<readonly LeaderboardTableRow[]>(() => {
 		if (effectiveMode === "daily") {
@@ -612,15 +742,67 @@ export function BoardTab({ detail, liveOptions }: BoardTabProps) {
 		detail.participant_count - previewAthletes.length,
 	);
 
+	const contextBoardPart = activeBoardSlug ?? "";
+
 	return (
 		<div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-7">
-			{/* Cột trái chính: Mục tiêu + Quy định + Bảng xếp hạng */}
+			{/* Cột trái chính: Chọn bảng + Mục tiêu + Quy định + Bảng xếp hạng */}
 			<div className="min-w-0">
 				<h2 className="mb-4 font-display text-xl font-extrabold tracking-tight text-ink sm:text-2xl">
 					{detail.has_teams
 						? leaderboardCopy.board.headingWithTeams
 						: leaderboardCopy.board.headingIndividual}
 				</h2>
+
+				{showBoardsSelector && (
+					<section
+						aria-label={leaderboardCopy.board.boardsSelectorAriaLabel}
+						className="mb-6"
+					>
+						<h3 className="mb-2.5 text-sm font-bold text-ink">
+							{leaderboardCopy.board.boardsSelectorHeading}
+						</h3>
+						<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+							{boards.map((board) => {
+								const isSelected = selectedBoard?.slug === board.slug;
+								const badgeMeta = getBoardBadgeMeta(board);
+								return (
+									<button
+										key={board.id}
+										type="button"
+										aria-pressed={isSelected}
+										onClick={() => handleSelectBoard(board)}
+										className={cn(
+											"flex flex-col justify-between gap-2.5 rounded-lg border p-4 text-left transition-colors duration-[var(--duration-fast)]",
+											isSelected
+												? "border-brand-600 bg-tint"
+												: "border-border bg-surface hover:border-brand-500 hover:bg-subtle",
+										)}
+									>
+										<div className="flex items-start justify-between gap-2">
+											<span className="text-sm font-extrabold text-ink">
+												{board.name}
+											</span>
+											<Badge variant={badgeMeta.variant}>
+												{badgeMeta.label}
+											</Badge>
+										</div>
+										<div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-2 tabular-nums">
+											<span className="font-semibold text-brand-text">
+												{formatBoardGoalLabel(board)}
+											</span>
+											<span className="text-ink-muted">
+												{leaderboardCopy.board.boardParticipants(
+													formatLeaderboardInt(board.participant_count),
+												)}
+											</span>
+										</div>
+									</button>
+								);
+							})}
+						</div>
+					</section>
+				)}
 
 				{/* Mục tiêu hoàn thành bảng đấu */}
 				<section className="mb-6">
@@ -629,10 +811,10 @@ export function BoardTab({ detail, liveOptions }: BoardTabProps) {
 					</h3>
 					<div className="inline-block min-w-[220px] rounded-lg border border-brand-100 bg-tint px-5 py-4">
 						<div className="font-display text-xl font-extrabold tracking-tight text-brand-text tabular-nums sm:text-2xl">
-							{finishSummaryItem?.value ?? leaderboardCopy.board.goalFallback}
+							{goalDisplayValue}
 						</div>
 						<div className="mt-1 text-xs font-medium text-ink-muted">
-							{leaderboardCopy.board.goalSubLabel}
+							{goalDisplaySubLabel}
 						</div>
 					</div>
 				</section>
@@ -815,10 +997,10 @@ export function BoardTab({ detail, liveOptions }: BoardTabProps) {
 									activeRows={activeRows}
 									blockedRows={blockedRows}
 									viewerUserId={signedInMe?.id ?? null}
-									minGoalDays={minGoalDays}
+									minGoalDays={effectiveMinGoalDays}
 									hasActiveFilters={hasActiveFilters}
 									onResetFilters={resetFilters}
-									contextKey={`${effectiveMode}:${sexFilter}:${effectiveMode === "daily" ? effectiveDailyDate : ""}`}
+									contextKey={`${contextBoardPart}:${effectiveMode}:${sexFilter}:${effectiveMode === "daily" ? effectiveDailyDate : ""}`}
 								/>
 							) : (
 								<div className="mt-3.5 rounded-xl border border-brand-100 bg-subtle px-3 pt-5 pb-4 md:px-5 md:pt-7 md:pb-5">
@@ -831,10 +1013,10 @@ export function BoardTab({ detail, liveOptions }: BoardTabProps) {
 										activeRows={activeRows}
 										blockedRows={blockedRows}
 										viewerUserId={signedInMe?.id ?? null}
-										minGoalDays={minGoalDays}
+										minGoalDays={effectiveMinGoalDays}
 										hasActiveFilters={hasActiveFilters}
 										onResetFilters={resetFilters}
-										contextKey={`${effectiveMode}:${sexFilter}:${effectiveMode === "daily" ? effectiveDailyDate : ""}`}
+										contextKey={`${contextBoardPart}:${effectiveMode}:${sexFilter}:${effectiveMode === "daily" ? effectiveDailyDate : ""}`}
 									/>
 								</div>
 							)}

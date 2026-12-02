@@ -42,6 +42,74 @@ export const eventsCopy = {
 		reasonFallback: "Vi phạm thể lệ giải",
 		expiresLabel: (dateText: string) => `Hiệu lực đến: ${dateText}`,
 		scopeNote: "Phạm vi: Áp dụng theo quyết định của Ban Tổ Chức (BR-19).",
+		appealCta: "Gửi kháng nghị",
+		appealOpenBadge: "Kháng nghị đang chờ xử lý",
+		appealRejectedBadge: "Kháng nghị đã bị từ chối",
+		appealAcceptedBadge: "Kháng nghị đã được chấp nhận",
+	},
+	appealDialog: {
+		title: "Gửi kháng nghị tới Ban Tổ Chức",
+		description:
+			"Mỗi quyết định chặn được gửi tối đa 1 kháng nghị đang mở. Kháng nghị sẽ do một Quản trị viên độc lập xem xét (BR-20).",
+		scopeLabel: "Phạm vi chặn:",
+		scopeGlobal: "Toàn CLB (mọi sự kiện)",
+		scopeEventFallback: "Sự kiện CLB",
+		reasonLabel: "Lý do công khai:",
+		messageLabel: "Nội dung giải trình (10–1.000 ký tự)",
+		messagePlaceholder:
+			"Nêu rõ hoàn cảnh hoạt động, thiết bị ghi nhận và thông tin đối chứng để Ban Tổ Chức xem xét...",
+		charCount: (count: number) => `${count}/1000 ký tự (tối thiểu 10)`,
+		cancel: "Đóng",
+		submit: "Gửi kháng nghị",
+		submitting: "Đang gửi…",
+		successToast: "Đã gửi kháng nghị tới Ban Tổ Chức.",
+		errors: {
+			tooShort:
+				"Nội dung giải trình cần tối thiểu 10 ký tự (sau khi cắt khoảng trắng).",
+			tooLong: "Nội dung giải trình không được vượt quá 1.000 ký tự.",
+			APPEAL_EXISTS:
+				"Bạn đã có một kháng nghị đang chờ xử lý cho quyết định chặn này.",
+			default: "Không gửi được kháng nghị. Vui lòng thử lại.",
+		},
+	},
+	dashboard: {
+		heading: "Tổng quan toàn bộ sự kiện",
+		subtitle: (eventCount: number) =>
+			`Số liệu tổng hợp của ${eventCount} sự kiện đang công khai. Cập nhật theo thời gian thực từ Strava.`,
+		liveBadge: "Trực tiếp",
+		kpi: {
+			eventsLabel: "Tổng sự kiện",
+			eventsSub: (live: number, upcoming: number) =>
+				`${live} đang diễn ra · ${upcoming} sắp tới`,
+			participationsLabel: "Lượt tham gia",
+			participationsSub: (uniqueAthletes: string) => `${uniqueAthletes} VĐV`,
+			totalKmLabel: "Tổng quãng đường CLB",
+			totalKmUnit: " km",
+			totalKmSub: "km thực hợp lệ",
+			validActivitiesLabel: "Hoạt động hợp lệ",
+			validRateUnit: "%",
+			validActivitiesSub: (valid: string, total: string) =>
+				`${valid}/${total} hoạt động`,
+		},
+		topEventsTitle: "Quãng đường theo sự kiện",
+		topEventsEmpty: "Chưa có dữ liệu quãng đường sự kiện.",
+		topEventAriaLabel: (name: string, km: string) =>
+			`Mở sự kiện ${name} (${km} km)`,
+		statusTitle: "Trạng thái sự kiện",
+		statusStackAriaLabel: "Phân bổ trạng thái sự kiện",
+		statusLegend: {
+			live: "Đang diễn ra",
+			grace: "Ân hạn đồng bộ",
+			upcoming: "Sắp diễn ra",
+			ended: "Đã kết thúc",
+		},
+		chart14dTitle: "Km toàn CLB 14 ngày",
+		chart14dAriaLabel: "Biểu đồ km 14 ngày toàn CLB",
+		chart14dEmpty: "Chưa có dữ liệu 14 ngày gần nhất.",
+		sundayLegend: "Chủ nhật",
+		weekdayLegend: "Ngày thường",
+		barLabel: (ddMm: string, km: string, isSunday: boolean) =>
+			`Ngày ${ddMm}: ${km} km${isSunday ? " (CN)" : ""}`,
 	},
 	artwork: {
 		challengeBadge: "GIẢI CHẠY BỘ TRỰC TUYẾN CLB",

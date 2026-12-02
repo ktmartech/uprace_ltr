@@ -5,6 +5,7 @@ const EXPECTED_TABLES = [
 	"activities",
 	"activity_changes",
 	"activity_results",
+	"app_state",
 	"audit_logs",
 	"backfill_jobs",
 	"block_appeals",

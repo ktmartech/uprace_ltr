@@ -32,6 +32,8 @@ Quy tắc cứng, **không cấu hình được** (với mọi mức): bản đ�
 
 Đề xuất bước kiểm chứng: trong hồ sơ app review ([05 §7](05-tich-hop-strava.md)) hỏi riêng về **nhật ký từng hoạt động** (không chỉ BXH). Nếu câu trả lời không rõ, mặc định chuyển `off` trước khi go-live.
 
+**Đã chốt ([20 §8 ý 2](20-roadmap-buoc-4-admin-va-van-hanh.md)):** mặc định trong code vẫn là `summary`, nhưng `rules_json` của sự kiện pilot/prod đặt `activity_log.visibility = "off"` cho tới khi Strava trả lời bằng văn bản; đổi cờ là đủ, không sửa code.
+
 ## 3. Ma trận hiển thị theo người xem
 
 | Thông tin | Khách (chưa login) | Thành viên khác | Chủ hoạt động | Admin |
@@ -90,7 +92,7 @@ Tuân thủ [09 §1](09-chong-gian-lan-va-truong-du-lieu.md) (không lưu polyli
 | Km điểm, hệ số, trạng thái, mã lý do | `activity_results` | `final_status` đã gộp override |
 | Splits (pace từng km) | `activities.splits_json` | Rút gọn `{d, t}` |
 | Chỉ số stream, hash, gear | `activities.metrics_json`, `polyline_hash`, `stream_hash`, `gear_id` | Chỉ admin |
-| **Bản đồ, HR/độ cao theo km** | **Gọi Strava lúc xem** (proxy bằng token đã mã hoá của chủ hoạt động), không ghi DB | Chỉ chủ và admin; tính vào rate limit ([05 §5](05-tich-hop-strava.md)); cache tối đa vài phút trong bộ nhớ; chủ revoke thì không có |
+| **Bản đồ, HR/độ cao theo km** | **Gọi Strava lúc xem** (proxy bằng token đã mã hoá của chủ hoạt động), không ghi DB | Chỉ chủ và admin; tính vào rate limit ([05 §5](05-tich-hop-strava.md)), giới hạn 10 req/phút/user, gần quota → `503`; cache bộ nhớ isolate ≤ 5 phút; chủ revoke thì không có. Bản đồ vẽ **SVG từ polyline**, không tile bản đồ, không thư viện bản đồ ([20 §8 ý 3](20-roadmap-buoc-4-admin-va-van-hanh.md)) |
 | Dòng xử lý | `webhook_events` + `audit_logs` | |
 
 Mockup: tuyến, splits và nhịp tim được **sinh giả lập** từ id hoạt động (ổn định giữa các lần xem), không phải dữ liệu thật.
@@ -102,7 +104,7 @@ Mockup: tuyến, splits và nhịp tim được **sinh giả lập** từ id ho�
 3. **Chống thu thập hàng loạt:** endpoint nhật ký giới hạn tốc độ theo user (vd 60 req/phút), phân trang cursor, không có xuất CSV cho thành viên thường.
 4. **Đồng ý rõ ràng:** màn hình consent khi tham gia ([02](02-phan-tich-nghiep-vu.md) UC-02) phải nói rõ "thành viên khác trong CLB xem được ngày, cự ly, pace và trạng thái từng hoạt động của bạn" (theo mức `visibility`).
 5. **Vòng đời dữ liệu:** VĐV revoke/xoá tài khoản → hoạt động biến khỏi nhật ký (xoá mềm `deleted_at` + xoá dữ liệu Strava, UC-08). Hoạt động bị xoá trên Strava cũng biến khỏi nhật ký.
-6. **Sai lệch có thể gây hiểu nhầm:** trạng thái "Cần duyệt" hiển thị công khai có thể gây ngờ vực VĐV vô tội. Cân nhắc hiển thị "Đang xử lý" thay vì "Cần duyệt" cho thành viên khác.
+6. **Sai lệch có thể gây hiểu nhầm:** trạng thái "Cần duyệt" hiển thị công khai có thể gây ngờ vực VĐV vô tội. **Đã chốt ([20 §8 ý 11](20-roadmap-buoc-4-admin-va-van-hanh.md)):** thành viên khác thấy "Đang xử lý"; chủ hoạt động vẫn thấy "Chờ duyệt" kèm lý do.
 
 ## 8. API đề xuất
 
@@ -147,5 +149,5 @@ Không có: giờ chạy, `splits`, `device`, `reasons`, `risk_score`, hash, b�
 
 1. Strava có chấp thuận hiển thị `summary` cho thành viên khác trong nhóm kín đã đồng ý không? Cần phản hồi bằng văn bản từ app review.
 2. Có nên cho VĐV tự chọn ẩn từng hoạt động khỏi nhật ký (ngoài `only_me` trên Strava)? Tác dụng riêng tư tốt hơn, nhưng làm BXH khó kiểm chứng.
-3. Hiển thị thiết bị cho thành viên khác: nên ẩn (hiện mockup còn hiện).
-4. Cache bản đồ/stream: điều khoản Strava giới hạn lưu đệm; cần đọc kỹ trước khi cache quá vài phút.
+3. ~~Hiển thị thiết bị cho thành viên khác~~ **Đã chốt:** ẩn với thành viên khác (theo ma trận §3), mockup còn hiện là sai khác có chủ đích.
+4. ~~Cache bản đồ/stream~~ **Đã chốt:** chỉ cache trong bộ nhớ isolate ≤ 5 phút, không ghi D1/KV/Cache API ([20 §8 ý 3](20-roadmap-buoc-4-admin-va-van-hanh.md)).

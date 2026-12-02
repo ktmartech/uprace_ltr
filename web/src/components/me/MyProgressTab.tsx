@@ -1,19 +1,26 @@
 import type { EventDetail } from "@shared/events";
-import type { MyEventBlockBanner, MyProgressJoined } from "@shared/me";
-import { useQuery } from "@tanstack/react-query";
+import type {
+	MyBlockItem,
+	MyEventBlockBanner,
+	MyProgressJoined,
+} from "@shared/me";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	ArrowRight,
 	Ban,
 	Calendar,
 	CircleAlert,
+	CircleCheck,
 	Lock,
 	RefreshCw,
 	Users,
 	Zap,
 } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useParams } from "react-router";
 import { useConsentDialog } from "@/components/ConsentContext";
+import { AppealDialog } from "@/components/events/AppealDialog";
+import { findMatchingBlockItem } from "@/components/events/BlockedBanner";
 import { ChangeTeamDialog } from "@/components/me/ChangeTeamDialog";
 import { DailyKmChart } from "@/components/me/DailyKmChart";
 import {
@@ -31,7 +38,12 @@ import { StatusPill } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { meEventCopy } from "@/copy/me-event";
 import { useMe } from "@/hooks/useMe";
-import { ApiError, eventKeys, fetchMyEventProgress } from "@/lib/api";
+import {
+	ApiError,
+	eventKeys,
+	fetchMyEventProgress,
+	resyncMyActivities,
+} from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 function shouldRetryMeQuery(failureCount: number, error: unknown): boolean {
@@ -98,40 +110,95 @@ export function MeConsentGate({
 
 export function BlockedAthleteBanner({
 	eventName,
+	eventSlug,
+	blockItem,
 	blocked,
 	timezone,
 }: {
 	eventName: string;
+	eventSlug?: string;
+	blockItem?: MyBlockItem | null;
 	blocked: MyEventBlockBanner;
 	timezone: string;
 }) {
+	const { slug: routeSlug } = useParams<{ slug?: string }>();
+	const me = useMe();
+	const [appealOpen, setAppealOpen] = useState(false);
+
+	const resolvedBlock =
+		blockItem !== undefined
+			? blockItem
+			: findMatchingBlockItem(me.data?.blocks, eventSlug ?? routeSlug);
+
 	const publicReason =
 		blocked.reason_public?.trim() || meEventCopy.blocked.defaultReason;
+
 	return (
-		<div
-			role="alert"
-			className="mb-5 flex items-start gap-3 rounded-lg border border-danger-border bg-danger-bg px-5 py-4"
-		>
-			<Ban aria-hidden className="mt-0.5 size-5 shrink-0 text-danger-text" />
-			<div className="min-w-0">
-				<p className="font-bold text-danger-text">
-					{meEventCopy.blocked.heading(eventName)}
-				</p>
-				<p className="mt-1 text-sm text-danger-text/90">
-					<span>{meEventCopy.blocked.reasonPrefix} </span>
-					<strong className="font-semibold">{publicReason}</strong>
-					<span aria-hidden> · </span>
-					{blocked.expires_at !== null ? (
-						<span className="tabular-nums">
-							{meEventCopy.blocked.expiresPrefix}{" "}
-							{formatDateTimeInTz(blocked.expires_at, timezone)}
-						</span>
-					) : (
-						<span>{meEventCopy.blocked.scopeNote}</span>
-					)}
-				</p>
+		<>
+			<div
+				role="alert"
+				className="mb-5 flex flex-col gap-3 rounded-lg border border-danger-border bg-danger-bg px-5 py-4 md:flex-row md:items-center md:justify-between"
+			>
+				<div className="flex items-start gap-3">
+					<Ban
+						aria-hidden
+						className="mt-0.5 size-5 shrink-0 text-danger-text"
+					/>
+					<div className="min-w-0">
+						<p className="font-bold text-danger-text">
+							{meEventCopy.blocked.heading(eventName)}
+						</p>
+						<p className="mt-1 text-sm text-danger-text/90">
+							<span>{meEventCopy.blocked.reasonPrefix} </span>
+							<strong className="font-semibold">{publicReason}</strong>
+							<span aria-hidden> · </span>
+							{blocked.expires_at !== null ? (
+								<span className="tabular-nums">
+									{meEventCopy.blocked.expiresPrefix}{" "}
+									{formatDateTimeInTz(blocked.expires_at, timezone)}
+								</span>
+							) : (
+								<span>{meEventCopy.blocked.scopeNote}</span>
+							)}
+						</p>
+					</div>
+				</div>
+
+				{resolvedBlock && (
+					<div className="shrink-0">
+						{resolvedBlock.appeal_status === "open" ? (
+							<StatusPill status="warn">
+								{meEventCopy.blocked.appealOpenBadge}
+							</StatusPill>
+						) : resolvedBlock.appeal_status === "rejected" ? (
+							<StatusPill status="danger">
+								{meEventCopy.blocked.appealRejectedBadge}
+							</StatusPill>
+						) : resolvedBlock.appeal_status === "accepted" ? (
+							<StatusPill status="ok">
+								{meEventCopy.blocked.appealAcceptedBadge}
+							</StatusPill>
+						) : (
+							<Button
+								variant="outline"
+								size="sm"
+								onClick={() => setAppealOpen(true)}
+							>
+								{meEventCopy.blocked.appealCta}
+							</Button>
+						)}
+					</div>
+				)}
 			</div>
-		</div>
+
+			{resolvedBlock && resolvedBlock.appeal_status === null && (
+				<AppealDialog
+					open={appealOpen}
+					onOpenChange={setAppealOpen}
+					block={resolvedBlock}
+				/>
+			)}
+		</>
 	);
 }
 
@@ -158,8 +225,46 @@ function ProgressSkeleton() {
 	);
 }
 
-function EventProgressSidebar({ detail }: { detail: EventDetail }) {
+function resolveResyncErrorMessage(error: unknown): string {
+	if (
+		error instanceof ApiError &&
+		(error.code === "RESYNC_TOO_SOON" || error.status === 429)
+	) {
+		return meEventCopy.resync.rateLimitMessage;
+	}
+	return meEventCopy.resync.errorMessage;
+}
+
+function EventProgressSidebar({
+	detail,
+	canResync = false,
+}: {
+	detail: EventDetail;
+	canResync?: boolean;
+}) {
+	const queryClient = useQueryClient();
 	const dateRange = `${formatDateInTz(detail.start_at, detail.timezone)} – ${formatDateInTz(detail.end_at, detail.timezone)}`;
+
+	const resyncMutation = useMutation({
+		mutationFn: resyncMyActivities,
+		onSuccess: async () => {
+			await Promise.all([
+				queryClient.invalidateQueries({
+					queryKey: eventKeys.myProgress(detail.slug),
+				}),
+				queryClient.invalidateQueries({
+					queryKey: ["events", "myActivities", detail.slug],
+				}),
+			]);
+			import("sonner")
+				.then(({ toast }) => {
+					toast.success(meEventCopy.resync.successMessage);
+				})
+				.catch(() => {
+					// Bỏ qua nếu môi trường test không nạp UI toast.
+				});
+		},
+	});
 
 	return (
 		<aside className="flex flex-col gap-4">
@@ -240,6 +345,52 @@ function EventProgressSidebar({ detail }: { detail: EventDetail }) {
 						<span>{meEventCopy.sidebar.privacyNote}</span>
 					</div>
 				</div>
+
+				{canResync && (
+					<div className="mt-3.5 border-t border-border-subtle pt-3">
+						<p className="mb-2 text-xs text-ink-muted">
+							{meEventCopy.resync.hint}
+						</p>
+						<Button
+							variant="outline"
+							size="sm"
+							onClick={() => resyncMutation.mutate()}
+							disabled={resyncMutation.isPending}
+							className="w-full"
+						>
+							<RefreshCw
+								aria-hidden
+								className={cn(resyncMutation.isPending && "animate-spin")}
+							/>
+							<span>
+								{resyncMutation.isPending
+									? meEventCopy.resync.pending
+									: meEventCopy.resync.cta}
+							</span>
+						</Button>
+
+						{resyncMutation.isSuccess && (
+							<output
+								aria-live="polite"
+								className="mt-2.5 flex items-start gap-1.5 rounded-md border border-ok-border bg-ok-bg px-3 py-2 text-xs font-medium text-ok-text"
+							>
+								<CircleCheck aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+								<span>{meEventCopy.resync.successMessage}</span>
+							</output>
+						)}
+
+						{resyncMutation.isError && (
+							<p
+								role="alert"
+								className="mt-2.5 flex items-start gap-1.5 rounded-md border border-warn-border bg-warn-bg px-3 py-2 text-xs font-medium text-warn-text"
+							>
+								<CircleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+								<span>{resolveResyncErrorMessage(resyncMutation.error)}</span>
+							</p>
+						)}
+					</div>
+				)}
+
 				<div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3">
 					<PoweredByStrava />
 					<span className="text-xs text-ink-muted tabular-nums">
@@ -308,6 +459,12 @@ function JoinedProgressContent({
 		(detail.team_lock_at === null ||
 			Math.floor(Date.now() / 1000) < detail.team_lock_at);
 
+	const canResync =
+		detail.status !== "finalized" &&
+		detail.status !== "draft" &&
+		progress.backfill_status !== "pending" &&
+		progress.backfill_status !== "running";
+
 	const currentBasisKm =
 		progress.km_basis === "points_km" ? progress.points_km : progress.total_km;
 	const remainingDays = Math.max(0, progress.target_days - progress.valid_days);
@@ -327,6 +484,7 @@ function JoinedProgressContent({
 			{progress.blocked !== null && !hideBlockedBanner && (
 				<BlockedAthleteBanner
 					eventName={detail.name}
+					eventSlug={detail.slug}
 					blocked={progress.blocked}
 					timezone={detail.timezone}
 				/>
@@ -529,7 +687,7 @@ function JoinedProgressContent({
 					</div>
 				</div>
 
-				<EventProgressSidebar detail={detail} />
+				<EventProgressSidebar detail={detail} canResync={canResync} />
 			</div>
 
 			{detail.has_teams && (
@@ -545,7 +703,7 @@ function JoinedProgressContent({
 }
 
 /**
- * Tab Tiến độ của tôi (`T3.12c`, khớp `renderMyProgressTab(ev, 'progress')` trong `mockup/app.js:1839-1960`).
+ * Tab Tiến độ của tôi (`T3.12c` + `T4.15`, khớp `renderMyProgressTab(ev, 'progress')` trong `mockup/app.js:1839-1960`).
  */
 export function MyProgressTab({
 	detail,
@@ -622,6 +780,7 @@ export function MyProgressTab({
 				{progress.blocked !== null && !hideBlockedBanner && (
 					<BlockedAthleteBanner
 						eventName={detail.name}
+						eventSlug={detail.slug}
 						blocked={progress.blocked}
 						timezone={detail.timezone}
 					/>
@@ -650,7 +809,7 @@ export function MyProgressTab({
 							)}
 						</div>
 					</section>
-					<EventProgressSidebar detail={detail} />
+					<EventProgressSidebar detail={detail} canResync={false} />
 				</div>
 			</div>
 		);

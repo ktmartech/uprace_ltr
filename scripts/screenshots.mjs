@@ -15,6 +15,118 @@ import { extname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "@playwright/test";
 
+const MOCK_DEFAULT_RULES = {
+	sports: {
+		run: {
+			sport_types: ["Run", "TrailRun"],
+			enabled: true,
+			pace_min_s: 210,
+			pace_max_s: 900,
+			min_distance_km: 1,
+		},
+		walk: {
+			sport_types: ["Walk", "Hike"],
+			enabled: false,
+			pace_min_s: 360,
+			pace_max_s: 1200,
+			min_distance_km: 1,
+		},
+	},
+	pace_basis: "moving_time",
+	reject_manual: true,
+	require_gps: true,
+	allow_trainer: false,
+	sync_deadline_hours: 72,
+	dedupe: {
+		enabled: true,
+		overlap_ratio: 0.5,
+		device_priority: [
+			"garmin",
+			"coros",
+			"suunto",
+			"polar",
+			"apple watch",
+			"amazfit",
+			"wahoo",
+			"huawei",
+		],
+	},
+	split_check: {
+		enabled: true,
+		fastest_split_pace_s: 180,
+		max_speed_kmh: 25,
+		min_split_distance_m: 500,
+	},
+	review_counts: false,
+	multipliers: { weekday: { 0: 2 }, dates: {} },
+	daily_cap_km: null,
+	finish: {
+		min_days: 12,
+		min_km: { M: 60, F: 60, default: 60 },
+		km_basis: "total_km",
+	},
+	wearable_required_above_km: null,
+	count_before_join: true,
+	activity_log: {
+		visibility: "summary",
+		map_hr_cadence: "owner_and_admin",
+	},
+	leaderboard: { visibility: "members" },
+	anti_cheat: {
+		enabled: true,
+		fetch_streams: "off",
+		hard: {
+			reject_gear_prefix: ["b"],
+			reject_device_watts: true,
+			max_peak_speed_60s_ms: 8,
+			max_speed_ms: 12,
+			copied_route_min_gap_s: 300,
+			reject_retyped_from: [
+				"Ride",
+				"EBikeRide",
+				"VirtualRide",
+				"Handcycle",
+				"Velomobile",
+			],
+		},
+		soft: {
+			speed_share_threshold_ms: 6,
+			speed_share_pct: 0.1,
+			cadence_zero_pct: 0.3,
+			uniform_speed_cv: 0.05,
+			uniform_speed_min_km: 3,
+			gps_jump_speed_ms: 12,
+			gps_jump_count: 3,
+			min_moving_ratio: 0.6,
+			hr_floor_bpm: 100,
+			hr_floor_pace_s: 300,
+		},
+		hr_policy: {
+			mode: "top_n",
+			top_n: 10,
+			min_hr_coverage: 0.7,
+			threshold_km_per_day: 15,
+			baseline_min_activities: 3,
+			baseline_deviation_pct: 0.25,
+			min_hr_speed_corr: 0.2,
+			min_warmup_rise_bpm: 15,
+		},
+		risk_review_threshold: 25,
+		risk_priority_threshold: 50,
+		home_area: { lat: 10.78, lng: 106.7, radius_km: 80 },
+	},
+	suspicion: {
+		enabled: true,
+		watch_at: 30,
+		suspect_at: 60,
+		decay_half_life_days: 7,
+		action_on_suspect: "flag_only",
+		notify_admin: true,
+		keep_syncing_when_blocked: true,
+		public_display: "badge",
+	},
+};
+
 const rootDir = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const publicDir = resolve(rootDir, "public");
 const indexHtmlPath = resolve(publicDir, "index.html");
@@ -776,6 +888,7 @@ function startLocalMockServer() {
 		const isAuthenticated = cookies.get("sid") === "mock-session";
 		const joined = cookies.get("mock_joined") !== "0";
 		const isBlocked = cookies.get("mock_blocked") === "1";
+		const isAdmin = cookies.get("mock_admin") === "1";
 		const blockedBanner = isBlocked
 			? { reason_public: "Vi phạm thể lệ giải", expires_at: null }
 			: null;
@@ -797,12 +910,25 @@ function startLocalMockServer() {
 			}
 			sendJson(res, 200, {
 				id: 6,
-				display_name: "Nguyễn Tất Thủy",
+				display_name: isAdmin ? "BTC Quản Trị" : "Nguyễn Tất Thủy",
 				avatar_url: null,
 				sex: "M",
-				role: "member",
+				role: isAdmin ? "admin" : "member",
 				scope_ok: true,
 				consent_at: PILOT_TIMESTAMPS.consentAt,
+				blocks: isBlocked
+					? [
+							{
+								id: 77,
+								scope: "event",
+								event_slug: "pilot-2026",
+								event_name: "50 năm ĐLPC vững bước và phát triển",
+								reason_public: "Vi phạm thể lệ giải",
+								expires_at: null,
+								appeal_status: null,
+							},
+						]
+					: [],
 			});
 			return;
 		}
@@ -912,6 +1038,617 @@ function startLocalMockServer() {
 
 			if (pathname === "/api/events/pilot-2026/me/activities") {
 				sendJson(res, 200, MY_ACTIVITIES_PAYLOAD);
+				return;
+			}
+
+			if (pathname === "/api/stats/overview") {
+				sendJson(res, 200, {
+					events: { total: 5, live: 2, upcoming: 1, grace: 1, ended: 1 },
+					participations: 431,
+					unique_athletes: 112,
+					total_km: 18420,
+					activities: 2150,
+					valid_activities: 2042,
+					valid_rate: 0.95,
+					km_14d: [
+						{ date: "2026-11-16", km: 820, sunday: false },
+						{ date: "2026-11-17", km: 760, sunday: false },
+						{ date: "2026-11-18", km: 910, sunday: false },
+						{ date: "2026-11-19", km: 680, sunday: false },
+						{ date: "2026-11-20", km: 940, sunday: false },
+						{ date: "2026-11-21", km: 1180, sunday: false },
+						{ date: "2026-11-22", km: 1960, sunday: true },
+						{ date: "2026-11-23", km: 850, sunday: false },
+						{ date: "2026-11-24", km: 890, sunday: false },
+						{ date: "2026-11-25", km: 1020, sunday: false },
+						{ date: "2026-11-26", km: 790, sunday: false },
+						{ date: "2026-11-27", km: 1120, sunday: false },
+						{ date: "2026-11-28", km: 1340, sunday: false },
+						{ date: "2026-11-29", km: 2240, sunday: true },
+					],
+					top_events: [
+						{
+							slug: "pilot-2026",
+							name: "50 năm ĐLPC vững bước và phát triển",
+							status: "running",
+							total_km: 7975,
+						},
+						{
+							slug: "nsn-23-vung-buoc-vuon-xa",
+							name: "NSN 23 Vững bước vươn xa",
+							status: "running",
+							total_km: 5620,
+						},
+						{
+							slug: "run-your-24-clb-ekiden",
+							name: "CLB Ekiden 2026",
+							status: "grace",
+							total_km: 4825,
+						},
+					],
+				});
+				return;
+			}
+
+			if (pathname === "/api/events/pilot-2026/boards") {
+				sendJson(res, 200, {
+					event: "pilot-2026",
+					sports: ["Run", "TrailRun"],
+					boards: [
+						{
+							id: 1,
+							slug: "bang-chung",
+							name: "Bảng chung toàn CLB",
+							format: "open",
+							sex_filter: "all",
+							goal_km: 72,
+							goal_days: 12,
+							is_goal_overridden: false,
+							sort_order: 0,
+							participant_count: 104,
+						},
+						{
+							id: 2,
+							slug: "ca-nhan-nu",
+							name: "Cá nhân Nữ",
+							format: "individual",
+							sex_filter: "F",
+							goal_km: 60,
+							goal_days: 12,
+							is_goal_overridden: true,
+							sort_order: 1,
+							participant_count: 42,
+						},
+						{
+							id: 3,
+							slug: "dong-doi",
+							name: "Thi đấu Đồng đội",
+							format: "team",
+							sex_filter: "all",
+							goal_km: 1200,
+							goal_days: 12,
+							is_goal_overridden: true,
+							sort_order: 2,
+							participant_count: 104,
+						},
+					],
+				});
+				return;
+			}
+
+			if (pathname === "/api/events/pilot-2026/activities") {
+				sendJson(res, 200, {
+					event: "pilot-2026",
+					visibility: "summary",
+					tier: isAdmin ? "admin" : "member",
+					items: [
+						{
+							id: 901,
+							user_id: 6,
+							display_name: "Nguyễn Tất Thủy",
+							avatar_url: null,
+							team_id: 2,
+							team_name: "Đội Tia Chớp",
+							local_date: "2026-11-29",
+							sport_type: "Run",
+							is_private: false,
+							distance_km: 12.5,
+							moving_time_s: 3900,
+							pace_s_per_km: 312,
+							counted_km: 10,
+							multiplier: 2,
+							points_km: 20,
+							status: "valid",
+							...(isAdmin
+								? {
+										start_time: PILOT_TIMESTAMPS.updatedAt - 7200,
+										name: "Long Run Chủ Nhật Hồ Tây",
+										device_name: "Garmin Forerunner 265",
+										final_status: "valid",
+										risk_score: 0,
+										reasons: [],
+									}
+								: {}),
+						},
+						{
+							id: 902,
+							user_id: 1,
+							display_name: "Nguyễn Ngọc Uý",
+							avatar_url: null,
+							team_id: 1,
+							team_name: "Đội Bình Minh",
+							local_date: "2026-11-29",
+							sport_type: "Run",
+							is_private: true,
+							distance_km: null,
+							moving_time_s: null,
+							pace_s_per_km: null,
+							counted_km: 8,
+							multiplier: 2,
+							points_km: 16,
+							status: "valid",
+							...(isAdmin
+								? {
+										start_time: PILOT_TIMESTAMPS.updatedAt - 10800,
+										name: "Chạy riêng tư buổi sáng",
+										device_name: "COROS Pace 3",
+										final_status: "valid",
+										risk_score: 0,
+										reasons: [],
+									}
+								: {}),
+						},
+					],
+					next_cursor: null,
+				});
+				return;
+			}
+
+			if (pathname === "/api/activities/901") {
+				sendJson(res, 200, {
+					tier: "owner",
+					id: 901,
+					event_id: 1,
+					event_slug: "pilot-2026",
+					athlete: {
+						id: 6,
+						name: "Nguyễn Tất Thủy",
+						avatar_url: null,
+						team: "Đội Tia Chớp",
+					},
+					name: "Long Run Chủ Nhật Hồ Tây",
+					date: "2026-11-29",
+					start_time: PILOT_TIMESTAMPS.updatedAt - 7200,
+					sport: "Run",
+					is_private: false,
+					device_name: "Garmin Forerunner 265",
+					distance_km: 12.5,
+					moving_time_s: 3900,
+					elapsed_time_s: 3980,
+					avg_pace_s_per_km: 312,
+					elev_gain_m: 64,
+					avg_hr: 154,
+					max_hr: 173,
+					avg_cadence: 176,
+					splits: [
+						{ d: 1000, t: 318 },
+						{ d: 1000, t: 314 },
+						{ d: 1000, t: 310 },
+						{ d: 1000, t: 308 },
+						{ d: 1000, t: 312 },
+					],
+					strava_url: "https://www.strava.com/activities/901",
+					result: {
+						auto_status: "valid",
+						final_status: "valid",
+						counted_km: 10,
+						multiplier: 2,
+						points_km: 20,
+						reasons: [
+							{
+								code: "SUNDAY_BONUS",
+								kind: "info",
+								label: "Nhân đôi điểm Chủ nhật (×2)",
+							},
+							{
+								code: "DAILY_CAP_APPLIED",
+								kind: "info",
+								label: "Áp trần 10 km/ngày",
+							},
+						],
+						override_reason: null,
+					},
+					timeline: [
+						{
+							at: PILOT_TIMESTAMPS.updatedAt - 3100,
+							kind: "synced",
+							label: "Đã đồng bộ hoạt động từ Strava",
+							reason: null,
+						},
+						{
+							at: PILOT_TIMESTAMPS.updatedAt - 3090,
+							kind: "evaluated",
+							label: "Hệ thống chấm điểm tự động: Hợp lệ (20 km điểm)",
+							reason: null,
+						},
+					],
+				});
+				return;
+			}
+
+			if (pathname === "/api/activities/901/streams") {
+				sendJson(res, 200, {
+					activity_id: 901,
+					points: [
+						{ x: 12, y: 78 },
+						{ x: 24, y: 54 },
+						{ x: 42, y: 28 },
+						{ x: 66, y: 22 },
+						{ x: 84, y: 44 },
+						{ x: 76, y: 72 },
+						{ x: 48, y: 84 },
+						{ x: 18, y: 80 },
+					],
+					km_series: [
+						{ km: 1, pace_s_per_km: 318, hr: 146, elev_m: 12 },
+						{ km: 2, pace_s_per_km: 314, hr: 151, elev_m: 18 },
+						{ km: 3, pace_s_per_km: 310, hr: 155, elev_m: 24 },
+						{ km: 4, pace_s_per_km: 308, hr: 158, elev_m: 20 },
+						{ km: 5, pace_s_per_km: 312, hr: 160, elev_m: 15 },
+					],
+					cached: true,
+				});
+				return;
+			}
+
+			if (pathname === "/api/admin/health") {
+				sendJson(res, 200, {
+					ok: true,
+					checked_at: PILOT_TIMESTAMPS.updatedAt,
+					webhooks: {
+						pending: 1,
+						failed: 0,
+						oldest_pending_at: PILOT_TIMESTAMPS.updatedAt - 30,
+					},
+					backfills: { incomplete: 0, failed: 0 },
+					strava_rate_limit: {
+						limit_15m: 200,
+						usage_15m: 28,
+						limit_daily: 2000,
+						usage_daily: 340,
+						updated_at: PILOT_TIMESTAMPS.updatedAt - 60,
+					},
+					reauth_required_users: 1,
+					crons: [
+						{
+							cron: "*/5 * * * *",
+							last_run_at: PILOT_TIMESTAMPS.updatedAt - 120,
+							expected_interval_sec: 300,
+							stale: false,
+							summary: null,
+						},
+						{
+							cron: "0 */3 * * *",
+							last_run_at: PILOT_TIMESTAMPS.updatedAt - 1800,
+							expected_interval_sec: 10800,
+							stale: false,
+							summary: null,
+						},
+						{
+							cron: "0 17 * * *",
+							last_run_at: PILOT_TIMESTAMPS.updatedAt - 21600,
+							expected_interval_sec: 86400,
+							stale: false,
+							summary: null,
+						},
+					],
+					ops: {
+						events_awaiting_finalize: 0,
+						open_suspects: 2,
+						open_appeals: 1,
+					},
+				});
+				return;
+			}
+
+			if (pathname === "/api/admin/events") {
+				sendJson(res, 200, {
+					events: [
+						{
+							id: 1,
+							slug: "pilot-2026-a1b2c3d4e",
+							name: "50 năm ĐLPC vững bước và phát triển",
+							category: "challenge",
+							status: "running",
+							display_status: "running",
+							published: true,
+							featured: true,
+							timezone: "Asia/Ho_Chi_Minh",
+							start_at: PILOT_TIMESTAMPS.startAt,
+							end_at: PILOT_TIMESTAMPS.endAt,
+							grace_hours: 72,
+							has_teams: true,
+							blocked_at: null,
+							blocked_reason: null,
+							ended_early_at: null,
+							finalized_at: null,
+							participant_count: 104,
+							total_km: 7975.4,
+							boards_count: 3,
+							pending: { review: 2, suspects: 1, appeals: 1 },
+						},
+						{
+							id: 2,
+							slug: "thang-12-nhap-9z8y7x6w5",
+							name: "Thử thách Giáng Sinh CLB 2026",
+							category: "distance",
+							status: "draft",
+							display_status: "draft",
+							published: false,
+							featured: false,
+							timezone: "Asia/Ho_Chi_Minh",
+							start_at: epochAt("2026-12-15T00:00:00+07:00"),
+							end_at: epochAt("2026-12-31T23:59:59+07:00"),
+							grace_hours: 48,
+							has_teams: false,
+							blocked_at: null,
+							blocked_reason: null,
+							ended_early_at: null,
+							finalized_at: null,
+							participant_count: 0,
+							total_km: 0,
+							boards_count: 1,
+							pending: { review: 0, suspects: 0, appeals: 0 },
+						},
+					],
+					tab_counts: {
+						all: 2,
+						running: 1,
+						upcoming: 0,
+						grace: 0,
+						ended: 0,
+						draft: 1,
+						blocked: 0,
+					},
+					pending_badge_total: 4,
+				});
+				return;
+			}
+
+			if (pathname === "/api/admin/events/1") {
+				sendJson(res, 200, {
+					id: 1,
+					slug: "pilot-2026-a1b2c3d4e",
+					name: "50 năm ĐLPC vững bước và phát triển",
+					description: "Giải chạy bộ trực tuyến nội bộ CLB.",
+					category: "challenge",
+					status: "running",
+					display_status: "running",
+					published: true,
+					featured: true,
+					timezone: "Asia/Ho_Chi_Minh",
+					registration_open_at: PILOT_TIMESTAMPS.registrationOpenAt,
+					start_at: PILOT_TIMESTAMPS.startAt,
+					end_at: PILOT_TIMESTAMPS.endAt,
+					team_lock_at: PILOT_TIMESTAMPS.teamLockAt,
+					start_date: "2026-11-21",
+					end_date: "2027-02-28",
+					registration_open_date: "2026-11-18",
+					team_lock_date: "2027-02-15",
+					grace_hours: 72,
+					has_teams: true,
+					blocked_at: null,
+					blocked_reason: null,
+					ended_early_at: null,
+					finalized_at: null,
+					created_at: PILOT_TIMESTAMPS.registrationOpenAt,
+					participant_count: 104,
+					total_km: 7975.4,
+					rules: MOCK_DEFAULT_RULES,
+					boards: [
+						{
+							id: 1,
+							slug: "bang-chung",
+							name: "Bảng chung toàn CLB",
+							format: "open",
+							sex_filter: "all",
+							goal_km: null,
+							goal_days: null,
+							sort_order: 0,
+							participant_count: 104,
+						},
+						{
+							id: 2,
+							slug: "dong-doi",
+							name: "Thi đấu Đồng đội",
+							format: "team",
+							sex_filter: "all",
+							goal_km: 1200,
+							goal_days: 12,
+							sort_order: 1,
+							participant_count: 104,
+						},
+					],
+					teams: PILOT_TEAMS,
+					counts: {
+						review: 2,
+						suspects: 1,
+						blocks: 1,
+						appeals: 1,
+						audit: 3,
+					},
+				});
+				return;
+			}
+
+			if (pathname === "/api/admin/events/1/review-queue") {
+				sendJson(res, 200, {
+					items: [
+						{
+							activity_id: 951,
+							user_id: 14,
+							display_name: "Phạm Quốc Hưng",
+							avatar_url: null,
+							team_name: "Đội Cao Nguyên",
+							sport_type: "Run",
+							name: "Tempo tối công viên",
+							start_at: PILOT_TIMESTAMPS.updatedAt - 3600,
+							local_date: "2026-11-29",
+							distance_km: 10.2,
+							moving_time_s: 2520,
+							pace_s_per_km: 247,
+							device_name: "Apple Watch Ultra",
+							auto_status: "review",
+							final_status: "review",
+							risk_score: 30,
+							reasons: [
+								{
+									code: "SPLIT_TOO_FAST",
+									kind: "review",
+									label: "Có km nhanh bất thường (< 2:40/km)",
+								},
+							],
+							strava_url: "https://www.strava.com/activities/951",
+						},
+					],
+					next_cursor: null,
+				});
+				return;
+			}
+
+			if (pathname === "/api/admin/events/1/suspects") {
+				sendJson(res, 200, {
+					items: [
+						{
+							user_id: 19,
+							display_name: "Đặng Hoàng Long",
+							avatar_url: null,
+							team_id: 4,
+							team_name: "Đội Bứt Phá",
+							score: 85,
+							level: "suspect",
+							top_reasons: [
+								{ code: "COPIED_ROUTE", points: 50, activity_id: 960 },
+								{ code: "SPEED_IMPOSSIBLE", points: 30, activity_id: 961 },
+							],
+							review_count: 2,
+							rejected_count: 1,
+							review_status: "open",
+							admin_note: null,
+							is_blocked: false,
+							is_new: true,
+							updated_at: PILOT_TIMESTAMPS.updatedAt - 300,
+						},
+					],
+				});
+				return;
+			}
+
+			if (pathname === "/api/admin/blocks") {
+				sendJson(res, 200, {
+					items: [
+						{
+							id: 77,
+							user_id: 40,
+							user_display_name: "Hoàng Văn Nam",
+							user_avatar_url: null,
+							event_id: 1,
+							event_slug: "pilot-2026-a1b2c3d4e",
+							event_name: "50 năm ĐLPC vững bước và phát triển",
+							status: "active",
+							reason_code: "COPIED_DATA",
+							reason_public:
+								"Tài khoản bị loại khỏi xếp hạng do dữ liệu hoạt động không hợp lệ.",
+							reason_internal: "Trùng hoàn toàn mã tuyến đường với VĐV #12.",
+							blocked_by: 1,
+							blocked_by_name: "Admin Minh",
+							blocked_at: PILOT_TIMESTAMPS.updatedAt - 7200,
+							expires_at: null,
+							lifted_by: null,
+							lifted_by_name: null,
+							lifted_at: null,
+							lift_note: null,
+							open_appeal_id: 11,
+						},
+					],
+				});
+				return;
+			}
+
+			if (pathname === "/api/admin/appeals") {
+				sendJson(res, 200, {
+					items: [
+						{
+							id: 11,
+							block_id: 77,
+							user_id: 40,
+							user_display_name: "Hoàng Văn Nam",
+							user_avatar_url: null,
+							event_id: 1,
+							event_slug: "pilot-2026-a1b2c3d4e",
+							event_name: "50 năm ĐLPC vững bước và phát triển",
+							block_reason_code: "COPIED_DATA",
+							block_reason_public:
+								"Tài khoản bị loại khỏi xếp hạng do dữ liệu hoạt động không hợp lệ.",
+							block_reason_internal:
+								"Trùng hoàn toàn mã tuyến đường với VĐV #12.",
+							blocked_by: 1,
+							blocked_by_name: "Admin Minh",
+							blocked_at: PILOT_TIMESTAMPS.updatedAt - 7200,
+							message:
+								"Hôm đó nhóm em xuất phát cùng lúc tại công viên Thống Nhất, mong BTC đối chiếu nhịp tim gốc.",
+							status: "open",
+							created_at: PILOT_TIMESTAMPS.updatedAt - 1800,
+							resolved_by: null,
+							resolved_by_name: null,
+							resolved_at: null,
+							resolution_note: null,
+						},
+					],
+				});
+				return;
+			}
+
+			if (pathname === "/api/admin/events/1/audit-log") {
+				sendJson(res, 200, {
+					items: [
+						{
+							id: 301,
+							event_id: 1,
+							event_slug: "pilot-2026-a1b2c3d4e",
+							event_name: "50 năm ĐLPC vững bước và phát triển",
+							actor_user_id: 1,
+							actor_display_name: "Admin Minh",
+							actor_role: "admin",
+							action: "block_user",
+							target_type: "user",
+							target_id: "40",
+							target_label: "Hoàng Văn Nam",
+							reason: "Trùng hoàn toàn mã tuyến đường với VĐV #12.",
+							result: "blocked",
+							payload: { scope: "event", reason_code: "COPIED_DATA" },
+							created_at: PILOT_TIMESTAMPS.updatedAt - 7200,
+						},
+						{
+							id: 300,
+							event_id: 1,
+							event_slug: "pilot-2026-a1b2c3d4e",
+							event_name: "50 năm ĐLPC vững bước và phát triển",
+							actor_user_id: null,
+							actor_display_name: null,
+							actor_role: "system",
+							action: "auto_flag",
+							target_type: "user",
+							target_id: "19",
+							target_label: "Đặng Hoàng Long",
+							reason: null,
+							result: "suspect",
+							payload: { score: 85, level: "suspect" },
+							created_at: PILOT_TIMESTAMPS.updatedAt - 9600,
+						},
+					],
+					next_cursor: null,
+				});
 				return;
 			}
 
@@ -1184,6 +1921,84 @@ const REACT_ROUTES = [
 		waitLiveWs: false,
 		waitForText: "Hồ sơ của bạn",
 	},
+	{
+		slug: "activities",
+		path: "/activities?event=pilot-2026",
+		guest: false,
+		joined: true,
+		blocked: false,
+		waitLiveWs: false,
+		waitForText: "Nhật ký hoạt động CLB",
+	},
+	{
+		slug: "activity-detail",
+		path: "/activities/901?event=pilot-2026",
+		guest: false,
+		joined: true,
+		blocked: false,
+		waitLiveWs: false,
+		waitForText: "Long Run Chủ Nhật Hồ Tây",
+	},
+	{
+		slug: "admin-events",
+		path: "/admin/events",
+		guest: false,
+		admin: true,
+		joined: true,
+		blocked: false,
+		waitLiveWs: false,
+		waitForText: "Thử thách Giáng Sinh CLB 2026",
+	},
+	{
+		slug: "admin-event-new",
+		path: "/admin/events/new",
+		guest: false,
+		admin: true,
+		joined: true,
+		blocked: false,
+		waitLiveWs: false,
+		waitForText: "Tạo sự kiện mới",
+	},
+	{
+		slug: "admin-event-review",
+		path: "/admin/events/1?tab=review",
+		guest: false,
+		admin: true,
+		joined: true,
+		blocked: false,
+		waitLiveWs: false,
+		waitForText: "Hàng chờ duyệt hoạt động",
+	},
+	{
+		slug: "admin-event-suspects",
+		path: "/admin/events/1?tab=suspects",
+		guest: false,
+		admin: true,
+		joined: true,
+		blocked: false,
+		waitLiveWs: false,
+		waitForText: "Giám sát điểm nghi vấn vận động viên",
+	},
+	{
+		slug: "admin-event-blocks",
+		path: "/admin/events/1?tab=blocks",
+		guest: false,
+		admin: true,
+		joined: true,
+		blocked: false,
+		waitLiveWs: false,
+		waitForText: "Hàng chờ đơn kháng nghị",
+	},
+	{
+		slug: "admin-event-audit",
+		path: "/admin/events/1?tab=audit",
+		guest: false,
+		admin: true,
+		joined: true,
+		blocked: false,
+		waitLiveWs: false,
+		waitForText: "Nhật ký quyết định",
+	},
 ];
 
 const MOCKUP_VIEWS = [
@@ -1322,6 +2137,11 @@ async function captureReactScreenshots(browser, baseUrl) {
 								value: item.blocked ? "1" : "0",
 								url: baseUrl,
 							},
+							{
+								name: "mock_admin",
+								value: item.admin ? "1" : "0",
+								url: baseUrl,
+							},
 						]);
 					}
 
@@ -1332,7 +2152,7 @@ async function captureReactScreenshots(browser, baseUrl) {
 					});
 
 					if (item.waitLiveWs) {
-						await page.getByText("Trực tiếp").waitFor({
+						await page.getByText("Trực tiếp", { exact: true }).waitFor({
 							state: vp.width >= 640 ? "visible" : "attached",
 							timeout: 15_000,
 						});
