@@ -106,9 +106,10 @@ Webhook dev: `cloudflared tunnel --url http://localhost:8787` → đăng ký sub
 
 ### Sprint 3 (tuần 3) — BXH & real-time
 - [ ] Sự kiện/đội/tham gia API.
-- [ ] Leaderboard API (cá nhân, đội, ngày, giới tính).
-- [ ] `LeaderboardRoom` DO: snapshot, debounce, broadcast; client WebSocket + fallback poll.
-- [ ] Frontend: trang chủ, BXH, đội, trang cá nhân (tiến độ + hoạt động + lý do).
+- [ ] Leaderboard API (cá nhân, đội, ngày, giới tính; cờ `rules_json.leaderboard.visibility`).
+- [ ] `LeaderboardRoom` DO: snapshot, debounce 2 s (`ctx.storage.setAlarm`), broadcast; client WebSocket + fallback poll.
+- [ ] *(kéo sớm từ Sprint 4, chốt 2026-12-02)* Tự chuyển trạng thái sự kiện `upcoming → running → grace → awaiting_finalize` trong cron `*/5` ([19 §8 ý 6](19-roadmap-buoc-3-bxh-va-real-time.md)).
+- [ ] Frontend: trang chủ, BXH, đội, trang cá nhân (tiến độ + biểu đồ 14 ngày + hoạt động + lý do), dark mode token.
 - **Done khi:** 2 trình duyệt mở BXH, upload hoạt động → cả hai cập nhật không cần F5.
 - Chi tiết task, check done, rules, skills: [19](19-roadmap-buoc-3-bxh-va-real-time.md).
 
@@ -118,7 +119,7 @@ Webhook dev: `cloudflared tunnel --url http://localhost:8787` → đăng ký sub
 - [ ] Quyết định phê duyệt: hộp thoại giải thích + lý do bắt buộc, `REASON_REQUIRED` ở API, `audit_logs` cùng giao dịch, tab Nhật ký quyết định ([15](15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md)).
 - [ ] Dashboard tổng quan toàn bộ sự kiện ở trang Sự kiện (`/api/stats/overview`, cache ngắn; xem [14](14-dashboard-tong-quan.md)).
 - [ ] Trang admin: quản lý sự kiện (danh sách, trang tạo/sửa riêng kèm cấu hình luật theo từng sự kiện, xuất bản, nhân bản, khoá, kết thúc sớm, **và các tab duyệt/giám sát/chặn/chốt giải theo từng sự kiện**; xem [12](12-quan-ly-su-kien.md)) + form luật, đội, hàng chờ duyệt, override, finalize, export CSV.
-- [ ] Cron: đối soát 3h, tự chuyển trạng thái sự kiện, dọn dữ liệu cũ *(retry webhook + chấm lại hằng đêm đã làm ở Sprint 2)*.
+- [ ] Cron: đối soát 3h, gỡ `user_blocks` hết hạn, dọn dữ liệu cũ *(retry webhook + chấm lại hằng đêm đã làm ở Sprint 2; chuyển trạng thái sự kiện tự động kéo sang Sprint 3)*.
 - [ ] Deauthorize chủ động từ app (`DELETE /api/me` + `POST /oauth/deauthorize`) *(xoá dữ liệu khi revoke từ phía Strava đã làm ở Sprint 2)*.
 - [ ] `/api/admin/health`.
 

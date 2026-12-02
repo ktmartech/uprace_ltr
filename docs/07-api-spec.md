@@ -27,40 +27,43 @@ Base: `https://race.tenclb.vn`. JSON. Xác thực bằng cookie `sid`. Lỗi: `{
 
 | Method | Path | Mô tả |
 |--------|------|-------|
-| GET | `/api/events` | Danh sách sự kiện + trạng thái + đã tham gia chưa. |
-| GET | `/api/stats/overview` | Số liệu tổng hợp toàn bộ sự kiện công khai cho dashboard ([14](14-dashboard-tong-quan.md)). Không có dữ liệu từng VĐV. |
-| GET | `/api/events/:slug` | Chi tiết + luật dạng đọc được + tổng km toàn giải. |
-| POST | `/api/events/:slug/join` | Body `{ team_id? }`. Tạo participant, kích hoạt chấm. |
-| POST | `/api/events/:slug/leave` | Trước khi giải bắt đầu. |
-| PUT | `/api/events/:slug/team` | Đổi đội (trước `team_lock_at`). |
-| GET | `/api/events/:slug/boards` | Các bảng thi đấu của sự kiện ([16](16-bang-thi-dau.md)). |
-| GET | `/api/events/:slug/leaderboard?board=<slug>&team=&q=` | BXH theo bảng (bảng đồng đội trả BXH đội). |
-| GET | `/api/events/:slug/leaderboard?type=individual&sex=M|F&team=&q=` | BXH cá nhân (tham số cũ, ánh xạ sang bảng tương ứng). |
-| GET | `/api/events/:slug/leaderboard?type=team&sort=total|avg` | BXH đội. |
-| GET | `/api/events/:slug/leaderboard?type=daily&date=YYYY-MM-DD` | BXH ngày. |
-| GET | `/api/events/:slug/teams/:id` | Thành viên đội + km. |
-| GET | `/api/events/:slug/me` | Tiến độ của tôi: km, ngày, mục tiêu, thứ hạng. |
-| GET | `/api/events/:slug/activities?athlete=&team=&status=&q=&cursor=` | Nhật ký hoạt động của cả CLB, chiếu theo `activity_log.visibility` và vai trò ([13](13-chi-tiet-hoat-dong-va-nhat-ky.md)). |
-| GET | `/api/activities/:id` | Chi tiết hoạt động, chiếu theo người xem (`tier = admin|owner|member`). |
-| GET | `/api/activities/:id/streams` | Bản đồ + HR/độ cao theo km, lấy trực tiếp từ Strava, chỉ chủ/admin (admin xem thì ghi audit). |
-| GET | `/api/events/:slug/me/activities` | Hoạt động của tôi + trạng thái + lý do + link "View on Strava". |
-| POST | `/api/me/appeals` | `{ block_id, message }` — kháng nghị bản ghi chặn của chính mình (1 kháng nghị mở/bản ghi). |
-| POST | `/api/me/resync` | Đồng bộ lại 7 ngày gần nhất (giới hạn 1 lần/10 phút). |
-| GET (WS) | `/api/events/:slug/live` | WebSocket, chuyển tiếp sang DO `LeaderboardRoom`. |
+| GET | `/api/events` | Danh sách sự kiện công khai (`eventsListResponseSchema`: `events[]` theo `eventSummarySchema`, kèm `joined`, `my_team_id`, `participant_count`). |
+| GET | `/api/stats/overview` | Số liệu tổng hợp toàn bộ sự kiện công khai cho dashboard ([14](14-dashboard-tong-quan.md)). Không có dữ liệu từng VĐV. *(Sprint 4)* |
+| GET | `/api/events/:slug` | Chi tiết sự kiện (`eventDetailSchema`: `teams[]`, `rules_readable`, `rules_summary[]`, `total_km_event`, `valid_activities_count`, `leaderboard_visibility`). **Không bao giờ** trả `rules_json`, `blocked_at`, `blocked_by`, `blocked_reason`, `ended_early_by`. |
+| POST | `/api/events/:slug/join` | Body `{ team_id? }` (`joinEventSchema`). Tạo participant, kích hoạt backfill + chấm (`403 BLOCKED`, `409 ALREADY_JOINED`, `409 EVENT_NOT_JOINABLE`, `409 TEAM_LOCKED`). |
+| POST | `/api/events/:slug/leave` | Rời sự kiện trước `start_at` (`409 LEAVE_NOT_ALLOWED` nếu đã bắt đầu). |
+| PUT | `/api/events/:slug/team` | Body `{ team_id }` (`changeTeamSchema`). Đổi đội trước `team_lock_at` (`409 TEAM_LOCKED`, `403 BLOCKED`). |
+| GET | `/api/events/:slug/boards` | Các bảng thi đấu của sự kiện ([16](16-bang-thi-dau.md)). *(Sprint 4)* |
+| GET | `/api/events/:slug/leaderboard?board=<slug>&team=&q=` | BXH theo bảng (bảng đồng đội trả BXH đội). *(Sprint 4)* |
+| GET | `/api/events/:slug/leaderboard?type=individual&sex=M|F&team=&q=` | BXH cá nhân (`leaderboardResponseSchema`, đọc snapshot DO `/snapshot`, fallback D1; `q` ≤ 40 ký tự). |
+| GET | `/api/events/:slug/leaderboard?type=team&sort=total|avg` | BXH đội (`teamRowSchema`). |
+| GET | `/api/events/:slug/leaderboard?type=daily&date=YYYY-MM-DD` | BXH ngày (`dailyRowSchema`). |
+| GET | `/api/events/:slug/teams/:id` | Chi tiết đội + danh sách thành viên chỉ gồm trường công khai (`teamDetailResponseSchema`). |
+| GET | `/api/events/:slug/me` | Tiến độ của tôi (`myProgressSchema`): `joined: false` hoặc đầy đủ km, ngày, mục tiêu theo giới tính, hạng, `finished`, `blocked`, `backfill_status` và **`daily: [{ date, points_km }]` 14 ngày gần nhất** ([19 §8 ý 15](19-roadmap-buoc-3-bxh-va-real-time.md)). |
+| GET | `/api/events/:slug/activities?athlete=&team=&status=&q=&cursor=` | Nhật ký hoạt động của cả CLB, chiếu theo `activity_log.visibility` và vai trò ([13](13-chi-tiet-hoat-dong-va-nhat-ky.md)). *(Sprint 4)* |
+| GET | `/api/activities/:id` | Chi tiết hoạt động, chiếu theo người xem (`tier = admin|owner|member`). *(Sprint 4)* |
+| GET | `/api/activities/:id/streams` | Bản đồ + HR/độ cao theo km, lấy trực tiếp từ Strava, chỉ chủ/admin (admin xem thì ghi audit). *(Sprint 4)* |
+| GET | `/api/events/:slug/me/activities?cursor=&limit=` | Hoạt động của tôi (`myActivitiesResponseSchema`, tier `owner`: `reasons[]` kèm nhãn tiếng Việt, `override_reason`, `strava_url`; loại trừ `risk_score`, `polyline_hash`, `stream_hash`, `metrics_json`, `gear_id`). Rate limit **60 req/phút/user** qua D1 `rate_limits(user_id, bucket, count)` ([19 §8 ý 10](19-roadmap-buoc-3-bxh-va-real-time.md)). |
+| POST | `/api/me/appeals` | `{ block_id, message }` — kháng nghị bản ghi chặn của chính mình (1 kháng nghị mở/bản ghi). *(Sprint 4)* |
+| POST | `/api/me/resync` | Đồng bộ lại 7 ngày gần nhất (giới hạn 1 lần/10 phút). *(Sprint 4)* |
+| GET (WS) | `/api/events/:slug/live` | WebSocket, kiểm tra `Origin = APP_URL`, session và consent trước khi chuyển tiếp sang DO `LeaderboardRoom`. |
 
-**Mẫu BXH cá nhân:**
+**Mẫu BXH cá nhân (`individualLeaderboardResponseSchema` trong `shared/leaderboard.ts`):**
 
 ```json
 {
   "event": "thang-12-2026",
+  "type": "individual",
   "version": 1842,
   "updated_at": 1796025600,
+  "visibility": "members",
+  "total_km_event": 3420.5,
   "rows": [
     { "rank": 1, "user_id": 12, "display_name": "Nguyễn A", "avatar_url": "...",
-      "team": "Đội Sáng", "points_km": 182.4, "total_km": 151.2,
+      "team_id": 1, "team": "Đội Sáng", "points_km": 182.4, "total_km": 151.2,
       "valid_days": 18, "finished": true, "status": "ok" },
     { "rank": null, "user_id": 40, "display_name": "Trần B", "avatar_url": "...",
-      "team": "Đội Tối", "points_km": null, "total_km": null,
+      "team_id": 2, "team": "Đội Tối", "points_km": null, "total_km": null,
       "valid_days": null, "finished": false,
       "status": "blocked", "block_public_reason": "Vi phạm thể lệ giải" }
   ]
@@ -68,25 +71,25 @@ Base: `https://race.tenclb.vn`. JSON. Xác thực bằng cookie `sid`. Lỗi: `{
 ```
 
 - Dòng `status: "blocked"` luôn nằm cuối, `rank` và số liệu là `null`. Nếu `suspicion.public_display = "hidden"` thì không trả dòng này.
-- Không bao giờ trả `score`, `level`, `reasons`, `reason_internal` ở API công khai.
-- `GET /api/me` thêm `blocks: [{ id, event_id|null, reason_public, expires_at, appeal_status|null }]` của chính người dùng; thao tác `join`/`team` trả `403 BLOCKED` khi đang bị chặn.
+- Khi `rules_json.leaderboard.visibility = "self_only"`, thành viên thường chỉ nhận dòng của chính mình và `total_km_event`; admin vẫn thấy đầy đủ ([19 §8 ý 1](19-roadmap-buoc-3-bxh-va-real-time.md)).
+- Không bao giờ trả `sex`, `score`, `risk_score`, `level`, `reasons`, `reason_internal`, `strava_athlete_id`, `start_time` ở API BXH/đội công khai (`shared/leaderboard.ts` `.strict()`).
+- Thao tác `join`/`team` trả `403 BLOCKED` khi đang bị chặn (`GET /api/events/:slug/me` trả banner `blocked: { reason_public, expires_at }`); `GET /api/me` mở rộng `blocks[]` ở Sprint 4.
 
 Không trả về: tên hoạt động, bản đồ, nhịp tim, thời gian cụ thể của người khác.
 
-## 4. WebSocket messages
+## 4. WebSocket messages (`shared/leaderboard.ts`)
 
-Server → client:
+Server → client (`wsServerMessageSchema`):
 
 ```json
 { "type": "hello", "version": 1842 }
-{ "type": "leaderboard", "board": "individual", "version": 1843, "rows": [ ... ] }
-{ "type": "team_leaderboard", "version": 1843, "rows": [ ... ] }
-{ "type": "ticker", "text": "Nguyễn A vừa hoàn thành 10,2 km", "at": 1796025700 }
+{ "type": "leaderboard", "board": "individual", "version": 1843, "updated_at": 1796025700, "rows": [ ... ] }
+{ "type": "team_leaderboard", "version": 1843, "updated_at": 1796025700, "rows": [ ... ] }
 ```
 
-Client → server: `{ "type": "ping" }` (DO dùng `setWebSocketAutoResponse` để trả `pong` không đánh thức object).
+Client → server (`wsClientMessageSchema`): `{ "type": "ping" }` (DO dùng `setWebSocketAutoResponse` để trả `{"type":"pong"}` không đánh thức object).
 
-> `ticker` chỉ bật nếu Strava chấp thuận hiển thị (xem [05 §7](05-tich-hop-strava.md#7-tuân-thủ-điều-khoản-strava--quan-trọng)).
+> `ticker` (`{ "type": "ticker", "text": "...", "at": ... }`) **tắt trong Sprint 3** ([19 §8 ý 7](19-roadmap-buoc-3-bxh-va-real-time.md)), chỉ bật ở giai đoạn sau nếu Strava chấp thuận hiển thị bằng văn bản (xem [05 §7](05-tich-hop-strava.md#7-tuân-thủ-điều-khoản-strava--quan-trọng)).
 
 ## 5. Admin (`role = admin`)
 

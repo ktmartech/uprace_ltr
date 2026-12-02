@@ -15,6 +15,13 @@ export const ERROR_CODES = [
 	"OAUTH_STATE_INVALID",
 	// T1.9 — route chừa sẵn cho sprint sau
 	"NOT_IMPLEMENTED",
+	// T3.1 — sự kiện, tham gia/đội & consent (Sprint 3)
+	"CONSENT_REQUIRED",
+	"BLOCKED",
+	"TEAM_LOCKED",
+	"EVENT_NOT_JOINABLE",
+	"ALREADY_JOINED",
+	"LEAVE_NOT_ALLOWED",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

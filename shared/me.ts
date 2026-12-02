@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isoDateSchema } from "./primitives.ts";
 
 export const DISPLAY_NAME_MIN = 2;
 export const DISPLAY_NAME_MAX = 40;
@@ -81,3 +82,149 @@ export const CONSENT_COPY_VI = {
 	],
 	note: "Hoạt động riêng tư (Only me) vẫn được tính điểm nhưng người khác chỉ thấy “Hoạt động riêng tư”. Bạn có thể ngắt kết nối Strava bất cứ lúc nào. Khi bạn ngắt kết nối Strava, toàn bộ dữ liệu Strava của bạn (hoạt động, tên, ảnh, giới tính) bị xoá; kết quả chính thức của các giải đã chốt được giữ ở dạng ẩn danh (“VĐV đã rời”) và hồ sơ chặn (nếu có) được lưu theo điều lệ CLB.",
 } as const;
+
+// ───────────── Sprint 3: Tiến độ & Hoạt động của tôi (T3.1, T3.6, T3.10) ─────────────
+
+export const dailyProgressPointSchema = z
+	.object({
+		date: isoDateSchema,
+		points_km: z.number().nonnegative(),
+	})
+	.strict();
+export type DailyProgressPoint = z.infer<typeof dailyProgressPointSchema>;
+
+export const myEventBlockBannerSchema = z
+	.object({
+		reason_public: z.string().nullable(),
+		expires_at: z.number().int().nullable(),
+	})
+	.strict();
+export type MyEventBlockBanner = z.infer<typeof myEventBlockBannerSchema>;
+
+export const backfillStatusSchema = z.enum([
+	"pending",
+	"running",
+	"done",
+	"failed",
+]);
+export type BackfillStatus = z.infer<typeof backfillStatusSchema>;
+
+export const myProgressNotJoinedSchema = z
+	.object({
+		joined: z.literal(false),
+		blocked: myEventBlockBannerSchema.nullable(),
+	})
+	.strict();
+export type MyProgressNotJoined = z.infer<typeof myProgressNotJoinedSchema>;
+
+export const myProgressJoinedSchema = z
+	.object({
+		joined: z.literal(true),
+		team_id: z.number().int().positive().nullable(),
+		team_name: z.string().nullable(),
+		points_km: z.number().nonnegative(),
+		total_km: z.number().nonnegative(),
+		valid_days: z.number().int().nonnegative(),
+		valid_activities: z.number().int().nonnegative(),
+		review_activities: z.number().int().nonnegative(),
+		target_km: z.number().nonnegative(),
+		target_days: z.number().int().nonnegative(),
+		km_basis: z.enum(["total_km", "points_km"]),
+		rank: z.number().int().positive().nullable(),
+		finished: z.boolean(),
+		blocked: myEventBlockBannerSchema.nullable(),
+		backfill_status: backfillStatusSchema.nullable(),
+		daily: z.array(dailyProgressPointSchema),
+	})
+	.strict();
+export type MyProgressJoined = z.infer<typeof myProgressJoinedSchema>;
+
+export const myProgressSchema = z.discriminatedUnion("joined", [
+	myProgressNotJoinedSchema,
+	myProgressJoinedSchema,
+]);
+export type MyProgress = z.infer<typeof myProgressSchema>;
+
+export const myActivityStatusSchema = z.enum([
+	"valid",
+	"rejected",
+	"review",
+	"duplicate",
+]);
+export type MyActivityStatus = z.infer<typeof myActivityStatusSchema>;
+
+export const myActivityReasonKindSchema = z.enum([
+	"reject",
+	"review",
+	"duplicate",
+	"info",
+]);
+export type MyActivityReasonKind = z.infer<typeof myActivityReasonKindSchema>;
+
+export const myActivityReasonSchema = z
+	.object({
+		code: z.string().min(1),
+		kind: myActivityReasonKindSchema,
+		label: z.string().min(1),
+	})
+	.strict();
+export type MyActivityReason = z.infer<typeof myActivityReasonSchema>;
+
+export const stravaActivityUrlSchema = z
+	.url({ protocol: /^https$/, hostname: /^www\.strava\.com$/ })
+	.regex(
+		/^https:\/\/www\.strava\.com\/activities\/[1-9]\d*$/,
+		"strava_url must match https://www.strava.com/activities/{id}",
+	);
+
+/**
+ * Dòng hoạt động của chính người xem (`GET /api/events/:slug/me/activities`, tier `owner`, `docs/13 §3`).
+ * `.strict()` chặn tuyệt đối dữ liệu chỉ dành cho admin: `risk_score`, `polyline_hash`,
+ * `stream_hash`, `metrics_json`, `gear_id` (BR-26, BR-27).
+ */
+export const myActivityRowSchema = z
+	.object({
+		id: z.number().int().positive(),
+		sport_type: z.string().min(1),
+		start_time: z.number().int(),
+		local_date: isoDateSchema,
+		distance_km: z.number().nonnegative(),
+		counted_km: z.number().nonnegative().optional(),
+		moving_time_s: z.number().int().nonnegative(),
+		pace_s_per_km: z.number().nonnegative().nullable(),
+		device_name: z.string().nullable(),
+		is_private: z.boolean(),
+		auto_status: myActivityStatusSchema,
+		final_status: myActivityStatusSchema,
+		reasons: z.array(myActivityReasonSchema),
+		override_reason: z.string().nullable(),
+		points_km: z.number().nonnegative(),
+		multiplier: z.number().positive(),
+		strava_url: stravaActivityUrlSchema,
+	})
+	.strict();
+export type MyActivityRow = z.infer<typeof myActivityRowSchema>;
+
+const emptyQueryToUndefined = (v: unknown) => (v === "" ? undefined : v);
+
+export const myActivitiesQuerySchema = z
+	.object({
+		cursor: z.preprocess(
+			emptyQueryToUndefined,
+			z.string().min(1).max(64).optional(),
+		),
+		limit: z.preprocess(
+			emptyQueryToUndefined,
+			z.coerce.number().int().min(1).max(50).default(20),
+		),
+	})
+	.strict();
+export type MyActivitiesQuery = z.infer<typeof myActivitiesQuerySchema>;
+
+export const myActivitiesResponseSchema = z
+	.object({
+		items: z.array(myActivityRowSchema),
+		next_cursor: z.string().nullable(),
+	})
+	.strict();
+export type MyActivitiesResponse = z.infer<typeof myActivitiesResponseSchema>;

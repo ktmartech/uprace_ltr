@@ -377,24 +377,24 @@ Nguồn sự thật giao diện: hàm `render…` trong `mockup/app.js` (số d�
 | Thu thập hàng loạt BXH/hoạt động | Thấp | Đăng nhập + consent; rate limit 60 req/phút trên endpoint hoạt động; không có CSV cho member |
 | Dữ liệu `revoked`/bị chặn hiển thị sai | Thấp | Test riêng ở T3.5; một hàm build snapshot dùng chung cho DO và fallback |
 
-## 8. Quyết định cần chốt (đề xuất — chờ xác nhận trước khi code)
+## 8. Quyết định cần chốt (đã chốt — Phương án A, 2026-12-02)
 
-1. **Hiển thị BXH khi chưa có phản hồi Strava — đề xuất:** làm đủ BXH như [07 §3](07-api-spec.md) nhưng thêm cờ `rules_json.leaderboard.visibility = "members" | "self_only"` (mặc định `"members"`). `"self_only"`: member chỉ thấy hạng + số liệu của mình và tổng toàn giải; admin vẫn thấy đủ. Strava trả lời "không" → đổi cờ trên prod, không viết lại API. Ghi ở [05 §7](05-tich-hop-strava.md), [06 §2](06-rule-engine.md).
-2. **Bảng thi đấu `event_boards` — đề xuất:** để Sprint 4 (cùng màn hình admin tạo/sửa bảng). Sprint 3 dùng `type = individual | team | daily` + `sex`; tham số `board=` thêm ở Sprint 4 và ánh xạ ngược như [16 §6](16-bang-thi-dau.md).
-3. **Nguồn dữ liệu cho `GET leaderboard` — đề xuất:** đọc snapshot từ DO (`/snapshot`), không đọc D1 mỗi request (rule 02 §Quota); DO lỗi → fallback D1. Lọc `sex`/`team`/`q` trên snapshot trong Worker.
-4. **Debounce — đề xuất:** `ctx.storage.setAlarm(now + 2000)` thay cho `setTimeout` (hibernation xoá timer). Ghi ở [03 §3](03-kien-truc-ky-thuat.md).
-5. **BXH ngày — đề xuất:** tính trực tiếp từ `activity_results` (không thêm bảng tổng hợp); thêm `idx_results_event_date` nếu `EXPLAIN` cho thấy quét bảng.
-6. **Kéo sớm chuyển trạng thái sự kiện từ Sprint 4 — đề xuất:** cron `*/5` cập nhật `upcoming → running` tại `start_at`, `running → grace` tại `end_at`, `grace → awaiting_finalize` tại `end_at + grace_hours`; **không bao giờ** tự sang `finalized` (BR-15) và không đụng `draft`/sự kiện khoá. 1 câu `UPDATE` mỗi chuyển, 0 call Strava. Ghi ở [03 §2.3](03-kien-truc-ky-thuat.md), [08 §5](08-ke-hoach-trien-khai.md).
-7. **`ticker` — đề xuất:** tắt trong Sprint 3 (cần Strava chấp thuận hiển thị hoạt động của người khác).
-8. **Backfill khi tham gia qua API — đề xuất:** `enqueueUserBackfill` + `waitUntil(runUserBackfill)` như callback đăng nhập; quota dư thì cron `*/5` chạy tiếp (đã có).
-9. **Bằng chứng tự động cho "Done" — đề xuất:** test tích hợp 2 WebSocket trong `vitest-pool-workers` là bằng chứng bắt buộc trong CI; Playwright 2 context là bổ sung (chạy tay nếu CI chưa có trình duyệt); E2E prod với Strava thật là nghiệm thu cuối.
-10. **Rate limit endpoint hoạt động — đề xuất:** đếm theo cửa sổ 1 phút trong D1 (`rate_limits(user_id, bucket, count)`) hoặc trong DO `StravaGate`/riêng; chọn D1 nếu tải < 1.000 req/ngày để không thêm DO. Chốt khi làm T3.10.
+1. **Hiển thị BXH khi chưa có phản hồi Strava — đã chốt:** làm đủ BXH như [07 §3](07-api-spec.md) nhưng thêm cờ `rules_json.leaderboard.visibility = "members" | "self_only"` (mặc định `"members"`). `"self_only"`: member chỉ thấy hạng + số liệu của mình và tổng toàn giải; admin vẫn thấy đủ. Strava trả lời "không" → đổi cờ trên prod, không viết lại API. Ghi ở [05 §7](05-tich-hop-strava.md), [06 §2](06-rule-engine.md).
+2. **Bảng thi đấu `event_boards` — đã chốt:** để Sprint 4 (cùng màn hình admin tạo/sửa bảng). Sprint 3 dùng `type = individual | team | daily` + `sex`; tham số `board=` thêm ở Sprint 4 và ánh xạ ngược như [16 §6](16-bang-thi-dau.md).
+3. **Nguồn dữ liệu cho `GET leaderboard` — đã chốt:** đọc snapshot từ DO (`/snapshot`), không đọc D1 mỗi request (rule 02 §Quota); DO lỗi → fallback D1. Lọc `sex`/`team`/`q` trên snapshot trong Worker.
+4. **Debounce — đã chốt:** `ctx.storage.setAlarm(now + 2000)` thay cho `setTimeout` (hibernation xoá timer). Ghi ở [03 §3](03-kien-truc-ky-thuat.md).
+5. **BXH ngày — đã chốt:** tính trực tiếp từ `activity_results` (không thêm bảng tổng hợp); thêm `idx_results_event_date` nếu `EXPLAIN` cho thấy quét bảng.
+6. **Kéo sớm chuyển trạng thái sự kiện từ Sprint 4 — đã chốt:** cron `*/5` cập nhật `upcoming → running` tại `start_at`, `running → grace` tại `end_at`, `grace → awaiting_finalize` tại `end_at + grace_hours`; **không bao giờ** tự sang `finalized` (BR-15) và không đụng `draft`/sự kiện khoá. 1 câu `UPDATE` mỗi chuyển, 0 call Strava. Ghi ở [03 §2.3](03-kien-truc-ky-thuat.md), [08 §5](08-ke-hoach-trien-khai.md).
+7. **`ticker` — đã chốt:** tắt trong Sprint 3 (cần Strava chấp thuận hiển thị hoạt động của người khác).
+8. **Backfill khi tham gia qua API — đã chốt:** `enqueueUserBackfill` + `waitUntil(runUserBackfill)` như callback đăng nhập; quota dư thì cron `*/5` chạy tiếp (đã có).
+9. **Bằng chứng tự động cho "Done" — đã chốt:** test tích hợp 2 WebSocket trong `vitest-pool-workers` là bằng chứng bắt buộc trong CI; Playwright 2 context là bổ sung (chạy tay nếu CI chưa có trình duyệt); E2E prod với Strava thật là nghiệm thu cuối.
+10. **Rate limit endpoint hoạt động — đã chốt:** dùng bảng D1 `rate_limits(user_id, bucket, count)` đếm theo cửa sổ 1 phút với giới hạn **60 req/phút/user** (tải nội bộ < 1.000 req/ngày nên không tạo thêm DO).
 11. **Ẩn VĐV `revoked` — đã chốt ở [18 §8 ý 14](18-roadmap-buoc-2-du-lieu-va-luat.md):** áp dụng trong T3.5.
-12. **Font số — đề xuất:** dùng Inter `tabular-nums` thay `JetBrains Mono` của mockup (tiết kiệm 1 font tải thêm, giữ ngân sách bundle/LCP); không dùng Google Fonts (self-host, rule 11).
-13. **Dark mode — đề xuất:** mockup chỉ có giao diện sáng; rule 11 yêu cầu dark mode → suy bộ token tối từ cùng thang (nền `slate-900/950`, chữ `slate-100…400`, giữ `brand`, `ok/warn/danger` đổi sang bản nền tối) và duyệt bằng ảnh chụp; nếu không kịp, Sprint 3 chỉ giao diện sáng và ghi rõ trong §10.
-14. **Phần mockup không làm ở Sprint 3 — đề xuất:** ẩn hẳn (không hiện nút giả/disabled) menu "Nhật ký hoạt động", "Quản lý sự kiện", nút "Chia sẻ", "Đồng bộ lại 7 ngày", "Gửi kháng nghị", dashboard CLB; `sim-bar` của mockup không bao giờ dựng.
-15. **Biểu đồ 14 ngày ở tab Tiến độ — đề xuất:** `GET /api/events/:slug/me` trả thêm `daily: [{ date, points_km }]` 14 ngày gần nhất (đọc `activity_results` của chính mình, theo `local_date`); vẽ bằng cột CSS như mockup, không thêm recharts vào chunk này.
-16. **Trang chủ — đề xuất:** khách → trang "Connect with Strava" hiện có (đổi sang token mới); đã đăng nhập → chuyển thẳng `/events` như mockup.
+12. **Font số — đã chốt:** dùng Inter `tabular-nums` thay `JetBrains Mono` của mockup (tiết kiệm 1 font tải thêm, giữ ngân sách bundle/LCP); không dùng Google Fonts (self-host, rule 11).
+13. **Dark mode — đã chốt:** cài đặt bộ token tối ngay trong Sprint 3 từ cùng thang màu (nền `slate-900/950`, chữ `slate-100…400`, giữ `brand`, `ok/warn/danger` đổi sang bản nền tối theo `prefers-color-scheme: dark`) và kiểm tra bằng ảnh chụp.
+14. **Phần mockup không làm ở Sprint 3 — đã chốt:** ẩn hẳn (không hiện nút giả/disabled) menu "Nhật ký hoạt động", "Quản lý sự kiện", nút "Chia sẻ", "Đồng bộ lại 7 ngày", "Gửi kháng nghị", dashboard CLB; `sim-bar` của mockup không bao giờ dựng.
+15. **Biểu đồ 14 ngày ở tab Tiến độ — đã chốt:** `GET /api/events/:slug/me` trả thêm `daily: [{ date, points_km }]` 14 ngày gần nhất (đọc `activity_results` của chính mình, theo `local_date`); vẽ bằng cột CSS như mockup, không thêm recharts vào chunk này.
+16. **Trang chủ — đã chốt:** khách → trang "Connect with Strava" hiện có (đổi sang token mới); đã đăng nhập → chuyển thẳng `/events` như mockup.
 
 ## 9. Bàn giao sang Sprint 4
 
