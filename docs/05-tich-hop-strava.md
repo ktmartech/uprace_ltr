@@ -162,6 +162,27 @@ Và bài hỗ trợ của Strava (11/2024): app bên thứ ba **chỉ được h
 4. **Nhật ký hoạt động công khai trong CLB** ([13](13-chi-tiet-hoat-dong-va-nhat-ky.md)) nhạy cảm hơn BXH: hỏi riêng trong hồ sơ app review; mặc định `activity_log.visibility = summary`, tắt (`off`) nếu Strava từ chối.
 5. Kiểm tra lại toàn văn https://www.strava.com/legal/api_policy và https://www.strava.com/api-agreement về: thời hạn xoá dữ liệu sau khi revoke, giới hạn lưu đệm (cache) dữ liệu, yêu cầu hiển thị "Powered by Strava" và link "View on Strava".
 
+### 7.1 Email gửi Strava (T3.0) — nháp, chưa gửi
+
+**Gửi tới:** developers@strava.com · **Tiêu đề:** API question: private club leaderboard (~100 members, consent-based) — Agreement §2.3 / Policy §6.1
+
+> Hello Strava Developer Team,
+>
+> We run a closed running club of about 100 members and are building a small web app (Strava app ID 302438) that shows a club leaderboard. We would like to confirm our use case is compliant before wider rollout.
+>
+> - Access: members must log in with Strava OAuth and give explicit in-app consent to take part in the leaderboard. The consent screen states what other members can see and what happens on disconnect. The app is not public and is not indexed.
+> - What other members see: aggregate figures only (total km, number of active days, rank, team totals). Maps, activity names, photos, heart rate, start times and locations are never shown to other members; this is enforced server-side.
+> - Own data: a member sees their own activities in full; admins review flagged activities for fair play.
+> - Data lifecycle: on revoke or account deletion we delete tokens, activities and per-activity results, and anonymise the user record.
+> - We do not use Strava data for AI/ML training, resale, or any purpose other than this club competition.
+>
+> Questions: (1) Is displaying these aggregate figures to other consenting members of a private club permitted under API Agreement §2.3 and API Policy §6.1? (2) If not, which restrictions do you require (for example, showing each member only their own rank)? (3) Can our app's athlete capacity be raised to 10 for now, and later to cover ~100 members?
+>
+> Thank you,
+> [Tên người gửi], [Tên CLB]
+
+**Phản hồi từ Strava:** _(dán ngày + nội dung khi nhận được)_
+
 ## Nguồn
 
 - https://developers.strava.com/docs/rate-limits/
