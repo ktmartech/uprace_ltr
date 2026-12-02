@@ -14,6 +14,10 @@ import { prepareSoftDelete, prepareUpsertActivity } from "../activities/repo";
 import type { UserStatus } from "../auth/session";
 import type { Env } from "../env";
 import { evaluateUserAllEvents } from "../scoring/evaluate-user";
+import {
+	changedEventIdsFromEvaluation,
+	notifyLeaderboard,
+} from "../services/notify-leaderboard";
 import type { ActivitySource } from "../sources/activity-source";
 import { toSafeWebhookErrorCode } from "../webhooks/process";
 import { DEFAULT_PER_PAGE, StravaActivitySource } from "./activity-source";
@@ -61,6 +65,8 @@ export interface BackfillOptions {
 	readonly maxStravaCalls?: number;
 	/** Callback kiểm tra vượt ngân sách thời gian của cron. */
 	readonly shouldStop?: () => boolean;
+	/** Sink ghi log JSON (dùng cho thông báo lỗi DO). */
+	readonly logSink?: (line: string) => void;
 }
 
 export interface ResumeBackfillsOptions extends BackfillOptions {
@@ -361,10 +367,19 @@ export async function runUserBackfill(
 	}));
 
 	const minStartAt = Math.min(...events.map((e) => e.startAt));
+	const evaluateAndNotifyUser = async (): Promise<void> => {
+		const evalRes = await evaluateUserAllEvents(db, userId, now);
+		await notifyLeaderboard(
+			env,
+			changedEventIdsFromEvaluation(evalRes),
+			[userId],
+			{ logSink: options.logSink },
+		);
+	};
 
 	// Chỉ tham gia sự kiện upcoming chưa tới giờ mở màn → không có hoạt động quá khứ để lấy từ Strava
 	if (minStartAt > now) {
-		await evaluateUserAllEvents(db, userId, now);
+		await evaluateAndNotifyUser();
 		await saveBackfillProgress(db, {
 			userId,
 			afterTs: minStartAt,
@@ -428,7 +443,7 @@ export async function runUserBackfill(
 		while (nextPage >= 1) {
 			if (stravaCalls >= maxStravaCalls || options.shouldStop?.() === true) {
 				if (mutatedActivities) {
-					await evaluateUserAllEvents(db, userId, now);
+					await evaluateAndNotifyUser();
 				}
 				await saveBackfillProgress(db, {
 					userId,
@@ -470,7 +485,7 @@ export async function runUserBackfill(
 					pendingDetailIds.length > 0
 				) {
 					if (mutatedActivities) {
-						await evaluateUserAllEvents(db, userId, now);
+						await evaluateAndNotifyUser();
 					}
 					await saveBackfillProgress(db, {
 						userId,
@@ -551,7 +566,7 @@ export async function runUserBackfill(
 				stravaCalls >= maxStravaCalls
 			) {
 				if (mutatedActivities) {
-					await evaluateUserAllEvents(db, userId, now);
+					await evaluateAndNotifyUser();
 				}
 				await saveBackfillProgress(db, {
 					userId,
@@ -580,7 +595,7 @@ export async function runUserBackfill(
 		while (pendingDetailIds.length > 0) {
 			if (stravaCalls >= maxStravaCalls || options.shouldStop?.() === true) {
 				if (mutatedActivities) {
-					await evaluateUserAllEvents(db, userId, now);
+					await evaluateAndNotifyUser();
 				}
 				await saveBackfillProgress(db, {
 					userId,
@@ -637,7 +652,7 @@ export async function runUserBackfill(
 				(isNearLimit(detailRes.rateLimit, nearLimitRatio) ||
 					stravaCalls >= maxStravaCalls)
 			) {
-				await evaluateUserAllEvents(db, userId, now);
+				await evaluateAndNotifyUser();
 				await saveBackfillProgress(db, {
 					userId,
 					afterTs,
@@ -661,8 +676,7 @@ export async function runUserBackfill(
 			}
 		}
 
-		// Hoàn tất toàn bộ trang tóm tắt + chi tiết → chấm lại toàn bộ sự kiện liên quan
-		await evaluateUserAllEvents(db, userId, now);
+		// Hoàn tất toàn bộ trang tóm tắt + chi tiết → chấm lại toàn bộ sự kiện liên quan & báo DO 1 lần
 		await saveBackfillProgress(db, {
 			userId,
 			afterTs,
@@ -673,6 +687,7 @@ export async function runUserBackfill(
 			lastError: null,
 			now,
 		});
+		await evaluateAndNotifyUser();
 
 		return {
 			userId,
@@ -686,7 +701,7 @@ export async function runUserBackfill(
 		};
 	} catch (err) {
 		if (mutatedActivities) {
-			await evaluateUserAllEvents(db, userId, now).catch(() => {});
+			await evaluateAndNotifyUser().catch(() => {});
 		}
 
 		if (

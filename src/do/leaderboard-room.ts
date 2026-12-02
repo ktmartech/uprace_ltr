@@ -370,6 +370,18 @@ export class LeaderboardRoom extends DurableObject<Env> {
 				}
 				return this.handleSnapshot(request, url);
 			}
+			case "/invalidate": {
+				if (request.method !== "POST") {
+					return Response.json(
+						createErrorBody("VALIDATION_ERROR", "Method not allowed"),
+						{ status: 405, headers: { Allow: "POST" } },
+					);
+				}
+				this.ctx.storage.sql.exec(
+					"UPDATE room_state SET snapshot_json = NULL WHERE id = 1",
+				);
+				return Response.json({ ok: true }, { status: 200 });
+			}
 			case "/ws": {
 				if (request.method !== "GET") {
 					return Response.json(

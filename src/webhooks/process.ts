@@ -21,6 +21,11 @@ import { prepareAnonymizeUser } from "../auth/anonymize";
 import type { UserStatus } from "../auth/session";
 import type { Env } from "../env";
 import { evaluateUserAllEvents } from "../scoring/evaluate-user";
+import {
+	changedEventIdsFromEvaluation,
+	notifyLeaderboard,
+	purgeRevokedFromLeaderboardRooms,
+} from "../services/notify-leaderboard";
 import type { ActivitySource } from "../sources/activity-source";
 import { StravaActivitySource } from "../strava/activity-source";
 import {
@@ -72,6 +77,8 @@ export interface ProcessWebhookOptions {
 	readonly stravaFetch?: typeof fetch;
 	/** Thời gian hiện tại (Unix giây UTC). */
 	readonly now?: () => number;
+	/** Sink ghi log JSON (dùng kiểm thử lỗi thông báo DO mà không làm bẩn stderr). */
+	readonly logSink?: (line: string) => void;
 }
 
 interface WebhookEventDbRow {
@@ -324,6 +331,10 @@ export async function processWebhookEvent(
 
 			await evaluateUserAllEvents(db, user.id, now);
 			await markWebhookStatus(db, webhookRow.id, "done");
+			// VĐV vừa chuyển sang `revoked`: báo mọi sự kiện liên quan (cả giải đang chạy & xoá cache giải đã chốt — Strava §7.4, docs/19 §8.11)
+			await purgeRevokedFromLeaderboardRooms(env, user.id, {
+				logSink: options.logSink,
+			});
 
 			return {
 				webhookEventId,
@@ -354,8 +365,14 @@ export async function processWebhookEvent(
 		// 3. activity/delete: không gọi Strava, xoá mềm (khoá theo user_id) → chấm lại
 		if (webhookRow.aspect_type === "delete") {
 			await prepareSoftDelete(db, webhookRow.object_id, now, user.id).run();
-			await evaluateUserAllEvents(db, user.id, now);
+			const evalRes = await evaluateUserAllEvents(db, user.id, now);
 			await markWebhookStatus(db, webhookRow.id, "done");
+			await notifyLeaderboard(
+				env,
+				changedEventIdsFromEvaluation(evalRes),
+				[user.id],
+				{ logSink: options.logSink },
+			);
 
 			return {
 				webhookEventId,
@@ -388,8 +405,14 @@ export async function processWebhookEvent(
 		// 4a. 404/403 từ Strava → coi như hoạt động đã xoá hoặc mất quyền truy cập → xoá mềm → chấm lại
 		if (activity === null) {
 			await prepareSoftDelete(db, webhookRow.object_id, now, user.id).run();
-			await evaluateUserAllEvents(db, user.id, now);
+			const evalRes = await evaluateUserAllEvents(db, user.id, now);
 			await markWebhookStatus(db, webhookRow.id, "done");
+			await notifyLeaderboard(
+				env,
+				changedEventIdsFromEvaluation(evalRes),
+				[user.id],
+				{ logSink: options.logSink },
+			);
 
 			return {
 				webhookEventId,
@@ -439,11 +462,18 @@ export async function processWebhookEvent(
 		);
 		if (!inAnyWindow) {
 			// Nếu trước đó hoạt động từng nằm trong giải rồi bị sửa giờ ra ngoài cửa sổ → xoá mềm + chấm lại
+			let movedOutEventIds: number[] = [];
 			if (existingSnapshot) {
 				await prepareSoftDelete(db, activity.row.id, now, user.id).run();
-				await evaluateUserAllEvents(db, user.id, now);
+				const evalRes = await evaluateUserAllEvents(db, user.id, now);
+				movedOutEventIds = changedEventIdsFromEvaluation(evalRes);
 			}
 			await markWebhookStatus(db, webhookRow.id, "ignored");
+			if (movedOutEventIds.length > 0) {
+				await notifyLeaderboard(env, movedOutEventIds, [user.id], {
+					logSink: options.logSink,
+				});
+			}
 			return {
 				webhookEventId,
 				outcome: "ignored_outside_event_window",
@@ -461,7 +491,7 @@ export async function processWebhookEvent(
 		]);
 
 		const evalSummary = await evaluateUserAllEvents(db, user.id, now);
-		await maybeEnrichActivityWithStreams({
+		const streamRes = await maybeEnrichActivityWithStreams({
 			env,
 			userId: user.id,
 			activityId: activity.row.id,
@@ -471,6 +501,16 @@ export async function processWebhookEvent(
 			now: nowFn,
 		});
 		await markWebhookStatus(db, webhookRow.id, "done");
+
+		const changedEventIds = [
+			...changedEventIdsFromEvaluation(evalSummary),
+			...(streamRes.evalSummary
+				? changedEventIdsFromEvaluation(streamRes.evalSummary)
+				: []),
+		];
+		await notifyLeaderboard(env, changedEventIds, [user.id], {
+			logSink: options.logSink,
+		});
 
 		return {
 			webhookEventId,

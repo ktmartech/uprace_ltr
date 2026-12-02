@@ -244,7 +244,16 @@ export function prepareUpsertUserEventStats(
 			   finished         = excluded.finished,
 			   blocked          = excluded.blocked,
 			   reached_at       = excluded.reached_at,
-			   updated_at       = excluded.updated_at`,
+			   updated_at       = excluded.updated_at
+			 -- Chỉ ghi khi số liệu tổng hợp thực sự đổi (tiết kiệm quota dòng ghi D1 & tránh đánh thức DO vô ích ở T3.8)
+			 WHERE user_event_stats.team_id          IS NOT excluded.team_id
+			    OR user_event_stats.total_km         IS NOT excluded.total_km
+			    OR user_event_stats.points_km        IS NOT excluded.points_km
+			    OR user_event_stats.valid_days       IS NOT excluded.valid_days
+			    OR user_event_stats.valid_activities IS NOT excluded.valid_activities
+			    OR user_event_stats.finished         IS NOT excluded.finished
+			    OR user_event_stats.blocked          IS NOT excluded.blocked
+			    OR user_event_stats.reached_at       IS NOT excluded.reached_at`,
 		)
 		.bind(
 			eventId,
