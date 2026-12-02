@@ -14,6 +14,10 @@ import {
 	handleNotFound,
 } from "./middleware/common";
 import { createEventsRoutes, type EventsRouteOptions } from "./routes/events";
+import {
+	createLeaderboardRoutes,
+	type LeaderboardRouteOptions,
+} from "./routes/leaderboard";
 import { createMeRoutes } from "./routes/me";
 import {
 	createMeActivitiesRoutes,
@@ -28,6 +32,7 @@ export interface AppOptions
 	extends AuthRouteOptions,
 		WebhookRouteOptions,
 		EventsRouteOptions,
+		LeaderboardRouteOptions,
 		MeActivitiesRouteOptions {
 	readonly requestLogSink?: (line: string) => void;
 }
@@ -64,8 +69,9 @@ export function createApp(options: AppOptions = {}) {
 	// 6. Hồ sơ người dùng & consent (T1.9)
 	instance.route("/api/me", createMeRoutes());
 
-	// 7. Sự kiện, tham gia/rời/đổi đội & hoạt động cá nhân (T3.3, T3.4, T3.10)
+	// 7. Sự kiện, BXH, đội, tiến độ & hoạt động cá nhân (T3.3–T3.6, T3.10)
 	instance.route("/api/events", createMeActivitiesRoutes(options));
+	instance.route("/api/events", createLeaderboardRoutes(options));
 	instance.route("/api/events", createEventsRoutes(options));
 
 	// 8. Strava Webhook — ngoài CSRF/session (T2.8)
