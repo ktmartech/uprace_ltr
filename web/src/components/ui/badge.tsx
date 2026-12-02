@@ -39,7 +39,7 @@ export function Badge({ className, variant, ...props }: BadgeProps) {
 }
 
 const statusPillVariants = cva(
-	"inline-flex items-center gap-1.5 whitespace-nowrap rounded-pill px-2.5 py-1 text-xs font-bold leading-tight [&_svg]:size-3.5 [&_svg]:shrink-0",
+	"inline-flex items-center gap-1.5 whitespace-nowrap rounded-pill px-2.5 py-1 text-xs font-bold leading-tight tabular-nums [&_svg]:size-3.5 [&_svg]:shrink-0",
 	{
 		variants: {
 			status: {
