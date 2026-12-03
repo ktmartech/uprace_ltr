@@ -10,6 +10,7 @@ import {
 	ExternalLink,
 	Flame,
 	Lock,
+	RotateCcw,
 	ShieldAlert,
 	X,
 	Zap,
@@ -18,7 +19,6 @@ import { type FormEvent, useEffect, useId, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import {
 	ActivitySegmentsCard,
-	IntensityZonesCard,
 	TelemetryAnalysisCard,
 } from "@/components/activities/ActivityTelemetrySection";
 import { RouteStreetMapCard } from "@/components/activities/RouteStreetMap";
@@ -143,40 +143,44 @@ function KpiStatCell({
 	);
 }
 
+type OverrideModalTarget = "valid" | "rejected" | "reset";
+
 function AdminOverrideDialog({
 	open,
 	onOpenChange,
+	onSuccessComplete,
 	eventId,
 	activityId,
-	eventSlug,
 	targetStatus,
 }: {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
+	onSuccessComplete?: () => void;
 	eventId: number;
 	activityId: number;
-	eventSlug: string | null;
-	targetStatus: "valid" | "rejected";
+	targetStatus: OverrideModalTarget;
 }) {
 	const reasonInputId = useId();
 	const queryClient = useQueryClient();
 	const [reason, setReason] = useState("");
 	const [attempted, setAttempted] = useState(false);
 
+	const apiStatus: "valid" | "rejected" | null =
+		targetStatus === "reset" ? null : targetStatus;
+
 	const mutation = useMutation({
 		mutationFn: async (trimmedReason: string) => {
 			const { overrideAdminActivity } = await import("@/lib/admin-api");
 			return overrideAdminActivity(eventId, activityId, {
-				status: targetStatus,
+				status: apiStatus,
 				reason: trimmedReason,
 			});
 		},
 		onSuccess: async () => {
 			await Promise.all([
-				queryClient.invalidateQueries({
-					queryKey: activityKeys.detail(activityId, eventSlug),
-				}),
+				queryClient.invalidateQueries({ queryKey: activityKeys.all }),
 				queryClient.invalidateQueries({ queryKey: eventKeys.all }),
+				queryClient.invalidateQueries({ queryKey: ["admin"] }),
 			]);
 			import("sonner")
 				.then(({ toast }) => {
@@ -184,13 +188,17 @@ function AdminOverrideDialog({
 						targetStatus === "valid"
 							? activitiesCopy.detail.adminCard.overrideDialog
 									.successApproveToast
-							: activitiesCopy.detail.adminCard.overrideDialog
-									.successRejectToast,
+							: targetStatus === "rejected"
+								? activitiesCopy.detail.adminCard.overrideDialog
+										.successRejectToast
+								: activitiesCopy.detail.adminCard.overrideDialog
+										.successResetToast,
 					);
 				})
 				.catch(() => {
 					// Bỏ qua nếu môi trường test không nạp toast UI.
 				});
+			onSuccessComplete?.();
 			onOpenChange(false);
 		},
 	});
@@ -224,7 +232,9 @@ function AdminOverrideDialog({
 					<DialogTitle>
 						{targetStatus === "valid"
 							? copyDialog.approveTitle
-							: copyDialog.rejectTitle}
+							: targetStatus === "rejected"
+								? copyDialog.rejectTitle
+								: copyDialog.resetTitle}
 					</DialogTitle>
 					<DialogDescription className="mt-1.5">
 						{copyDialog.description}
@@ -288,7 +298,9 @@ function AdminOverrideDialog({
 								? copyDialog.submitting
 								: targetStatus === "valid"
 									? copyDialog.confirmApprove
-									: copyDialog.confirmReject}
+									: targetStatus === "rejected"
+										? copyDialog.confirmReject
+										: copyDialog.confirmReset}
 						</Button>
 					</div>
 				</form>
@@ -297,18 +309,26 @@ function AdminOverrideDialog({
 	);
 }
 
-function AdminAntiCheatSection({
-	detail,
-	eventSlug,
-}: {
-	detail: ActivityAdminDetail;
-	eventSlug: string | null;
-}) {
-	const [overrideModalStatus, setOverrideModalStatus] = useState<
-		"valid" | "rejected" | null
-	>(null);
+function AdminAntiCheatSection({ detail }: { detail: ActivityAdminDetail }) {
+	const [overrideModalStatus, setOverrideModalStatus] =
+		useState<OverrideModalTarget | null>(null);
+	const [changeActionKey, setChangeActionKey] = useState<string | null>(null);
+
+	const overrideStatus = detail.result?.override_status ?? null;
+	const finalStatus = detail.result?.final_status ?? null;
+	const stateKey = `${detail.id}:${overrideStatus ?? "none"}:${finalStatus ?? "none"}`;
+	const showChangeActions = changeActionKey === stateKey;
 
 	const metricsEntries = detail.metrics ? Object.entries(detail.metrics) : [];
+
+	const canApprove =
+		overrideStatus === null
+			? finalStatus !== "valid"
+			: overrideStatus !== "valid";
+	const canReject =
+		overrideStatus === null
+			? finalStatus !== "rejected" && finalStatus !== "duplicate"
+			: overrideStatus !== "rejected";
 
 	return (
 		<section className="rounded-xl border border-border bg-surface p-5">
@@ -395,25 +415,77 @@ function AdminAntiCheatSection({
 			)}
 
 			{detail.event_id !== null && (
-				<div className="mt-4 flex flex-wrap gap-2 border-t border-border-subtle pt-3.5">
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={() => setOverrideModalStatus("valid")}
-						className="border-ok-border text-ok-text hover:bg-ok-bg"
-					>
-						<Check aria-hidden />
-						<span>{activitiesCopy.detail.adminCard.approveCta}</span>
-					</Button>
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={() => setOverrideModalStatus("rejected")}
-						className="border-danger-border text-danger-text hover:bg-danger-bg"
-					>
-						<X aria-hidden />
-						<span>{activitiesCopy.detail.adminCard.rejectCta}</span>
-					</Button>
+				<div className="mt-4 border-t border-border-subtle pt-3.5">
+					{overrideStatus !== null && !showChangeActions ? (
+						<div className="flex flex-wrap items-center justify-between gap-2">
+							<Badge variant={overrideStatus === "valid" ? "ok" : "danger"}>
+								{overrideStatus === "valid" ? (
+									<Check aria-hidden />
+								) : (
+									<X aria-hidden />
+								)}
+								<span>
+									{overrideStatus === "valid"
+										? activitiesCopy.detail.adminCard.approvedDecisionBadge
+										: activitiesCopy.detail.adminCard.rejectedDecisionBadge}
+								</span>
+							</Badge>
+
+							<button
+								type="button"
+								onClick={() => setChangeActionKey(stateKey)}
+								className="text-xs font-semibold text-brand-text hover:underline"
+							>
+								{activitiesCopy.detail.adminCard.changeDecisionCta}
+							</button>
+						</div>
+					) : (
+						<div className="flex flex-wrap items-center gap-2">
+							{canApprove && (
+								<Button
+									variant="outline"
+									size="sm"
+									onClick={() => setOverrideModalStatus("valid")}
+									className="border-ok-border text-ok-text hover:bg-ok-bg"
+								>
+									<Check aria-hidden />
+									<span>{activitiesCopy.detail.adminCard.approveCta}</span>
+								</Button>
+							)}
+							{canReject && (
+								<Button
+									variant="outline"
+									size="sm"
+									onClick={() => setOverrideModalStatus("rejected")}
+									className="border-danger-border text-danger-text hover:bg-danger-bg"
+								>
+									<X aria-hidden />
+									<span>{activitiesCopy.detail.adminCard.rejectCta}</span>
+								</Button>
+							)}
+							{overrideStatus !== null && (
+								<>
+									<Button
+										variant="outline"
+										size="sm"
+										onClick={() => setOverrideModalStatus("reset")}
+									>
+										<RotateCcw aria-hidden />
+										<span>
+											{activitiesCopy.detail.adminCard.resetOverrideCta}
+										</span>
+									</Button>
+									<button
+										type="button"
+										onClick={() => setChangeActionKey(null)}
+										className="ml-auto text-xs font-semibold text-ink-muted hover:text-ink"
+									>
+										{activitiesCopy.detail.adminCard.cancelChangeCta}
+									</button>
+								</>
+							)}
+						</div>
+					)}
 				</div>
 			)}
 
@@ -423,9 +495,9 @@ function AdminAntiCheatSection({
 					onOpenChange={(open) => {
 						if (!open) setOverrideModalStatus(null);
 					}}
+					onSuccessComplete={() => setChangeActionKey(null)}
 					eventId={detail.event_id}
 					activityId={detail.id}
-					eventSlug={eventSlug}
 					targetStatus={overrideModalStatus}
 				/>
 			)}
@@ -594,8 +666,6 @@ export function ActivityDetailPage() {
 	const samples = isPrivileged ? (streamsQuery.data?.samples ?? []) : [];
 	const track = isPrivileged ? (streamsQuery.data?.track ?? []) : [];
 	const kmMarkers = isPrivileged ? (streamsQuery.data?.km_markers ?? []) : [];
-	const hrZones = isPrivileged ? (streamsQuery.data?.hr_zones ?? []) : [];
-	const paceZones = isPrivileged ? (streamsQuery.data?.pace_zones ?? []) : [];
 
 	const elevValue = isPrivileged
 		? detail.elev_gain_m !== null
@@ -923,10 +993,6 @@ export function ActivityDetailPage() {
 						/>
 					)}
 
-					{isPrivileged && (
-						<IntensityZonesCard hrZones={hrZones} paceZones={paceZones} />
-					)}
-
 					<ActivitySegmentsCard
 						splits={splits}
 						laps={laps}
@@ -1050,12 +1116,7 @@ export function ActivityDetailPage() {
 					</section>
 
 					{/* Admin Anti-Cheat Card */}
-					{detail.tier === "admin" && (
-						<AdminAntiCheatSection
-							detail={detail}
-							eventSlug={effectiveEventSlug}
-						/>
-					)}
+					{detail.tier === "admin" && <AdminAntiCheatSection detail={detail} />}
 
 					{/* Processing Timeline (owner & admin) */}
 					{isPrivileged && (

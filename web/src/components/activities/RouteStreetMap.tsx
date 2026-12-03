@@ -8,8 +8,13 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Layers, LocateFixed, MapPin } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { formatKm } from "@/components/me/me-format";
 import { Button } from "@/components/ui/button";
-import { activitiesCopy } from "@/copy/activities";
+import {
+	activitiesCopy,
+	formatDurationHms,
+	formatPaceMmSs,
+} from "@/copy/activities";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -609,6 +614,38 @@ export function RouteStreetMapCard({
 						data-testid="activity-street-map"
 						className="h-80 w-full sm:h-96"
 					/>
+					{activeSample && (
+						<div className="pointer-events-none absolute top-3 right-3 z-[400] inline-flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface/95 px-2.5 py-1.5 text-xs font-semibold text-ink shadow-sm backdrop-blur-xs tabular-nums">
+							<span>{formatKm(activeSample.d / 1000)} km</span>
+							<span aria-hidden className="text-ink-faint">
+								·
+							</span>
+							<span className="text-ink-muted">
+								{formatDurationHms(activeSample.t)}
+							</span>
+							{activeSample.pace_s_per_km !== null &&
+								activeSample.pace_s_per_km > 0 && (
+									<>
+										<span aria-hidden className="text-ink-faint">
+											·
+										</span>
+										<span className="font-bold text-strava">
+											{formatPaceMmSs(activeSample.pace_s_per_km)}/km
+										</span>
+									</>
+								)}
+							{activeSample.hr !== null && (
+								<>
+									<span aria-hidden className="text-ink-faint">
+										·
+									</span>
+									<span className="font-bold text-danger-text">
+										{Math.round(activeSample.hr)} bpm
+									</span>
+								</>
+							)}
+						</div>
+					)}
 					{colorMode !== "solid" && (
 						<div className="pointer-events-none absolute bottom-6 left-3 z-[400] inline-flex items-center gap-2 rounded-md border border-border bg-surface/95 px-2.5 py-1 text-[11px] font-semibold text-ink shadow-xs">
 							<span className="inline-flex items-center gap-0.5" aria-hidden>

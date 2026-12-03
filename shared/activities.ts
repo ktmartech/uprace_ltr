@@ -429,17 +429,6 @@ export const streamSamplePointSchema = z
 	.strict();
 export type StreamSamplePoint = z.infer<typeof streamSamplePointSchema>;
 
-export const streamZoneBucketSchema = z
-	.object({
-		zone: z.number().int().min(1).max(5),
-		label: z.string().min(1),
-		range_text: z.string().min(1),
-		seconds: z.number().int().nonnegative(),
-		pct: z.number().min(0).max(100),
-	})
-	.strict();
-export type StreamZoneBucket = z.infer<typeof streamZoneBucketSchema>;
-
 export const activityStreamsResponseSchema = z
 	.object({
 		activity_id: z.number().int().positive(),
@@ -448,8 +437,6 @@ export const activityStreamsResponseSchema = z
 		km_markers: z.array(streamKmMarkerSchema).default([]),
 		km_series: z.array(streamKmPointSchema),
 		samples: z.array(streamSamplePointSchema).default([]),
-		hr_zones: z.array(streamZoneBucketSchema).default([]),
-		pace_zones: z.array(streamZoneBucketSchema).default([]),
 		cached: z.boolean(),
 	})
 	.strict();

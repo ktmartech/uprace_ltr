@@ -5,12 +5,10 @@ import type {
 	ActivitySplitItem,
 	StreamKmPoint,
 	StreamSamplePoint,
-	StreamZoneBucket,
 } from "@shared/activities";
-import { Award, Flame, Timer } from "lucide-react";
-import { type PointerEvent, useId, useMemo, useState } from "react";
+import { Award, Timer } from "lucide-react";
+import { type PointerEvent, type ReactNode, useMemo, useState } from "react";
 import { formatKm } from "@/components/me/me-format";
-import { Badge } from "@/components/ui/badge";
 import {
 	activitiesCopy,
 	formatDurationHms,
@@ -20,23 +18,40 @@ import {
 import { cn } from "@/lib/utils";
 
 type XAxisMode = "distance" | "time";
+export type TelemetryTrackId =
+	| "pace"
+	| "hr"
+	| "elev"
+	| "cadence"
+	| "watts"
+	| "temp";
 
-interface TelemetryTrackPlotProps {
-	readonly title: string;
-	readonly ariaLabel: string;
-	readonly samples: readonly StreamSamplePoint[];
-	readonly xAxisMode: XAxisMode;
-	readonly getValue: (pt: StreamSamplePoint) => number | null;
-	readonly getSecondaryValue?: (pt: StreamSamplePoint) => number | null;
-	readonly secondaryLabel?: string;
-	readonly formatValue: (val: number) => string;
-	readonly strokeClass: string;
-	readonly fillClass: string;
-	readonly dotClass: string;
-	readonly invert?: boolean;
-	readonly clampOutliers?: boolean;
-	readonly activeIndex: number | null;
-	readonly onHoverIndex: (index: number | null) => void;
+const MAX_MOVING_PACE_SEC_PER_KM = 1080; // 18:00/km — loại bỏ nhiễu khi đứng chờ đèn đỏ
+
+function smoothSeriesValues(
+	raw: readonly (number | null)[],
+	radius = 1,
+): (number | null)[] {
+	if (radius <= 0 || raw.length < 3) return [...raw];
+	return raw.map((val, idx) => {
+		if (val === null || !Number.isFinite(val)) return null;
+		let weightedSum = 0;
+		let weightTotal = 0;
+		for (let offset = -radius; offset <= radius; offset++) {
+			const neighbor = raw[idx + offset];
+			if (
+				neighbor === null ||
+				neighbor === undefined ||
+				!Number.isFinite(neighbor)
+			) {
+				continue;
+			}
+			const w = offset === 0 ? 2 : 1;
+			weightedSum += neighbor * w;
+			weightTotal += w;
+		}
+		return weightTotal > 0 ? weightedSum / weightTotal : val;
+	});
 }
 
 function computeStats(
@@ -58,7 +73,6 @@ function computeStats(
 	const sum = values.reduce((acc, v) => acc + v, 0);
 	const avg = sum / values.length;
 
-	// Với Pace có thể xuất hiện điểm dừng đèn đỏ vọt lên 15-20 phút/km -> cắt p96 để đường chạy chính không bị bẹp
 	const p02 = sorted[Math.floor(sorted.length * 0.02)] ?? min;
 	const p96 = sorted[Math.floor(sorted.length * 0.96)] ?? max;
 	const plotMin = invert ? p02 : min;
@@ -70,13 +84,40 @@ function computeStats(
 		avg,
 		plotMin,
 		plotMax,
-		// Với Pace: con số giây nhỏ hơn là "Cao/Nhanh nhất", lớn hơn là "Thấp/Chậm nhất"
 		bestDisplay: invert ? min : max,
 		lowDisplay: invert ? max : min,
 	};
 }
 
+interface TelemetryTrackPlotProps {
+	readonly trackId: TelemetryTrackId;
+	readonly title: string;
+	readonly ariaLabel: string;
+	readonly samples: readonly StreamSamplePoint[];
+	readonly xAxisMode: XAxisMode;
+	readonly getValue: (pt: StreamSamplePoint) => number | null;
+	readonly getSecondaryValue?: (pt: StreamSamplePoint) => number | null;
+	readonly secondaryLabel?: string;
+	readonly formatValue: (val: number) => string;
+	readonly renderTooltipBody: (pt: StreamSamplePoint) => ReactNode;
+	readonly renderCompactBadge: (pt: StreamSamplePoint) => string | null;
+	readonly strokeClass: string;
+	readonly fillClass: string;
+	readonly dotClass: string;
+	readonly badgeTextClass: string;
+	readonly invert?: boolean;
+	readonly clampOutliers?: boolean;
+	readonly smoothRadius?: number;
+	readonly activeIndex: number | null;
+	readonly isHoveredTrack: boolean;
+	readonly onHoverTrack: (
+		trackId: TelemetryTrackId | null,
+		index: number | null,
+	) => void;
+}
+
 function TelemetryTrackPlot({
+	trackId,
 	title,
 	ariaLabel,
 	samples,
@@ -85,25 +126,38 @@ function TelemetryTrackPlot({
 	getSecondaryValue,
 	secondaryLabel,
 	formatValue,
+	renderTooltipBody,
+	renderCompactBadge,
 	strokeClass,
 	fillClass,
 	dotClass,
+	badgeTextClass,
 	invert = false,
 	clampOutliers = false,
+	smoothRadius = 0,
 	activeIndex,
-	onHoverIndex,
+	isHoveredTrack,
+	onHoverTrack,
 }: TelemetryTrackPlotProps) {
-	const rawValues = useMemo(
+	const rawSeries = useMemo(() => samples.map(getValue), [samples, getValue]);
+	const plottedSeries = useMemo(
+		() => smoothSeriesValues(rawSeries, smoothRadius),
+		[rawSeries, smoothRadius],
+	);
+	const secondaryPlottedSeries = useMemo(() => {
+		if (!getSecondaryValue) return null;
+		return smoothSeriesValues(samples.map(getSecondaryValue), smoothRadius);
+	}, [samples, getSecondaryValue, smoothRadius]);
+
+	const validStatsValues = useMemo(
 		() =>
-			samples
-				.map(getValue)
-				.filter((v): v is number => v !== null && Number.isFinite(v)),
-		[samples, getValue],
+			rawSeries.filter((v): v is number => v !== null && Number.isFinite(v)),
+		[rawSeries],
 	);
 
 	const stats = useMemo(
-		() => computeStats(rawValues, clampOutliers && invert),
-		[rawValues, clampOutliers, invert],
+		() => computeStats(validStatsValues, clampOutliers && invert),
+		[validStatsValues, clampOutliers, invert],
 	);
 
 	if (!stats || samples.length < 2) {
@@ -134,21 +188,16 @@ function TelemetryTrackPlot({
 		const clamped = Math.max(minBound, Math.min(maxBound, val));
 		const ratio = (clamped - minBound) / span;
 		const norm = invert ? ratio : 1 - ratio;
-		return 10 + norm * 120;
+		return 12 + norm * 116;
 	};
 
-	// Xây dựng đường chính + vùng tô màu dưới đường
-	const validCoords: { x: number; y: number; idx: number; val: number }[] = [];
+	const validCoords: { x: number; y: number }[] = [];
 	for (let i = 0; i < samples.length; i++) {
-		const s = samples[i];
-		if (!s) continue;
-		const v = getValue(s);
+		const v = plottedSeries[i] ?? null;
 		if (v === null || !Number.isFinite(v)) continue;
 		validCoords.push({
 			x: getXCoord(i),
 			y: getYCoord(v),
-			idx: i,
-			val: v,
 		});
 	}
 
@@ -163,17 +212,14 @@ function TelemetryTrackPlot({
 	const lastCoord = validCoords[validCoords.length - 1];
 	const areaPath =
 		firstCoord && lastCoord
-			? `${linePath} L${lastCoord.x.toFixed(1)},136 L${firstCoord.x.toFixed(1)},136 Z`
+			? `${linePath} L${lastCoord.x.toFixed(1)},138 L${firstCoord.x.toFixed(1)},138 Z`
 			: "";
 
-	// Đường phụ (vd: GAP trên biểu đồ Pace)
 	let secondaryPath = "";
-	if (getSecondaryValue) {
+	if (secondaryPlottedSeries) {
 		const secPts: string[] = [];
 		for (let i = 0; i < samples.length; i++) {
-			const s = samples[i];
-			if (!s) continue;
-			const sv = getSecondaryValue(s);
+			const sv = secondaryPlottedSeries[i] ?? null;
 			if (sv === null || !Number.isFinite(sv)) continue;
 			secPts.push(
 				`${secPts.length === 0 ? "M" : "L"}${getXCoord(i).toFixed(1)},${getYCoord(sv).toFixed(1)}`,
@@ -190,22 +236,30 @@ function TelemetryTrackPlot({
 	const botTickLabel = formatValue(invert ? maxBound : minBound);
 
 	const activeSample = activeIndex !== null ? samples[activeIndex] : undefined;
-	const activeVal = activeSample ? getValue(activeSample) : null;
+	const activePlotVal =
+		activeIndex !== null
+			? (plottedSeries[activeIndex] ??
+				(activeSample ? getValue(activeSample) : null))
+			: null;
 	const activeX = activeIndex !== null ? getXCoord(activeIndex) : null;
 	const activeY =
-		activeVal !== null && Number.isFinite(activeVal)
-			? getYCoord(activeVal)
+		activePlotVal !== null && Number.isFinite(activePlotVal)
+			? getYCoord(activePlotVal)
 			: null;
+
+	const xPct = activeX !== null ? (activeX / 1000) * 100 : null;
+	const yPct = activeY !== null ? (activeY / 140) * 100 : null;
+	const placeTooltipLeft = xPct !== null && xPct > 58;
+	const compactBadgeText =
+		!isHoveredTrack && activeSample ? renderCompactBadge(activeSample) : null;
 
 	const resolveSampleFromPointer = (
 		e: PointerEvent<SVGSVGElement>,
 	): number | null => {
 		const rect = e.currentTarget.getBoundingClientRect();
 		if (rect.width <= 0) return null;
-		const ratio = Math.max(
-			0,
-			Math.min(1, (e.clientX - rect.left) / rect.width),
-		);
+		const clientX = Number.isFinite(e.clientX) ? e.clientX : rect.left;
+		const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
 		const targetX = firstX + ratio * xSpan;
 
 		let bestIdx = 0;
@@ -223,8 +277,25 @@ function TelemetryTrackPlot({
 		return bestIdx;
 	};
 
+	const summaryLabel = invert
+		? activitiesCopy.detail.charts.paceStatsSummary(
+				formatValue(stats.lowDisplay),
+				formatValue(stats.avg),
+				formatValue(stats.bestDisplay),
+			)
+		: activitiesCopy.detail.charts.statsSummary(
+				formatValue(stats.lowDisplay),
+				formatValue(stats.avg),
+				formatValue(stats.bestDisplay),
+			);
+
 	return (
-		<div className="rounded-lg border border-border-subtle bg-subtle/60 p-3">
+		<div
+			className={cn(
+				"rounded-xl border bg-subtle/55 p-3.5 transition-colors",
+				isHoveredTrack ? "border-border shadow-xs" : "border-border-subtle",
+			)}
+		>
 			<div className="mb-2 flex flex-wrap items-center justify-between gap-2">
 				<div className="flex flex-wrap items-center gap-2.5">
 					<span className="text-xs font-bold text-ink">{title}</span>
@@ -239,16 +310,11 @@ function TelemetryTrackPlot({
 					)}
 				</div>
 				<span className="text-[11px] font-medium text-ink-muted tabular-nums">
-					{activitiesCopy.detail.charts.statsSummary(
-						formatValue(stats.lowDisplay),
-						formatValue(stats.avg),
-						formatValue(stats.bestDisplay),
-					)}
+					{summaryLabel}
 				</span>
 			</div>
 
-			<div className="grid grid-cols-[52px_minmax(0,1fr)] items-stretch gap-2">
-				{/* Trục tung HTML sắc nét, không bị kéo giãn theo tỷ lệ SVG */}
+			<div className="grid grid-cols-[48px_minmax(0,1fr)] items-stretch gap-2.5">
 				<div
 					aria-hidden
 					className="flex flex-col justify-between py-1 text-right text-[10px] font-semibold text-ink-muted tabular-nums"
@@ -258,108 +324,159 @@ function TelemetryTrackPlot({
 					<span>{botTickLabel}</span>
 				</div>
 
-				<div className="relative h-28 w-full overflow-hidden rounded-md border border-border-subtle bg-canvas">
-					<svg
-						viewBox="0 0 1000 140"
-						preserveAspectRatio="none"
-						role="img"
-						aria-label={ariaLabel}
-						onPointerMove={(e) => onHoverIndex(resolveSampleFromPointer(e))}
-						onPointerDown={(e) => onHoverIndex(resolveSampleFromPointer(e))}
-						onPointerLeave={() => onHoverIndex(null)}
-						className="h-full w-full touch-pan-y select-none"
-					>
-						{/* Lưới ngang trên - giữa - dưới */}
-						<line
-							x1="0"
-							y1="10"
-							x2="1000"
-							y2="10"
-							strokeWidth="1"
-							vectorEffect="non-scaling-stroke"
-							className="stroke-border-subtle"
-						/>
-						<line
-							x1="0"
-							y1="70"
-							x2="1000"
-							y2="70"
-							strokeWidth="1"
-							vectorEffect="non-scaling-stroke"
-							className="stroke-border-subtle"
-						/>
-						<line
-							x1="0"
-							y1="130"
-							x2="1000"
-							y2="130"
-							strokeWidth="1"
-							vectorEffect="non-scaling-stroke"
-							className="stroke-border-subtle"
-						/>
-
-						{/* Đường trung bình tham chiếu */}
-						<line
-							x1="0"
-							y1={avgY}
-							x2="1000"
-							y2={avgY}
-							strokeWidth="1"
-							strokeDasharray="4 4"
-							vectorEffect="non-scaling-stroke"
-							className="stroke-ink-faint/60"
-						/>
-
-						{areaPath && <path d={areaPath} className={fillClass} />}
-
-						{secondaryPath && (
-							<path
-								d={secondaryPath}
-								fill="none"
-								strokeWidth="1.6"
-								strokeDasharray="5 4"
-								vectorEffect="non-scaling-stroke"
-								className="stroke-brand-600/80"
-							/>
-						)}
-
-						<path
-							d={linePath}
-							fill="none"
-							strokeWidth="2"
-							strokeLinecap="round"
-							strokeLinejoin="round"
-							vectorEffect="non-scaling-stroke"
-							className={strokeClass}
-						/>
-
-						{/* Đường gióng dọc đồng bộ giữa mọi biểu đồ */}
-						{activeX !== null && (
+				{/* Khung ngoài overflow-visible để tooltip nổi tự nhiên không bị cắt mép */}
+				<div className="relative h-32 w-full">
+					<div className="absolute inset-0 overflow-hidden rounded-lg border border-border-subtle bg-canvas">
+						<svg
+							viewBox="0 0 1000 140"
+							preserveAspectRatio="none"
+							role="img"
+							aria-label={ariaLabel}
+							onPointerMove={(e) =>
+								onHoverTrack(trackId, resolveSampleFromPointer(e))
+							}
+							onPointerDown={(e) =>
+								onHoverTrack(trackId, resolveSampleFromPointer(e))
+							}
+							onPointerLeave={() => onHoverTrack(null, null)}
+							className="h-full w-full cursor-crosshair touch-pan-y select-none"
+						>
 							<line
-								x1={activeX}
-								y1="0"
-								x2={activeX}
-								y2="140"
-								strokeWidth="1.5"
+								x1="0"
+								y1="12"
+								x2="1000"
+								y2="12"
+								strokeWidth="1"
 								vectorEffect="non-scaling-stroke"
-								className="stroke-ink/70"
+								className="stroke-border-subtle"
 							/>
-						)}
-					</svg>
+							<line
+								x1="0"
+								y1="70"
+								x2="1000"
+								y2="70"
+								strokeWidth="1"
+								vectorEffect="non-scaling-stroke"
+								className="stroke-border-subtle"
+							/>
+							<line
+								x1="0"
+								y1="128"
+								x2="1000"
+								y2="128"
+								strokeWidth="1"
+								vectorEffect="non-scaling-stroke"
+								className="stroke-border-subtle"
+							/>
 
-					{/* Chấm tròn con trỏ đặt bằng HTML để luôn giữ hình tròn hoàn hảo */}
-					{activeX !== null && activeY !== null && (
+							<line
+								x1="0"
+								y1={avgY}
+								x2="1000"
+								y2={avgY}
+								strokeWidth="1"
+								strokeDasharray="4 4"
+								vectorEffect="non-scaling-stroke"
+								className="stroke-ink-faint/55"
+							/>
+
+							{areaPath && <path d={areaPath} className={fillClass} />}
+
+							{secondaryPath && (
+								<path
+									d={secondaryPath}
+									fill="none"
+									strokeWidth="1.6"
+									strokeDasharray="5 4"
+									vectorEffect="non-scaling-stroke"
+									className="stroke-brand-600/80"
+								/>
+							)}
+
+							<path
+								d={linePath}
+								fill="none"
+								strokeWidth="2.1"
+								strokeLinecap="round"
+								strokeLinejoin="round"
+								vectorEffect="non-scaling-stroke"
+								className={strokeClass}
+							/>
+
+							{activeX !== null && (
+								<line
+									x1={activeX}
+									y1="0"
+									x2={activeX}
+									y2="140"
+									strokeWidth="1.5"
+									vectorEffect="non-scaling-stroke"
+									className="stroke-ink/65"
+								/>
+							)}
+						</svg>
+					</div>
+
+					{/* Chấm vị trí trên đường cong */}
+					{xPct !== null && yPct !== null && (
 						<span
 							aria-hidden
 							style={{
-								left: `${(activeX / 1000) * 100}%`,
-								top: `${(activeY / 140) * 100}%`,
+								left: `${xPct}%`,
+								top: `${yPct}%`,
 							}}
 							className={cn(
-								"pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface shadow-xs",
+								"pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface shadow-xs transition-transform",
+								isHoveredTrack ? "size-3.5 scale-110" : "size-2.5",
 								dotClass,
 							)}
 						/>
+					)}
+
+					{/* Tooltip nổi trực tiếp trên biểu đồ đang được hover */}
+					{isHoveredTrack && activeSample && xPct !== null && (
+						<div
+							data-testid={`chart-tooltip-${trackId}`}
+							style={{
+								left: `${xPct}%`,
+								top: `${Math.max(18, Math.min(82, yPct ?? 42))}%`,
+							}}
+							className={cn(
+								"pointer-events-none absolute z-20 -translate-y-1/2 rounded-lg border border-border bg-surface/96 px-3 py-2 text-xs shadow-md backdrop-blur-xs whitespace-nowrap tabular-nums",
+								placeTooltipLeft
+									? "-translate-x-[calc(100%+12px)]"
+									: "translate-x-3",
+							)}
+						>
+							<div className="mb-1 flex items-center gap-2 border-b border-border-subtle pb-1 text-[11px] font-semibold text-ink-muted">
+								<span>{formatKm(activeSample.d / 1000)} km</span>
+								<span aria-hidden>·</span>
+								<span>{formatDurationHms(activeSample.t)}</span>
+								{!activeSample.moving && (
+									<span className="rounded-sm bg-warn-bg px-1.5 py-0.2 text-[10px] font-bold text-warn-text">
+										{activitiesCopy.detail.charts.pausedBadge}
+									</span>
+								)}
+							</div>
+							{renderTooltipBody(activeSample)}
+						</div>
+					)}
+
+					{/* Nhãn gọn đồng bộ trên các biểu đồ còn lại khi đang rê chuột ở biểu đồ khác hoặc bản đồ */}
+					{compactBadgeText && xPct !== null && (
+						<div
+							aria-hidden
+							style={{ left: `${xPct}%` }}
+							className={cn(
+								"pointer-events-none absolute top-1.5 z-10 rounded-md border border-border-subtle bg-surface/92 px-1.5 py-0.5 text-[10px] font-bold shadow-xs whitespace-nowrap tabular-nums",
+								placeTooltipLeft
+									? "-translate-x-[calc(100%+6px)]"
+									: "translate-x-1.5",
+								badgeTextClass,
+							)}
+						>
+							{compactBadgeText}
+						</div>
 					)}
 				</div>
 			</div>
@@ -426,9 +543,18 @@ export function TelemetryAnalysisCard({
 	readonly onSelectSampleIndex: (index: number | null) => void;
 }) {
 	const [xAxisMode, setXAxisMode] = useState<XAxisMode>("distance");
-	const scrubberId = useId();
+	const [hoveredTrackId, setHoveredTrackId] = useState<TelemetryTrackId | null>(
+		null,
+	);
 
-	// Fallback cho dữ liệu tối giản chỉ có `km_series` (vd: test cũ không truyền `samples`)
+	const handleHoverTrack = (
+		trackId: TelemetryTrackId | null,
+		index: number | null,
+	) => {
+		setHoveredTrackId(trackId);
+		onSelectSampleIndex(index);
+	};
+
 	if (samples.length < 2) {
 		if (kmSeries.length === 0) return null;
 		const paceValues = kmSeries
@@ -495,13 +621,28 @@ export function TelemetryAnalysisCard({
 		);
 	}
 
-	const hasPace = samples.some((s) => s.pace_s_per_km !== null);
-	const hasGap = samples.some(
-		(s) =>
-			s.gap_s_per_km !== null &&
-			s.pace_s_per_km !== null &&
-			Math.abs(s.gap_s_per_km - s.pace_s_per_km) >= 2,
-	);
+	const getMovingPace = (pt: StreamSamplePoint): number | null =>
+		pt.moving &&
+		pt.pace_s_per_km !== null &&
+		pt.pace_s_per_km > 0 &&
+		pt.pace_s_per_km <= MAX_MOVING_PACE_SEC_PER_KM
+			? pt.pace_s_per_km
+			: null;
+
+	const getMovingGap = (pt: StreamSamplePoint): number | null =>
+		pt.moving &&
+		pt.gap_s_per_km !== null &&
+		pt.gap_s_per_km > 0 &&
+		pt.gap_s_per_km <= MAX_MOVING_PACE_SEC_PER_KM
+			? pt.gap_s_per_km
+			: null;
+
+	const hasPace = samples.some((s) => getMovingPace(s) !== null);
+	const hasGap = samples.some((s) => {
+		const p = getMovingPace(s);
+		const g = getMovingGap(s);
+		return p !== null && g !== null && Math.abs(g - p) >= 3;
+	});
 	const hasHr = samples.some((s) => s.hr !== null);
 	const hasElev = samples.some((s) => s.elev_m !== null);
 	const hasCadence = samples.some((s) => s.cadence !== null);
@@ -512,16 +653,15 @@ export function TelemetryAnalysisCard({
 		return null;
 	}
 
-	const activePt =
-		activeSampleIndex !== null ? samples[activeSampleIndex] : undefined;
 	const firstSample = samples[0];
 	const lastSample = samples[samples.length - 1];
 	const totalDistKm = ((lastSample?.d ?? 0) - (firstSample?.d ?? 0)) / 1000;
 	const totalTimeS = (lastSample?.t ?? 0) - (firstSample?.t ?? 0);
+	const tp = activitiesCopy.detail.charts.tooltip;
 
 	return (
 		<section className="rounded-xl border border-border bg-surface p-5">
-			<div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+			<div className="mb-4 flex flex-wrap items-center justify-between gap-2">
 				<div>
 					<h2 className="text-base font-bold text-ink">
 						{activitiesCopy.detail.charts.title}
@@ -564,247 +704,247 @@ export function TelemetryAnalysisCard({
 				</fieldset>
 			</div>
 
-			{/* Thanh hiển thị thông số tức thời tại con trỏ (Scrubbing Readout) + thanh kéo bàn phím */}
-			<div className="mb-4 rounded-lg border border-border bg-subtle px-3.5 py-2.5">
-				{activePt ? (
-					<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs tabular-nums">
-						<div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-							<span>
-								<span className="text-ink-muted">
-									{activitiesCopy.detail.charts.readout.distance}:{" "}
-								</span>
-								<strong className="font-bold text-ink">
-									{formatKm(activePt.d / 1000)} km
-								</strong>
-							</span>
-							<span>
-								<span className="text-ink-muted">
-									{activitiesCopy.detail.charts.readout.time}:{" "}
-								</span>
-								<strong className="font-bold text-ink">
-									{formatDurationHms(activePt.t)}
-								</strong>
-							</span>
-							{activePt.pace_s_per_km !== null && (
-								<span>
-									<span className="text-ink-muted">
-										{activitiesCopy.detail.charts.readout.pace}:{" "}
-									</span>
-									<strong className="font-bold text-strava">
-										{formatPaceMmSs(activePt.pace_s_per_km)}/km
-									</strong>
-								</span>
-							)}
-							{hasGap && activePt.gap_s_per_km !== null && (
-								<span>
-									<span className="text-ink-muted">
-										{activitiesCopy.detail.charts.readout.gap}:{" "}
-									</span>
-									<strong className="font-bold text-brand-text">
-										{formatPaceMmSs(activePt.gap_s_per_km)}/km
-									</strong>
-								</span>
-							)}
-							{activePt.hr !== null && (
-								<span>
-									<span className="text-ink-muted">
-										{activitiesCopy.detail.charts.readout.hr}:{" "}
-									</span>
-									<strong className="font-bold text-danger-text">
-										{Math.round(activePt.hr)} bpm
-									</strong>
-								</span>
-							)}
-							{activePt.elev_m !== null && (
-								<span>
-									<span className="text-ink-muted">
-										{activitiesCopy.detail.charts.readout.elev}:{" "}
-									</span>
-									<strong className="font-bold text-ink">
-										{activePt.elev_m.toFixed(1)} m
-										{activePt.grade_pct !== null
-											? ` (${activePt.grade_pct > 0 ? "+" : ""}${activePt.grade_pct.toFixed(1)}%)`
-											: ""}
-									</strong>
-								</span>
-							)}
-							{activePt.cadence !== null && (
-								<span>
-									<span className="text-ink-muted">
-										{activitiesCopy.detail.charts.readout.cadence}:{" "}
-									</span>
-									<strong className="font-bold text-ok-text">
-										{Math.round(activePt.cadence)} spm
-										{activePt.stride_m !== null
-											? ` · ${activePt.stride_m.toFixed(2)} m`
-											: ""}
-									</strong>
-								</span>
-							)}
-							{activePt.watts !== null && activePt.watts > 0 && (
-								<span>
-									<span className="text-ink-muted">
-										{activitiesCopy.detail.charts.readout.watts}:{" "}
-									</span>
-									<strong className="font-bold text-warn-text">
-										{Math.round(activePt.watts)} W
-									</strong>
-								</span>
-							)}
-							{activePt.temp_c !== null && (
-								<span>
-									<span className="text-ink-muted">
-										{activitiesCopy.detail.charts.readout.temp}:{" "}
-									</span>
-									<strong className="font-bold text-ink">
-										{activePt.temp_c.toFixed(1)} °C
-									</strong>
-								</span>
-							)}
-							{!activePt.moving && (
-								<Badge variant="warn">
-									{activitiesCopy.detail.charts.pausedBadge}
-								</Badge>
-							)}
-						</div>
-
-						<button
-							type="button"
-							onClick={() => onSelectSampleIndex(null)}
-							className="text-[11px] font-semibold text-brand-text hover:underline"
-						>
-							{activitiesCopy.detail.charts.clearPin}
-						</button>
-					</div>
-				) : (
-					<div className="flex items-center justify-between gap-2 text-xs text-ink-muted tabular-nums">
-						<span>0 {xAxisMode === "distance" ? "km" : "00:00"}</span>
-						<label htmlFor={scrubberId} className="sr-only">
-							{activitiesCopy.detail.charts.scrubberAriaLabel}
-						</label>
-						<input
-							id={scrubberId}
-							type="range"
-							min={0}
-							max={samples.length - 1}
-							value={activeSampleIndex ?? 0}
-							onChange={(e) => onSelectSampleIndex(Number(e.target.value))}
-							aria-label={activitiesCopy.detail.charts.scrubberAriaLabel}
-							className="h-1.5 w-full max-w-xs cursor-pointer accent-brand-600"
-						/>
-						<span>
-							{xAxisMode === "distance"
-								? `${formatKm(totalDistKm)} km`
-								: formatDurationHms(totalTimeS)}
-						</span>
-					</div>
-				)}
-			</div>
-
 			<div className="space-y-3.5">
 				{hasPace && (
 					<TelemetryTrackPlot
+						trackId="pace"
 						title={activitiesCopy.detail.charts.paceTitle}
 						ariaLabel={activitiesCopy.detail.charts.paceAriaLabel}
 						samples={samples}
 						xAxisMode={xAxisMode}
-						getValue={(pt) => pt.pace_s_per_km}
-						getSecondaryValue={hasGap ? (pt) => pt.gap_s_per_km : undefined}
+						getValue={getMovingPace}
+						getSecondaryValue={hasGap ? getMovingGap : undefined}
 						secondaryLabel={activitiesCopy.detail.charts.gapLegend}
 						formatValue={(v) => formatPaceMmSs(v)}
+						renderTooltipBody={(pt) => (
+							<div className="space-y-0.5">
+								<div className="flex items-center justify-between gap-3">
+									<span className="text-ink-muted">{tp.pace}:</span>
+									<strong className="text-sm font-extrabold text-strava">
+										{pt.pace_s_per_km !== null
+											? `${formatPaceMmSs(pt.pace_s_per_km)}/km`
+											: activitiesCopy.common.dash}
+									</strong>
+								</div>
+								{hasGap && pt.gap_s_per_km !== null && (
+									<div className="flex items-center justify-between gap-3">
+										<span className="text-ink-muted">{tp.gap}:</span>
+										<strong className="font-bold text-brand-text">
+											{formatPaceMmSs(pt.gap_s_per_km)}/km
+										</strong>
+									</div>
+								)}
+							</div>
+						)}
+						renderCompactBadge={(pt) =>
+							pt.pace_s_per_km !== null
+								? `${formatPaceMmSs(pt.pace_s_per_km)}/km`
+								: null
+						}
 						strokeClass="stroke-strava"
 						fillClass="fill-strava/12"
 						dotClass="bg-strava"
+						badgeTextClass="text-strava"
 						invert
 						clampOutliers
+						smoothRadius={2}
 						activeIndex={activeSampleIndex}
-						onHoverIndex={onSelectSampleIndex}
+						isHoveredTrack={hoveredTrackId === "pace"}
+						onHoverTrack={handleHoverTrack}
 					/>
 				)}
 
 				{hasHr && (
 					<TelemetryTrackPlot
+						trackId="hr"
 						title={activitiesCopy.detail.charts.hrTitle}
 						ariaLabel={activitiesCopy.detail.charts.hrAriaLabel}
 						samples={samples}
 						xAxisMode={xAxisMode}
 						getValue={(pt) => pt.hr}
 						formatValue={(v) => `${Math.round(v)}`}
+						renderTooltipBody={(pt) => (
+							<div className="flex items-center justify-between gap-3">
+								<span className="text-ink-muted">{tp.hr}:</span>
+								<strong className="text-sm font-extrabold text-danger-text">
+									{pt.hr !== null
+										? `${Math.round(pt.hr)} bpm`
+										: activitiesCopy.common.dash}
+								</strong>
+							</div>
+						)}
+						renderCompactBadge={(pt) =>
+							pt.hr !== null ? `${Math.round(pt.hr)} bpm` : null
+						}
 						strokeClass="stroke-danger"
 						fillClass="fill-danger/12"
 						dotClass="bg-danger"
+						badgeTextClass="text-danger-text"
+						smoothRadius={1}
 						activeIndex={activeSampleIndex}
-						onHoverIndex={onSelectSampleIndex}
+						isHoveredTrack={hoveredTrackId === "hr"}
+						onHoverTrack={handleHoverTrack}
 					/>
 				)}
 
 				{hasElev && (
 					<TelemetryTrackPlot
+						trackId="elev"
 						title={activitiesCopy.detail.charts.elevTitle}
 						ariaLabel={activitiesCopy.detail.charts.elevAriaLabel}
 						samples={samples}
 						xAxisMode={xAxisMode}
 						getValue={(pt) => pt.elev_m}
 						formatValue={(v) => `${Math.round(v)} m`}
+						renderTooltipBody={(pt) => (
+							<div className="space-y-0.5">
+								<div className="flex items-center justify-between gap-3">
+									<span className="text-ink-muted">{tp.elev}:</span>
+									<strong className="text-sm font-extrabold text-brand-text">
+										{pt.elev_m !== null
+											? `${pt.elev_m.toFixed(1)} m`
+											: activitiesCopy.common.dash}
+									</strong>
+								</div>
+								{pt.grade_pct !== null && (
+									<div className="flex items-center justify-between gap-3">
+										<span className="text-ink-muted">{tp.grade}:</span>
+										<strong className="font-bold text-ink">
+											{pt.grade_pct > 0 ? "+" : ""}
+											{pt.grade_pct.toFixed(1)}%
+										</strong>
+									</div>
+								)}
+							</div>
+						)}
+						renderCompactBadge={(pt) =>
+							pt.elev_m !== null
+								? `${pt.elev_m.toFixed(1)} m${pt.grade_pct !== null ? ` (${pt.grade_pct > 0 ? "+" : ""}${pt.grade_pct.toFixed(1)}%)` : ""}`
+								: null
+						}
 						strokeClass="stroke-brand-600"
 						fillClass="fill-brand-600/14"
 						dotClass="bg-brand-600"
+						badgeTextClass="text-brand-text"
 						activeIndex={activeSampleIndex}
-						onHoverIndex={onSelectSampleIndex}
+						isHoveredTrack={hoveredTrackId === "elev"}
+						onHoverTrack={handleHoverTrack}
 					/>
 				)}
 
 				{hasCadence && (
 					<TelemetryTrackPlot
+						trackId="cadence"
 						title={activitiesCopy.detail.charts.cadenceTitle}
 						ariaLabel={activitiesCopy.detail.charts.cadenceAriaLabel}
 						samples={samples}
 						xAxisMode={xAxisMode}
-						getValue={(pt) => pt.cadence}
+						getValue={(pt) => (pt.moving ? pt.cadence : null)}
 						formatValue={(v) => `${Math.round(v)}`}
+						renderTooltipBody={(pt) => (
+							<div className="space-y-0.5">
+								<div className="flex items-center justify-between gap-3">
+									<span className="text-ink-muted">{tp.cadence}:</span>
+									<strong className="text-sm font-extrabold text-ok-text">
+										{pt.cadence !== null
+											? `${Math.round(pt.cadence)} spm`
+											: activitiesCopy.common.dash}
+									</strong>
+								</div>
+								{pt.stride_m !== null && (
+									<div className="flex items-center justify-between gap-3">
+										<span className="text-ink-muted">{tp.stride}:</span>
+										<strong className="font-bold text-ink">
+											{pt.stride_m.toFixed(2)} m
+										</strong>
+									</div>
+								)}
+							</div>
+						)}
+						renderCompactBadge={(pt) =>
+							pt.cadence !== null ? `${Math.round(pt.cadence)} spm` : null
+						}
 						strokeClass="stroke-ok"
 						fillClass="fill-ok/12"
 						dotClass="bg-ok"
+						badgeTextClass="text-ok-text"
+						smoothRadius={1}
 						activeIndex={activeSampleIndex}
-						onHoverIndex={onSelectSampleIndex}
+						isHoveredTrack={hoveredTrackId === "cadence"}
+						onHoverTrack={handleHoverTrack}
 					/>
 				)}
 
 				{hasWatts && (
 					<TelemetryTrackPlot
+						trackId="watts"
 						title={activitiesCopy.detail.charts.wattsTitle}
 						ariaLabel={activitiesCopy.detail.charts.wattsAriaLabel}
 						samples={samples}
 						xAxisMode={xAxisMode}
 						getValue={(pt) => pt.watts}
 						formatValue={(v) => `${Math.round(v)} W`}
+						renderTooltipBody={(pt) => (
+							<div className="flex items-center justify-between gap-3">
+								<span className="text-ink-muted">{tp.watts}:</span>
+								<strong className="text-sm font-extrabold text-warn-text">
+									{pt.watts !== null
+										? `${Math.round(pt.watts)} W`
+										: activitiesCopy.common.dash}
+								</strong>
+							</div>
+						)}
+						renderCompactBadge={(pt) =>
+							pt.watts !== null && pt.watts > 0
+								? `${Math.round(pt.watts)} W`
+								: null
+						}
 						strokeClass="stroke-warn"
 						fillClass="fill-warn/14"
 						dotClass="bg-warn"
+						badgeTextClass="text-warn-text"
+						smoothRadius={1}
 						activeIndex={activeSampleIndex}
-						onHoverIndex={onSelectSampleIndex}
+						isHoveredTrack={hoveredTrackId === "watts"}
+						onHoverTrack={handleHoverTrack}
 					/>
 				)}
 
 				{hasTemp && (
 					<TelemetryTrackPlot
+						trackId="temp"
 						title={activitiesCopy.detail.charts.tempTitle}
 						ariaLabel={activitiesCopy.detail.charts.tempAriaLabel}
 						samples={samples}
 						xAxisMode={xAxisMode}
 						getValue={(pt) => pt.temp_c}
 						formatValue={(v) => `${v.toFixed(1)}°`}
+						renderTooltipBody={(pt) => (
+							<div className="flex items-center justify-between gap-3">
+								<span className="text-ink-muted">{tp.temp}:</span>
+								<strong className="text-sm font-extrabold text-ink">
+									{pt.temp_c !== null
+										? `${pt.temp_c.toFixed(1)} °C`
+										: activitiesCopy.common.dash}
+								</strong>
+							</div>
+						)}
+						renderCompactBadge={(pt) =>
+							pt.temp_c !== null ? `${pt.temp_c.toFixed(1)} °C` : null
+						}
 						strokeClass="stroke-ink-2"
 						fillClass="fill-ink-muted/10"
 						dotClass="bg-ink-2"
+						badgeTextClass="text-ink-2"
 						activeIndex={activeSampleIndex}
-						onHoverIndex={onSelectSampleIndex}
+						isHoveredTrack={hoveredTrackId === "temp"}
+						onHoverTrack={handleHoverTrack}
 					/>
 				)}
 			</div>
 
 			{/* Mốc trục hoành dưới cùng */}
-			<div className="mt-2.5 grid grid-cols-[52px_minmax(0,1fr)] gap-2">
+			<div className="mt-3 grid grid-cols-[48px_minmax(0,1fr)] gap-2.5">
 				<span aria-hidden />
 				<div className="flex items-center justify-between text-[11px] font-semibold text-ink-muted tabular-nums">
 					{[0, 0.25, 0.5, 0.75, 1].map((ratio) => (
@@ -815,117 +955,6 @@ export function TelemetryAnalysisCard({
 						</span>
 					))}
 				</div>
-			</div>
-		</section>
-	);
-}
-
-const ZONE_BAR_CLASSES = [
-	"bg-ink-faint",
-	"bg-brand-600",
-	"bg-ok",
-	"bg-warn",
-	"bg-danger",
-] as const;
-
-export function IntensityZonesCard({
-	hrZones,
-	paceZones,
-}: {
-	readonly hrZones: readonly StreamZoneBucket[];
-	readonly paceZones: readonly StreamZoneBucket[];
-}) {
-	const [tab, setTab] = useState<"hr" | "pace">(
-		hrZones.length > 0 ? "hr" : "pace",
-	);
-
-	if (hrZones.length === 0 && paceZones.length === 0) {
-		return null;
-	}
-
-	const activeTab =
-		tab === "hr" && hrZones.length > 0
-			? "hr"
-			: paceZones.length > 0
-				? "pace"
-				: "hr";
-	const buckets = activeTab === "hr" ? hrZones : paceZones;
-
-	return (
-		<section className="rounded-xl border border-border bg-surface p-5">
-			<div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-				<div className="flex items-center gap-2">
-					<Flame aria-hidden className="size-4 text-strava" />
-					<h2 className="text-base font-bold text-ink">
-						{activitiesCopy.detail.zones.title}
-					</h2>
-				</div>
-
-				{hrZones.length > 0 && paceZones.length > 0 && (
-					<div
-						role="tablist"
-						aria-label={activitiesCopy.detail.zones.title}
-						className="inline-flex items-center rounded-md border border-border bg-subtle p-0.5 text-xs"
-					>
-						<button
-							type="button"
-							role="tab"
-							aria-selected={activeTab === "hr"}
-							onClick={() => setTab("hr")}
-							className={cn(
-								"rounded-sm px-2.5 py-1 font-semibold transition-colors",
-								activeTab === "hr"
-									? "bg-surface text-ink shadow-xs"
-									: "text-ink-muted hover:text-ink",
-							)}
-						>
-							{activitiesCopy.detail.zones.hrTab}
-						</button>
-						<button
-							type="button"
-							role="tab"
-							aria-selected={activeTab === "pace"}
-							onClick={() => setTab("pace")}
-							className={cn(
-								"rounded-sm px-2.5 py-1 font-semibold transition-colors",
-								activeTab === "pace"
-									? "bg-surface text-ink shadow-xs"
-									: "text-ink-muted hover:text-ink",
-							)}
-						>
-							{activitiesCopy.detail.zones.paceTab}
-						</button>
-					</div>
-				)}
-			</div>
-
-			<div className="space-y-2.5 tabular-nums">
-				{buckets.map((z, idx) => (
-					<div key={z.zone} className="space-y-1">
-						<div className="flex items-center justify-between gap-2 text-xs">
-							<div className="flex items-center gap-2">
-								<span className="font-bold text-ink">{z.label}</span>
-								<span className="text-ink-muted">{z.range_text}</span>
-							</div>
-							<div className="font-semibold text-ink">
-								<span>{formatDurationHms(z.seconds)}</span>
-								<span className="ml-2 inline-block w-12 text-right text-ink-muted">
-									{z.pct.toFixed(1)}%
-								</span>
-							</div>
-						</div>
-						<div className="h-2.5 w-full overflow-hidden rounded-pill bg-muted">
-							<div
-								aria-hidden
-								style={{ width: `${Math.min(100, Math.max(0, z.pct))}%` }}
-								className={cn(
-									"h-full rounded-pill transition-all",
-									ZONE_BAR_CLASSES[idx] ?? "bg-brand-600",
-								)}
-							/>
-						</div>
-					</div>
-				))}
 			</div>
 		</section>
 	);
@@ -1110,7 +1139,8 @@ export function ActivitySegmentsCard({
 							{splits.map((split, index) => {
 								const kmNumber = index + 1;
 								const distKm = split.d / 1000;
-								const paceSec = split.d > 0 ? (split.t / split.d) * 1000 : null;
+								const paceSec =
+									split.d > 0 ? (sVal(split.t) / split.d) * 1000 : null;
 								const widthPct =
 									paceSec !== null
 										? Math.round(30 + ((slowest - paceSec) / range) * 70)
@@ -1342,4 +1372,8 @@ export function ActivitySegmentsCard({
 			)}
 		</section>
 	);
+}
+
+function sVal(n: number): number {
+	return Number.isFinite(n) ? n : 0;
 }

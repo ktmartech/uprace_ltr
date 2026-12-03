@@ -13,7 +13,13 @@ import type {
 import type { MyBlockItem, MyProgress } from "@shared/me";
 import type { EventStatsResponse } from "@shared/stats";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -510,8 +516,6 @@ describe("Sprint 4 Member UI — P1 & P2 (T4.15 + T4.4)", () => {
 					km_markers: [],
 					km_series: [],
 					samples: [],
-					hr_zones: [],
-					pace_zones: [],
 					cached: false,
 				} satisfies ActivityStreamsResponse);
 			}),
@@ -740,44 +744,6 @@ describe("Sprint 4 Member UI — P1 & P2 (T4.15 + T4.4)", () => {
 					svg_y: 60,
 				},
 			],
-			hr_zones: [
-				{
-					zone: 1,
-					label: "Z1 · Khởi động",
-					range_text: "< 107 bpm",
-					seconds: 300,
-					pct: 6.7,
-				},
-				{
-					zone: 2,
-					label: "Z2 · Bền cơ bản",
-					range_text: "107–124 bpm",
-					seconds: 900,
-					pct: 20.0,
-				},
-				{
-					zone: 3,
-					label: "Z3 · Nhịp độ (Tempo)",
-					range_text: "125–141 bpm",
-					seconds: 2100,
-					pct: 46.7,
-				},
-				{
-					zone: 4,
-					label: "Z4 · Ngưỡng (Threshold)",
-					range_text: "142–159 bpm",
-					seconds: 1000,
-					pct: 22.2,
-				},
-				{
-					zone: 5,
-					label: "Z5 · Tối đa (VO2Max)",
-					range_text: "≥ 160 bpm",
-					seconds: 200,
-					pct: 4.4,
-				},
-			],
-			pace_zones: [],
 			cached: false,
 		};
 
@@ -806,7 +772,7 @@ describe("Sprint 4 Member UI — P1 & P2 (T4.15 + T4.4)", () => {
 		).toBeInTheDocument();
 		expect(streamCalls).toBe(1);
 
-		// Hiển thị dải Công suất cảm biến + Năng lượng + đồ thị Strava Telemetry + HR Zones
+		// Hiển thị dải Công suất cảm biến + Năng lượng + đồ thị Strava Telemetry (đã bỏ Zones; hover vào đồ thị nào hiện tooltip tức thời trên đồ thị đó)
 		expect(
 			screen.getByText(activitiesCopy.detail.kpi.sensorPowerBadge),
 		).toBeInTheDocument();
@@ -817,10 +783,39 @@ describe("Sprint 4 Member UI — P1 & P2 (T4.15 + T4.4)", () => {
 			}),
 		).toBeInTheDocument();
 		expect(
-			screen.getByRole("heading", {
-				name: activitiesCopy.detail.zones.title,
+			screen.queryByText(/Phân bố vùng cường độ/i),
+		).not.toBeInTheDocument();
+
+		const hrSvg = screen.getByRole("img", {
+			name: activitiesCopy.detail.charts.hrAriaLabel,
+		});
+		Object.defineProperty(hrSvg, "getBoundingClientRect", {
+			configurable: true,
+			value: () => ({
+				left: 0,
+				top: 0,
+				width: 200,
+				height: 128,
+				right: 200,
+				bottom: 128,
+				x: 0,
+				y: 0,
+				toJSON: () => ({}),
 			}),
-		).toBeInTheDocument();
+		});
+		fireEvent(
+			hrSvg,
+			new MouseEvent("pointermove", {
+				bubbles: true,
+				clientX: 190,
+				clientY: 40,
+			}),
+		);
+		const hrTooltip = screen.getByTestId("chart-tooltip-hr");
+		expect(within(hrTooltip).getByText("164 bpm")).toBeInTheDocument();
+		expect(screen.queryByTestId("chart-tooltip-pace")).not.toBeInTheDocument();
+		fireEvent.pointerLeave(hrSvg);
+		expect(screen.queryByTestId("chart-tooltip-hr")).not.toBeInTheDocument();
 
 		// Chuyển tab sang Vòng bấm đồng hồ (Laps) và Thành tích tốt nhất (Best Efforts)
 		await user.click(
@@ -925,18 +920,15 @@ describe("Sprint 4 Member UI — P1 & P2 (T4.15 + T4.4)", () => {
 							: null,
 					};
 					return HttpResponse.json({
-						event_id: 1,
 						activity_id: 4009,
-						auto_status: "review",
 						override_status: body.status,
 						final_status: body.status,
-						points_km: 15,
 					});
 				},
 			),
 		);
 
-		const adminFlow = renderMemberRouter("/activities/4009?event=dlpc-sprint4");
+		const adminFlow = renderMemberRouter("/activities/4009");
 		expect(
 			await screen.findByText(activitiesCopy.detail.adminCard.title),
 		).toBeInTheDocument();
@@ -966,8 +958,31 @@ describe("Sprint 4 Member UI — P1 & P2 (T4.15 + T4.4)", () => {
 				},
 			]);
 		});
+
+		// Sau khi đã bấm Duyệt hợp lệ -> ẩn hoàn toàn nút Duyệt hợp lệ & Từ chối, hiện nhãn Đã duyệt hợp lệ + nút Đổi quyết định
+		await waitFor(() => {
+			expect(
+				screen.getByText(activitiesCopy.detail.adminCard.approvedDecisionBadge),
+			).toBeInTheDocument();
+		});
+		expect(
+			screen.queryByRole("button", {
+				name: activitiesCopy.detail.adminCard.approveCta,
+			}),
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", {
+				name: activitiesCopy.detail.adminCard.rejectCta,
+			}),
+		).not.toBeInTheDocument();
+		expect(
+			screen.getByRole("button", {
+				name: activitiesCopy.detail.adminCard.changeDecisionCta,
+			}),
+		).toBeInTheDocument();
+
 		adminFlow.unmount();
-	});
+	}, 15_000);
 
 	it("[BR-33][BR-35] renders the 14-day event chart on the Overview tab, and multi-board BoardTab passes ?board=<slug> to /leaderboard", async () => {
 		const user = userEvent.setup();

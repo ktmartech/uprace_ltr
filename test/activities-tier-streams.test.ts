@@ -1395,13 +1395,13 @@ describe("T4.10 — Club Activity Log, 3-Tier Activity Detail & On-Demand Stream
 		expect(parsedStreams.points.length).toBe(200);
 		expect(parsedStreams.km_markers.map((m) => m.km)).toEqual([1, 2, 3]);
 		expect(parsedStreams.samples.length).toBe(320);
-		// Run cadence 88 rpm -> chuẩn hoá 176 spm + tính sải chân & GAP + HR/Pace Zones
+		// Run cadence 88 rpm -> chuẩn hoá 176 spm + tính sải chân & GAP (không trả hr_zones/pace_zones)
 		expect(parsedStreams.samples[1]?.cadence).toBe(176);
 		expect(parsedStreams.samples[1]?.watts).toBe(240);
 		expect(parsedStreams.samples[1]?.temp_c).toBe(26);
 		expect(parsedStreams.samples[1]?.stride_m).toBeGreaterThan(1);
-		expect(parsedStreams.hr_zones).toHaveLength(5);
-		expect(parsedStreams.pace_zones).toHaveLength(5);
+		expect("hr_zones" in parsedStreams).toBe(false);
+		expect("pace_zones" in parsedStreams).toBe(false);
 		// Điểm đầu ở phía Nam (y lớn hơn) -> điểm cuối ở phía Bắc (y nhỏ hơn = 0)
 		const startPt = parsedStreams.points[0];
 		const endPt = parsedStreams.points[parsedStreams.points.length - 1];

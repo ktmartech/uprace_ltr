@@ -24,7 +24,6 @@ import {
 	type StreamLatLngTuple,
 	type StreamSamplePoint,
 	type StreamSvgPoint,
-	type StreamZoneBucket,
 } from "@shared/activities";
 import { AppError } from "@shared/errors";
 import type { MyActivityStatus } from "@shared/me";
@@ -1085,173 +1084,6 @@ export function computeGapPaceSPerKm(
 	return gapSpeed > 0
 		? Math.max(0, Math.round(METERS_PER_KM / gapSpeed))
 		: null;
-}
-
-function formatZonePaceLabel(paceSec: number): string {
-	const rounded = Math.max(0, Math.round(paceSec));
-	const mm = Math.floor(rounded / 60);
-	const ss = String(rounded % 60).padStart(2, "0");
-	return `${mm}:${ss}`;
-}
-
-export function buildHrZonesFromStreams(params: {
-	readonly time?: readonly number[];
-	readonly heartrate?: readonly (number | null)[];
-	readonly maxHrHint?: number | null;
-}): StreamZoneBucket[] {
-	const time = params.time;
-	const hr = params.heartrate;
-	if (!time || !hr || time.length < 2 || hr.length !== time.length) {
-		return [];
-	}
-
-	let observedMax = 0;
-	for (const v of hr) {
-		if (typeof v === "number" && Number.isFinite(v) && v > observedMax) {
-			observedMax = v;
-		}
-	}
-	const refMaxHr =
-		params.maxHrHint && params.maxHrHint >= 120
-			? Math.max(params.maxHrHint, observedMax)
-			: observedMax >= 120
-				? observedMax
-				: 0;
-	if (refMaxHr <= 0) return [];
-
-	const b1 = Math.round(refMaxHr * 0.6);
-	const b2 = Math.round(refMaxHr * 0.7);
-	const b3 = Math.round(refMaxHr * 0.8);
-	const b4 = Math.round(refMaxHr * 0.9);
-
-	const secBuckets = [0, 0, 0, 0, 0];
-	let totalValidDt = 0;
-
-	for (let i = 1; i < time.length; i++) {
-		const dt = (time[i] ?? 0) - (time[i - 1] ?? 0);
-		if (dt <= 0 || dt > 120) continue;
-		const hVal = hr[i];
-		if (typeof hVal !== "number" || !Number.isFinite(hVal) || hVal <= 0) {
-			continue;
-		}
-		totalValidDt += dt;
-		if (hVal < b1) secBuckets[0] = (secBuckets[0] ?? 0) + dt;
-		else if (hVal < b2) secBuckets[1] = (secBuckets[1] ?? 0) + dt;
-		else if (hVal < b3) secBuckets[2] = (secBuckets[2] ?? 0) + dt;
-		else if (hVal < b4) secBuckets[3] = (secBuckets[3] ?? 0) + dt;
-		else secBuckets[4] = (secBuckets[4] ?? 0) + dt;
-	}
-
-	if (totalValidDt <= 0) return [];
-
-	const meta = [
-		{ zone: 1, label: "Z1 · Khởi động", range_text: `< ${b1} bpm` },
-		{ zone: 2, label: "Z2 · Bền cơ bản", range_text: `${b1}–${b2 - 1} bpm` },
-		{
-			zone: 3,
-			label: "Z3 · Nhịp độ (Tempo)",
-			range_text: `${b2}–${b3 - 1} bpm`,
-		},
-		{
-			zone: 4,
-			label: "Z4 · Ngưỡng (Threshold)",
-			range_text: `${b3}–${b4 - 1} bpm`,
-		},
-		{ zone: 5, label: "Z5 · Tối đa (VO2Max)", range_text: `≥ ${b4} bpm` },
-	] as const;
-
-	return meta.map((m, idx) => {
-		const secs = Math.round(secBuckets[idx] ?? 0);
-		return {
-			zone: m.zone,
-			label: m.label,
-			range_text: m.range_text,
-			seconds: secs,
-			pct: round1(((secBuckets[idx] ?? 0) / totalValidDt) * 100),
-		};
-	});
-}
-
-export function buildPaceZonesFromStreams(params: {
-	readonly time?: readonly number[];
-	readonly velocitySmooth?: readonly number[];
-	readonly moving?: readonly boolean[];
-	readonly avgSpeedHint?: number | null;
-	readonly isFootSport: boolean;
-}): StreamZoneBucket[] {
-	if (!params.isFootSport) return [];
-	const time = params.time;
-	const vel = params.velocitySmooth;
-	if (!time || !vel || time.length < 2 || vel.length !== time.length) {
-		return [];
-	}
-	const mov = params.moving?.length === time.length ? params.moving : undefined;
-
-	let weightedSpeedSum = 0;
-	let movingDtSum = 0;
-	for (let i = 1; i < time.length; i++) {
-		const dt = (time[i] ?? 0) - (time[i - 1] ?? 0);
-		if (dt <= 0 || dt > 120) continue;
-		const v = vel[i] ?? 0;
-		const isMov = mov ? mov[i] === true : v >= 0.5;
-		if (!isMov || v < 0.5) continue;
-		weightedSpeedSum += v * dt;
-		movingDtSum += dt;
-	}
-
-	if (movingDtSum <= 0) return [];
-	const refSpeed =
-		params.avgSpeedHint && params.avgSpeedHint >= 0.8
-			? params.avgSpeedHint
-			: weightedSpeedSum / movingDtSum;
-	if (refSpeed < 0.8) return [];
-
-	const s1 = refSpeed * 0.82;
-	const s2 = refSpeed * 0.94;
-	const s3 = refSpeed * 1.04;
-	const s4 = refSpeed * 1.15;
-
-	const secBuckets = [0, 0, 0, 0, 0];
-	for (let i = 1; i < time.length; i++) {
-		const dt = (time[i] ?? 0) - (time[i - 1] ?? 0);
-		if (dt <= 0 || dt > 120) continue;
-		const v = vel[i] ?? 0;
-		const isMov = mov ? mov[i] === true : v >= 0.5;
-		if (!isMov || v < 0.5) continue;
-		if (v < s1) secBuckets[0] = (secBuckets[0] ?? 0) + dt;
-		else if (v < s2) secBuckets[1] = (secBuckets[1] ?? 0) + dt;
-		else if (v < s3) secBuckets[2] = (secBuckets[2] ?? 0) + dt;
-		else if (v < s4) secBuckets[3] = (secBuckets[3] ?? 0) + dt;
-		else secBuckets[4] = (secBuckets[4] ?? 0) + dt;
-	}
-
-	const p1 = formatZonePaceLabel(METERS_PER_KM / s1);
-	const p2 = formatZonePaceLabel(METERS_PER_KM / s2);
-	const p3 = formatZonePaceLabel(METERS_PER_KM / s3);
-	const p4 = formatZonePaceLabel(METERS_PER_KM / s4);
-
-	const meta = [
-		{ zone: 1, label: "Z1 · Nhẹ / Hồi phục", range_text: `Chậm hơn ${p1}/km` },
-		{ zone: 2, label: "Z2 · Nền tảng (Easy)", range_text: `${p2} – ${p1}/km` },
-		{ zone: 3, label: "Z3 · Ổn định (Steady)", range_text: `${p3} – ${p2}/km` },
-		{ zone: 4, label: "Z4 · Tempo / Ngưỡng", range_text: `${p4} – ${p3}/km` },
-		{
-			zone: 5,
-			label: "Z5 · Biến tốc / Nước rút",
-			range_text: `Nhanh hơn ${p4}/km`,
-		},
-	] as const;
-
-	return meta.map((m, idx) => {
-		const secs = Math.round(secBuckets[idx] ?? 0);
-		return {
-			zone: m.zone,
-			label: m.label,
-			range_text: m.range_text,
-			seconds: secs,
-			pct: round1(((secBuckets[idx] ?? 0) / movingDtSum) * 100),
-		};
-	});
 }
 
 export function buildTelemetrySamplesAndMarkers(params: {
@@ -2315,19 +2147,6 @@ export function createActivitiesRoutes(
 			moving: parsedStreams.moving?.data,
 			latlng: parsedStreams.latlng?.data,
 		});
-		const hrZones = buildHrZonesFromStreams({
-			time: parsedStreams.time?.data,
-			heartrate: parsedStreams.heartrate?.data,
-			maxHrHint: baseRow.max_hr,
-		});
-		const paceZones = buildPaceZonesFromStreams({
-			time: parsedStreams.time?.data,
-			velocitySmooth: parsedStreams.velocity_smooth?.data,
-			moving: parsedStreams.moving?.data,
-			avgSpeedHint: baseRow.average_speed,
-			isFootSport: isFootSportType(baseRow.sport_type),
-		});
-
 		const baseData: Omit<ActivityStreamsResponse, "cached"> = {
 			activity_id: activityId,
 			track,
@@ -2335,8 +2154,6 @@ export function createActivitiesRoutes(
 			km_markers: kmMarkers,
 			km_series: kmSeries,
 			samples,
-			hr_zones: hrZones,
-			pace_zones: paceZones,
 		};
 
 		setCachedStreams(activityId, baseData, now, cacheTtlSec);
