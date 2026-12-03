@@ -223,14 +223,6 @@ export function EventDetailPage({
 					/>
 				)}
 
-				{me.data?.role === "admin" && (
-					<div className="mb-5">
-						<Suspense fallback={null}>
-							<LazyOrganizerSidebar eventSlug={detail.slug} />
-						</Suspense>
-					</div>
-				)}
-
 				<div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
 					<div className="flex flex-wrap items-center gap-2">
 						<Button variant="outline" size="sm" asChild>
@@ -309,6 +301,14 @@ export function EventDetailPage({
 						</span>
 					</span>
 				</div>
+
+				{me.data?.role === "admin" && (
+					<div className="mb-5">
+						<Suspense fallback={null}>
+							<LazyOrganizerSidebar eventSlug={detail.slug} />
+						</Suspense>
+					</div>
+				)}
 
 				<Tabs value={activeTab} onValueChange={handleTabChange}>
 					<TabsList aria-label={eventsCopy.detail.tabsAriaLabel}>
