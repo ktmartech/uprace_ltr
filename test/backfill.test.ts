@@ -10,6 +10,8 @@ import { OAUTH_STATE_COOKIE } from "../src/auth/oauth";
 import { resetEnvValidationCacheForTests } from "../src/env";
 import { createApp } from "../src/index";
 import {
+	BACKFILL_FAILED_RETRY_SECONDS,
+	enqueueUserBackfill,
 	resumePendingBackfills,
 	runUserBackfill,
 } from "../src/strava/backfill";
@@ -740,5 +742,49 @@ describe("T2.10 — Strava Backfill pagination, quota pause/resume & LATE_SYNC p
 		expect(recovered.processedUsers).toBe(1);
 		expect(recovered.results[0]?.outcome).toBe("completed");
 		expect(athleteId).toBeGreaterThan(0);
+	});
+
+	it("retries failed jobs after the cooldown, but never ones that need a Strava reconnect", async () => {
+		const { userId } = await seedParticipantAndEvent();
+		const emptySource = {
+			name: "strava" as const,
+			async listActivities() {
+				return { activities: [], rateLimit: null };
+			},
+			async getActivity() {
+				return { activity: null, rateLimit: null };
+			},
+			async listAllActivities() {
+				return {
+					activities: [],
+					nextPage: null,
+					stoppedEarly: false,
+					rateLimit: null,
+				};
+			},
+		};
+		await env.DB.prepare("DELETE FROM backfill_jobs").run();
+		const fail = async (lastError: string) => {
+			await enqueueUserBackfill(env.DB, userId, LATE_JOIN_NOW);
+			await env.DB.prepare(
+				"UPDATE backfill_jobs SET status = 'failed', last_error = ?1 WHERE user_id = ?2",
+			)
+				.bind(lastError, userId)
+				.run();
+		};
+		const resumeAt = (now: number) =>
+			resumePendingBackfills(env, {
+				activitySource: emptySource,
+				now: () => now,
+			});
+		const later = LATE_JOIN_NOW + BACKFILL_FAILED_RETRY_SECONDS;
+
+		await fail("STRAVA_MALFORMED_RESPONSE");
+		expect((await resumeAt(later - 1)).processedUsers).toBe(0);
+		const retried = await resumeAt(later);
+		expect(retried.results.map((r) => r.outcome)).toEqual(["completed"]);
+
+		await fail("STRAVA_REAUTH_REQUIRED");
+		expect((await resumeAt(later + 86_400)).processedUsers).toBe(0);
 	});
 });

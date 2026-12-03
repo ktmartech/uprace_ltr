@@ -87,7 +87,8 @@ export const meEventCopy = {
 		backfillPending: "Đang chờ đồng bộ lịch sử hoạt động từ Strava…",
 		backfillRunning: "Đang quét và chấm điểm hoạt động lịch sử từ Strava…",
 		backfillFailed:
-			"Đồng bộ lịch sử tạm gián đoạn — hệ thống sẽ tự thử lại trong chu kỳ kế tiếp.",
+			"Đồng bộ lịch sử bị gián đoạn. Hệ thống sẽ tự thử lại sau vài giờ; nếu vẫn lỗi, hãy đăng nhập lại Strava rồi bấm đồng bộ.",
+		backfillDone: "Đã đồng bộ xong hoạt động từ Strava.",
 		backfillHelpLink: "Xem hướng dẫn xử lý",
 		kmLabelTotal: "Quãng đường thực hợp lệ",
 		kmLabelPoints: "Quãng đường điểm tích luỹ",

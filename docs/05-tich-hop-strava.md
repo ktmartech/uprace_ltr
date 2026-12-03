@@ -141,6 +141,8 @@ Mapping sang bảng `activities`:
 
 ## 6. Backfill khi user mới kết nối / tham gia sự kiện
 
+Việc lỗi (`backfill_jobs.status = 'failed'`) được cron 5 phút thử lại sau 3 giờ, trừ khi VĐV phải kết nối lại Strava. Khi còn `pending`/`running`, trang tiến độ tự hỏi lại mỗi 5 giây (sau 2 phút giãn còn 30 giây) và làm mới số liệu khi xong.
+
 ```
 for page in 1..:
   GET /athlete/activities?after={event.start_at}&before={min(now, event.end_at)}&per_page=100&page={page}

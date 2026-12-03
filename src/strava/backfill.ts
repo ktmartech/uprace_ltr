@@ -33,6 +33,8 @@ import { shouldFetchActivityDetail } from "./mapper";
 
 const MAX_IN_CLAUSE_IDS = 90;
 const UPSERT_BATCH_CHUNK = 50;
+/** Việc `failed` được cron thử lại sau khoảng nghỉ này (trừ khi VĐV phải kết nối lại Strava). */
+export const BACKFILL_FAILED_RETRY_SECONDS = 3 * 60 * 60;
 
 export type BackfillOutcome =
 	| "completed"
@@ -676,6 +678,7 @@ export async function runUserBackfill(
 		}
 
 		// Hoàn tất toàn bộ trang tóm tắt + chi tiết → chấm lại toàn bộ sự kiện liên quan & báo DO 1 lần
+		await evaluateAndNotifyUser();
 		await saveBackfillProgress(db, {
 			userId,
 			afterTs,
@@ -686,7 +689,6 @@ export async function runUserBackfill(
 			lastError: null,
 			now,
 		});
-		await evaluateAndNotifyUser();
 
 		return {
 			userId,
@@ -784,7 +786,8 @@ export async function runUserBackfill(
 }
 
 /**
- * Quét các bản ghi `backfill_jobs` còn dở (`pending` / `running`) theo thứ tự cũ nhất trước để chạy tiếp (dùng ở cron T2.12).
+ * Quét các bản ghi `backfill_jobs` còn dở (`pending` / `running`) theo thứ tự cũ nhất trước để chạy tiếp (dùng ở cron T2.12),
+ * sau đó thử lại việc `failed` đã nghỉ đủ `BACKFILL_FAILED_RETRY_SECONDS`.
  */
 export async function resumePendingBackfills(
 	env: Env,
@@ -793,14 +796,19 @@ export async function resumePendingBackfills(
 	const maxUsers = options.maxUsers ?? 10;
 	const maxTotalCalls = options.maxTotalStravaCalls ?? Number.POSITIVE_INFINITY;
 
+	const now = options.now?.() ?? Math.floor(Date.now() / 1000);
+
 	const { results: jobs } = await env.DB.prepare(
 		`SELECT user_id
 		 FROM backfill_jobs
 		 WHERE status IN ('pending', 'running')
-		 ORDER BY updated_at ASC
+		    OR (status = 'failed'
+		        AND COALESCE(last_error, '') != 'STRAVA_REAUTH_REQUIRED'
+		        AND updated_at <= ?2)
+		 ORDER BY status = 'failed', updated_at ASC
 		 LIMIT ?1`,
 	)
-		.bind(maxUsers)
+		.bind(maxUsers, now - BACKFILL_FAILED_RETRY_SECONDS)
 		.all<{ user_id: number }>();
 
 	const results: BackfillResult[] = [];

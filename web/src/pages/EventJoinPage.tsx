@@ -52,11 +52,11 @@ import { Badge, StatusPill } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { eventsCopy } from "@/copy/events";
 import { meQueryKey, useMe } from "@/hooks/useMe";
+import { useMyProgressQuery } from "@/hooks/useMyProgressQuery";
 import {
 	ApiError,
 	eventKeys,
 	fetchEventDetail,
-	fetchMyEventProgress,
 	giveConsent,
 	type JoinEventResponse,
 	joinEvent,
@@ -877,9 +877,7 @@ export function EventJoinPage() {
 		retry: shouldRetryJoinQuery,
 	});
 
-	const myProgressQuery = useQuery({
-		queryKey: eventKeys.myProgress(slug ?? ""),
-		queryFn: () => fetchMyEventProgress(slug ?? ""),
+	const myProgressQuery = useMyProgressQuery(slug ?? "", {
 		enabled: Boolean(slug) && signedInMe !== null,
 		retry: shouldRetryJoinQuery,
 	});

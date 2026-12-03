@@ -4,7 +4,7 @@ import type {
 	MyEventBlockBanner,
 	MyProgressJoined,
 } from "@shared/me";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
 	ArrowRight,
 	Ban,
@@ -38,12 +38,8 @@ import { StatusPill } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { meEventCopy } from "@/copy/me-event";
 import { useMe } from "@/hooks/useMe";
-import {
-	ApiError,
-	eventKeys,
-	fetchMyEventProgress,
-	resyncMyActivities,
-} from "@/lib/api";
+import { useMyProgressQuery } from "@/hooks/useMyProgressQuery";
+import { ApiError, eventKeys, resyncMyActivities } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 function shouldRetryMeQuery(failureCount: number, error: unknown): boolean {
@@ -818,9 +814,7 @@ export function MyProgressTab({
 	const isGuest =
 		(!me.isPending && !me.isError && me.data === null) || isMeUnauthorized;
 
-	const query = useQuery({
-		queryKey: eventKeys.myProgress(detail.slug),
-		queryFn: () => fetchMyEventProgress(detail.slug),
+	const query = useMyProgressQuery(detail.slug, {
 		enabled: !me.isPending && !me.isError && me.data != null,
 		retry: shouldRetryMeQuery,
 	});
