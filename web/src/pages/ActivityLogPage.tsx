@@ -68,9 +68,13 @@ function pickDefaultEventSlug(events: readonly EventSummary[]): string {
 		"finalized",
 	];
 	for (const status of preferredStatuses) {
+		const joined = events.find((ev) => ev.status === status && ev.joined);
+		if (joined) return joined.slug;
 		const found = events.find((ev) => ev.status === status);
 		if (found) return found.slug;
 	}
+	const anyJoined = events.find((ev) => ev.joined);
+	if (anyJoined) return anyJoined.slug;
 	return events[0]?.slug ?? "";
 }
 
@@ -346,7 +350,9 @@ export function ActivityLogPage() {
 									)}
 									{events.map((ev) => (
 										<option key={ev.slug} value={ev.slug}>
-											{ev.name}
+											{ev.joined && events.length > 1
+												? `${ev.name} (${activitiesCopy.log.joinedSuffix})`
+												: ev.name}
 										</option>
 									))}
 								</>

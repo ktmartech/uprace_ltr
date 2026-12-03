@@ -385,10 +385,13 @@ describe("ManageEventsPage (BR-21, BR-22, BR-23, BR-24)", () => {
 		// BR-21: Không có bất kỳ nút xoá sự kiện nào trên trang
 		expect(screen.queryByRole("button", { name: /xoá/i })).toBeNull();
 
-		// BR-24: Gỡ công bố hiện cho upcoming nhưng ẩn cho running
-		expect(
-			screen.getByRole("button", { name: /Gỡ công bố Giải Sắp Tới/i }),
-		).toBeInTheDocument();
+		// BR-24: Gỡ công bố hiện cho upcoming nhưng ẩn cho running; các nút thao tác là icon 1 hàng (flex-nowrap)
+		const unpublishUpcomingBtn = screen.getByRole("button", {
+			name: /Gỡ công bố Giải Sắp Tới/i,
+		});
+		expect(unpublishUpcomingBtn).toBeInTheDocument();
+		expect(unpublishUpcomingBtn.textContent).toBe("");
+		expect(unpublishUpcomingBtn.closest("div.flex-nowrap")).not.toBeNull();
 		expect(
 			screen.queryByRole("button", { name: /Gỡ công bố Giải Đang Chạy/i }),
 		).toBeNull();

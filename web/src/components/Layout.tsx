@@ -1,6 +1,6 @@
 import type { EventSummary } from "@shared/events";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Calendar, Shield, Trophy, User } from "lucide-react";
+import { Activity, Calendar, Shield, User } from "lucide-react";
 import {
 	lazy,
 	Suspense,
@@ -33,7 +33,25 @@ const LazyAdminNavBadge = lazy(async () => ({
 	default: (await import("@/components/admin/AdminNavBadge")).AdminNavBadge,
 }));
 
-/** Chọn giải mặc định theo độ ưu tiên trạng thái (ưu tiên giải đã tham gia nếu cùng mức). */
+/** Chọn giải đã tham gia mặc định theo độ ưu tiên trạng thái (trả `null` nếu chưa tham gia giải nào). */
+export function pickDefaultJoinedSlug(
+	events: readonly EventSummary[],
+): string | null {
+	const preferredStatuses: readonly EventSummary["status"][] = [
+		"running",
+		"grace",
+		"awaiting_finalize",
+		"finalized",
+		"upcoming",
+	];
+	for (const status of preferredStatuses) {
+		const joined = events.find((ev) => ev.status === status && ev.joined);
+		if (joined) return joined.slug;
+	}
+	return events.find((ev) => ev.joined)?.slug ?? null;
+}
+
+/** Chọn giải mặc định của CLB (ưu tiên giải đã tham gia nếu cùng mức). */
 function pickDefaultEventSlug(events: readonly EventSummary[]): string | null {
 	const preferredStatuses: readonly EventSummary["status"][] = [
 		"running",
@@ -241,33 +259,30 @@ function ShellContent() {
 		},
 	});
 
-	const defaultSlug = useMemo(
+	const defaultClubSlug = useMemo(
 		() => pickDefaultEventSlug(eventsQuery.data?.events ?? []),
 		[eventsQuery.data?.events],
 	);
-	const activeSlug = explicitSlug ?? defaultSlug;
-	const encodedActiveSlug = activeSlug ? encodeURIComponent(activeSlug) : null;
+	const defaultJoinedSlug = useMemo(
+		() => pickDefaultJoinedSlug(eventsQuery.data?.events ?? []),
+		[eventsQuery.data?.events],
+	);
+	const activeClubSlug = explicitSlug ?? defaultClubSlug;
+	const activeMyProgressSlug = explicitSlug ?? defaultJoinedSlug;
 
-	const leaderboardTo = encodedActiveSlug
-		? `/events/${encodedActiveSlug}/leaderboard`
-		: "/events";
-	const activityLogTo = encodedActiveSlug
-		? `/activities?event=${encodedActiveSlug}`
+	const activityLogTo = activeClubSlug
+		? `/activities?event=${encodeURIComponent(activeClubSlug)}`
 		: "/activities";
-	const myProgressTo = encodedActiveSlug
-		? `/events/${encodedActiveSlug}/me`
-		: "/events";
-
-	const isLeaderboardActive =
-		pathname.endsWith("/leaderboard") ||
-		pathname.includes("/teams/") ||
-		(Boolean(slug) && pathname === `/events/${slug}` && tab === "board");
+	const myProgressTo = activeMyProgressSlug
+		? `/events/${encodeURIComponent(activeMyProgressSlug)}/me`
+		: "/my-progress";
 
 	const isActivityLogActive = pathname.startsWith("/activities");
 	const isAdminActive = pathname.startsWith("/admin");
 	const isMeProfileActive = pathname === "/me";
 
 	const isMyProgressActive =
+		pathname === "/my-progress" ||
 		(Boolean(slug) && pathname === `/events/${slug}/me`) ||
 		(Boolean(slug) &&
 			pathname === `/events/${slug}` &&
@@ -275,10 +290,7 @@ function ShellContent() {
 
 	const isEventsActive =
 		pathname === "/events" ||
-		(Boolean(slug) &&
-			!isLeaderboardActive &&
-			!isMyProgressActive &&
-			pathname.startsWith("/events/"));
+		(pathname.startsWith("/events/") && !isMyProgressActive);
 
 	const desktopItemClass = (active: boolean) =>
 		cn(
@@ -333,14 +345,6 @@ function ShellContent() {
 							>
 								<Calendar aria-hidden className="size-4" />
 								<span>{copy.shell.desktopNav.events}</span>
-							</Link>
-							<Link
-								to={leaderboardTo}
-								aria-current={isLeaderboardActive ? "page" : undefined}
-								className={desktopItemClass(isLeaderboardActive)}
-							>
-								<Trophy aria-hidden className="size-4" />
-								<span>{copy.shell.desktopNav.leaderboard}</span>
 							</Link>
 							<Link
 								to={activityLogTo}
@@ -445,7 +449,7 @@ function ShellContent() {
 					aria-label={copy.shell.mobileNavLabel}
 					className={cn(
 						"fixed inset-x-0 bottom-0 z-35 grid h-[calc(var(--spacing-mobile-nav)+env(safe-area-inset-bottom,0px))] border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md lg:hidden",
-						isAdmin ? "grid-cols-5" : "grid-cols-4",
+						isAdmin ? "grid-cols-4" : "grid-cols-3",
 					)}
 				>
 					<Link
@@ -455,14 +459,6 @@ function ShellContent() {
 					>
 						<Calendar aria-hidden className="size-5" />
 						<span>{copy.shell.mobileNav.events}</span>
-					</Link>
-					<Link
-						to={leaderboardTo}
-						aria-current={isLeaderboardActive ? "page" : undefined}
-						className={mobileItemClass(isLeaderboardActive)}
-					>
-						<Trophy aria-hidden className="size-5" />
-						<span>{copy.shell.mobileNav.boards}</span>
 					</Link>
 					<Link
 						to={activityLogTo}

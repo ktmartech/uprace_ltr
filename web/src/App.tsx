@@ -56,6 +56,13 @@ export const routes: RouteObject[] = [
 				}),
 			},
 			{
+				path: "/my-progress",
+				lazy: async () => ({
+					Component: (await import("@/pages/EventMyProgressPage"))
+						.EventMyProgressPage,
+				}),
+			},
+			{
 				path: "/activities",
 				lazy: async () => ({
 					Component: (await import("@/pages/ActivityLogPage")).ActivityLogPage,

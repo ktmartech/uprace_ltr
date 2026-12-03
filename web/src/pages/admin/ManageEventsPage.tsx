@@ -18,7 +18,7 @@ import {
 	Square,
 	Star,
 } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { DecisionDialog } from "@/components/admin/DecisionDialog";
 import { formatDateInTz, formatKm } from "@/components/me/me-format";
@@ -97,6 +97,26 @@ const columnHelper = createColumnHelper<
 	typeof manageTableFeatures,
 	AdminEventListItem
 >();
+
+function ActionIconTip({
+	label,
+	children,
+}: {
+	readonly label: string;
+	readonly children: ReactNode;
+}) {
+	return (
+		<span className="group/tip relative inline-flex shrink-0">
+			{children}
+			<span
+				aria-hidden
+				className="pointer-events-none invisible absolute right-0 bottom-[calc(100%+6px)] z-20 rounded-md bg-ink px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-surface opacity-0 shadow-sm transition-opacity duration-[var(--duration-fast)] group-focus-within/tip:visible group-focus-within/tip:opacity-100 group-hover/tip:visible group-hover/tip:opacity-100"
+			>
+				{label}
+			</span>
+		</span>
+	);
+}
 
 /**
  * Trang Quản lý danh sách sự kiện (`/admin/events`, `docs/12 §5`, `mockup/app.js:3236`).
@@ -393,132 +413,164 @@ export function ManageEventsPage() {
 						const canBlock = ev.published && !isLocked && !isEnded;
 						const canEndNow = ev.display_status === "running" && !isLocked;
 
+						const hasDangerActions = canBlock || canEndNow;
+						const iconBtnClass =
+							"size-8 shrink-0 rounded-md p-0 text-ink-2 hover:text-ink";
+						const dangerIconBtnClass =
+							"size-8 shrink-0 rounded-md border-danger-border bg-danger-bg p-0 text-danger-text hover:bg-danger hover:text-white";
+
 						return (
-							<div className="flex flex-wrap items-center justify-end gap-1.5">
-								<Link
-									to={`/admin/events/${ev.id}?tab=info`}
-									title={adminCopy.manageEvents.actions.edit}
-									aria-label={`${adminCopy.manageEvents.actions.edit} ${ev.name}`}
-									className={cn(
-										buttonVariants({ variant: "outline", size: "sm" }),
-										"px-2.5",
-									)}
-								>
-									<Pencil aria-hidden />
-									<span className="sr-only sm:not-sr-only">
-										{adminCopy.manageEvents.actions.edit}
-									</span>
-								</Link>
-
-								<Link
-									to={`/admin/events/${ev.id}?tab=rules`}
-									title={adminCopy.manageEvents.actions.rules}
-									aria-label={`${adminCopy.manageEvents.actions.rules} ${ev.name}`}
-									className={cn(
-										buttonVariants({ variant: "outline", size: "sm" }),
-										"px-2.5",
-									)}
-								>
-									<SlidersHorizontal aria-hidden />
-								</Link>
-
-								{ev.published && !isLocked && (
+							<div className="inline-flex flex-nowrap items-center justify-end gap-1 whitespace-nowrap">
+								<ActionIconTip label={adminCopy.manageEvents.actions.edit}>
 									<Link
-										to={`/events/${encodeURIComponent(ev.slug)}`}
-										title={adminCopy.manageEvents.actions.viewPublic}
-										aria-label={`${adminCopy.manageEvents.actions.viewPublic} ${ev.name}`}
+										to={`/admin/events/${ev.id}?tab=info`}
+										title={adminCopy.manageEvents.actions.edit}
+										aria-label={`${adminCopy.manageEvents.actions.edit} ${ev.name}`}
 										className={cn(
 											buttonVariants({ variant: "outline", size: "sm" }),
-											"px-2.5",
+											iconBtnClass,
 										)}
 									>
-										<ExternalLink aria-hidden />
+										<Pencil aria-hidden />
 									</Link>
+								</ActionIconTip>
+
+								<ActionIconTip label={adminCopy.manageEvents.actions.rules}>
+									<Link
+										to={`/admin/events/${ev.id}?tab=rules`}
+										title={adminCopy.manageEvents.actions.rules}
+										aria-label={`${adminCopy.manageEvents.actions.rules} ${ev.name}`}
+										className={cn(
+											buttonVariants({ variant: "outline", size: "sm" }),
+											iconBtnClass,
+										)}
+									>
+										<SlidersHorizontal aria-hidden />
+									</Link>
+								</ActionIconTip>
+
+								{ev.published && !isLocked && (
+									<ActionIconTip
+										label={adminCopy.manageEvents.actions.viewPublic}
+									>
+										<Link
+											to={`/events/${encodeURIComponent(ev.slug)}`}
+											title={adminCopy.manageEvents.actions.viewPublic}
+											aria-label={`${adminCopy.manageEvents.actions.viewPublic} ${ev.name}`}
+											className={cn(
+												buttonVariants({ variant: "outline", size: "sm" }),
+												iconBtnClass,
+											)}
+										>
+											<ExternalLink aria-hidden />
+										</Link>
+									</ActionIconTip>
 								)}
 
 								{canPublish && (
-									<Button
-										variant="outline"
-										size="sm"
-										disabled={isBusyAction}
-										title={adminCopy.manageEvents.actions.publish}
-										aria-label={`${adminCopy.manageEvents.actions.publish} ${ev.name}`}
-										onClick={() => publishMutation.mutate(ev)}
-									>
-										<Eye aria-hidden />
-										<span>{adminCopy.manageEvents.actions.publish}</span>
-									</Button>
+									<ActionIconTip label={adminCopy.manageEvents.actions.publish}>
+										<Button
+											variant="outline"
+											size="sm"
+											disabled={isBusyAction}
+											title={adminCopy.manageEvents.actions.publish}
+											aria-label={`${adminCopy.manageEvents.actions.publish} ${ev.name}`}
+											onClick={() => publishMutation.mutate(ev)}
+											className="size-8 shrink-0 rounded-md border-brand-100 bg-tint p-0 text-brand-text hover:bg-tint-hover"
+										>
+											<Eye aria-hidden />
+										</Button>
+									</ActionIconTip>
 								)}
 
 								{canUnpublish && (
+									<ActionIconTip
+										label={adminCopy.manageEvents.actions.unpublish}
+									>
+										<Button
+											variant="outline"
+											size="sm"
+											disabled={isBusyAction}
+											title={adminCopy.manageEvents.actions.unpublish}
+											aria-label={`${adminCopy.manageEvents.actions.unpublish} ${ev.name}`}
+											onClick={() => unpublishMutation.mutate(ev)}
+											className="size-8 shrink-0 rounded-md border-warn-border bg-warn-bg p-0 text-warn-text hover:opacity-90"
+										>
+											<EyeOff aria-hidden />
+										</Button>
+									</ActionIconTip>
+								)}
+
+								<ActionIconTip label={adminCopy.manageEvents.actions.duplicate}>
 									<Button
 										variant="outline"
 										size="sm"
 										disabled={isBusyAction}
-										title={adminCopy.manageEvents.actions.unpublish}
-										aria-label={`${adminCopy.manageEvents.actions.unpublish} ${ev.name}`}
-										onClick={() => unpublishMutation.mutate(ev)}
+										title={adminCopy.manageEvents.actions.duplicate}
+										aria-label={`${adminCopy.manageEvents.actions.duplicate} ${ev.name}`}
+										onClick={() => duplicateMutation.mutate(ev)}
+										className={iconBtnClass}
 									>
-										<EyeOff aria-hidden />
-										<span>{adminCopy.manageEvents.actions.unpublish}</span>
+										<Copy aria-hidden />
 									</Button>
-								)}
-
-								<Button
-									variant="outline"
-									size="sm"
-									disabled={isBusyAction}
-									title={adminCopy.manageEvents.actions.duplicate}
-									aria-label={`${adminCopy.manageEvents.actions.duplicate} ${ev.name}`}
-									onClick={() => duplicateMutation.mutate(ev)}
-									className="px-2.5"
-								>
-									<Copy aria-hidden />
-								</Button>
+								</ActionIconTip>
 
 								{isLocked && (
-									<Button
-										variant="outline"
-										size="sm"
-										title={adminCopy.manageEvents.actions.unblock}
-										aria-label={`${adminCopy.manageEvents.actions.unblock} ${ev.name}`}
-										onClick={() =>
-											setPendingDialog({ kind: "unblock", event: ev })
-										}
-									>
-										<LockOpen aria-hidden />
-										<span>{adminCopy.manageEvents.actions.unblock}</span>
-									</Button>
+									<ActionIconTip label={adminCopy.manageEvents.actions.unblock}>
+										<Button
+											variant="outline"
+											size="sm"
+											title={adminCopy.manageEvents.actions.unblock}
+											aria-label={`${adminCopy.manageEvents.actions.unblock} ${ev.name}`}
+											onClick={() =>
+												setPendingDialog({ kind: "unblock", event: ev })
+											}
+											className="size-8 shrink-0 rounded-md border-ok-border bg-ok-bg p-0 text-ok-text hover:opacity-90"
+										>
+											<LockOpen aria-hidden />
+										</Button>
+									</ActionIconTip>
+								)}
+
+								{hasDangerActions && (
+									<span
+										aria-hidden
+										className="mx-0.5 h-4 w-px shrink-0 bg-border"
+									/>
 								)}
 
 								{canBlock && (
-									<Button
-										variant="danger"
-										size="sm"
-										title={adminCopy.manageEvents.actions.block}
-										aria-label={`${adminCopy.manageEvents.actions.block} ${ev.name}`}
-										onClick={() =>
-											setPendingDialog({ kind: "block", event: ev })
-										}
-										className="px-2.5"
-									>
-										<Lock aria-hidden />
-									</Button>
+									<ActionIconTip label={adminCopy.manageEvents.actions.block}>
+										<Button
+											variant="outline"
+											size="sm"
+											title={adminCopy.manageEvents.actions.block}
+											aria-label={`${adminCopy.manageEvents.actions.block} ${ev.name}`}
+											onClick={() =>
+												setPendingDialog({ kind: "block", event: ev })
+											}
+											className={dangerIconBtnClass}
+										>
+											<Lock aria-hidden />
+										</Button>
+									</ActionIconTip>
 								)}
 
 								{canEndNow && (
-									<Button
-										variant="danger"
-										size="sm"
-										title={adminCopy.manageEvents.actions.endNow}
-										aria-label={`${adminCopy.manageEvents.actions.endNow} ${ev.name}`}
-										onClick={() =>
-											setPendingDialog({ kind: "endNow", event: ev })
-										}
-										className="px-2.5"
-									>
-										<Square aria-hidden />
-									</Button>
+									<ActionIconTip label={adminCopy.manageEvents.actions.endNow}>
+										<Button
+											variant="outline"
+											size="sm"
+											title={adminCopy.manageEvents.actions.endNow}
+											aria-label={`${adminCopy.manageEvents.actions.endNow} ${ev.name}`}
+											onClick={() =>
+												setPendingDialog({ kind: "endNow", event: ev })
+											}
+											className={dangerIconBtnClass}
+										>
+											<Square aria-hidden />
+										</Button>
+									</ActionIconTip>
 								)}
 							</div>
 						);
@@ -659,7 +711,15 @@ export function ManageEventsPage() {
 									className="transition-colors duration-[var(--duration-fast)] hover:bg-subtle/60"
 								>
 									{row.getAllCells().map((cell) => (
-										<td key={cell.id} className="px-4 py-3.5 align-top">
+										<td
+											key={cell.id}
+											className={cn(
+												"px-4 py-3.5",
+												cell.column.id === "actions"
+													? "text-right align-middle whitespace-nowrap"
+													: "align-top",
+											)}
+										>
 											<table.FlexRender cell={cell} />
 										</td>
 									))}

@@ -224,6 +224,18 @@ export const meEventCopy = {
 		backToEvent: "Quay lại sự kiện",
 		backToEventsList: "Về danh sách sự kiện",
 		notFound: "Không tìm thấy sự kiện hoặc sự kiện chưa mở công khai.",
+		eventSelectAriaLabel: "Chọn giải chạy xem tiến độ",
+		joinedSuffix: "Đã tham gia",
+		joinedCountBadge: (count: number) => `Đang tham gia ${count} giải`,
+		noJoinedHeading: "Bạn chưa tham gia giải chạy nào",
+		noJoinedDescription:
+			"Tham gia một sự kiện đang mở của CLB để hệ thống tự động đồng bộ hoạt động Strava và theo dõi tiến độ cá nhân tại đây.",
+		noClubEventsDescription:
+			"Hiện CLB chưa có sự kiện nào đang mở. Vui lòng quay lại sau khi Ban Tổ Chức công bố giải mới.",
+		openEventsHeading: "Sự kiện có thể tham gia ngay",
+		viewEventCta: "Chi tiết",
+		joinEventCta: "Tham gia",
+		exploreEventsCta: "Xem tất cả sự kiện",
 		viewAriaLabel: "Chế độ xem cá nhân",
 		views: {
 			progress: "Tiến độ của tôi",

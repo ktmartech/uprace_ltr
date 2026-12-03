@@ -99,6 +99,7 @@ export const activitiesCopy = {
 		privacyNotice:
 			"Thành viên CLB chỉ thấy chỉ số tổng hợp (ngày, cự ly, thời gian, pace, trạng thái); bản đồ GPS, nhịp tim và giờ xuất phát chỉ chủ hoạt động và Ban Tổ Chức xem được.",
 		eventSelectAriaLabel: "Chọn sự kiện xem nhật ký",
+		joinedSuffix: "Đã tham gia",
 		searchPlaceholder: "Tìm theo tên VĐV hoặc mã bài...",
 		searchAriaLabel: "Tìm kiếm theo tên vận động viên hoặc mã bài",
 		teamSelectAriaLabel: "Lọc theo đội thi đấu",

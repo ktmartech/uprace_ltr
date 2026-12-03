@@ -11,7 +11,6 @@ export const copy = {
 	nav: {
 		home: "Trang chủ",
 		events: shellCopy.desktopNav.events,
-		leaderboard: shellCopy.desktopNav.leaderboard,
 		myProgress: shellCopy.desktopNav.myProgress,
 		activityLog: shellCopy.desktopNav.activityLog,
 		manageEvents: shellCopy.desktopNav.manageEvents,

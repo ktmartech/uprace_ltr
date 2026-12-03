@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/tabs";
 import { copy } from "@/copy";
 import { eventsCopy } from "@/copy/events";
+import { meEventCopy } from "@/copy/me-event";
 import { renderApp } from "@/test/render";
 import { api, member, server } from "@/test/server";
 
@@ -98,10 +99,10 @@ describe("Application Shell (T3.11b)", () => {
 			}),
 		).toHaveAttribute("href", "/events");
 		expect(
-			within(desktopNav).getByRole("link", {
-				name: copy.shell.desktopNav.leaderboard,
+			within(desktopNav).queryByRole("link", {
+				name: /Bảng xếp hạng/i,
 			}),
-		).toBeInTheDocument();
+		).not.toBeInTheDocument();
 		expect(
 			within(desktopNav).getByRole("link", {
 				name: copy.shell.desktopNav.myProgress,
@@ -117,10 +118,10 @@ describe("Application Shell (T3.11b)", () => {
 			}),
 		).toBeInTheDocument();
 		expect(
-			within(mobileNav).getByRole("link", {
-				name: copy.shell.mobileNav.boards,
+			within(mobileNav).queryByRole("link", {
+				name: /Bảng đấu/i,
 			}),
-		).toBeInTheDocument();
+		).not.toBeInTheDocument();
 		expect(
 			within(mobileNav).getByRole("link", {
 				name: copy.shell.mobileNav.mine,
@@ -209,7 +210,7 @@ describe("Application Shell (T3.11b)", () => {
 		expect(
 			within(
 				screen.getByRole("navigation", { name: copy.shell.desktopNavLabel }),
-			).getByRole("link", { name: copy.shell.desktopNav.leaderboard }),
+			).getByRole("link", { name: copy.shell.desktopNav.events }),
 		).toHaveAttribute("aria-current", "page");
 		boardTab.unmount();
 
@@ -269,7 +270,7 @@ describe("Application Shell (T3.11b)", () => {
 		});
 		expect(
 			within(desktopNav).getByRole("link", {
-				name: copy.shell.desktopNav.leaderboard,
+				name: copy.shell.desktopNav.events,
 			}),
 		).toHaveAttribute("aria-current", "page");
 		expect(
@@ -296,7 +297,7 @@ describe("Application Shell (T3.11b)", () => {
 	it("keeps /me separate from myProgress nav state and resolves default active event slug when outside /events/:slug", async () => {
 		api.me = { ...member, role: "admin", consent_at: 1_796_000_000 };
 
-		// 1. Khi chưa có sự kiện nào: /me không làm sáng tab Tiến độ của tôi và fallback về /events (không trỏ nhầm /me)
+		// 1. Khi chưa tham gia sự kiện nào: /me không làm sáng tab Tiến độ của tôi và trỏ tới /my-progress (hiển thị hướng dẫn tham gia giải rõ ràng)
 		const emptyProfile = renderApp("/me");
 		expect(
 			await screen.findByRole("heading", { name: member.display_name }),
@@ -309,7 +310,7 @@ describe("Application Shell (T3.11b)", () => {
 			name: copy.shell.desktopNav.myProgress,
 		});
 		expect(myProgressEmptyLink).not.toHaveAttribute("aria-current");
-		expect(myProgressEmptyLink).toHaveAttribute("href", "/events");
+		expect(myProgressEmptyLink).toHaveAttribute("href", "/my-progress");
 		expect(
 			within(screen.getByRole("banner")).getByRole("link", {
 				name: member.display_name,
@@ -317,7 +318,15 @@ describe("Application Shell (T3.11b)", () => {
 		).toHaveAttribute("aria-current", "page");
 		emptyProfile.unmount();
 
-		// 2. Khi CLB có giải đang chạy: tự động nối BXH & Tiến độ của tôi vào giải đang chạy (ưu tiên giải đã tham gia)
+		const noJoinedPage = renderApp("/my-progress");
+		expect(
+			await screen.findByRole("heading", {
+				name: meEventCopy.page.noJoinedHeading,
+			}),
+		).toBeInTheDocument();
+		noJoinedPage.unmount();
+
+		// 2. Khi CLB có nhiều giải: Tiến độ của tôi ưu tiên giải đã tham gia & cho phép chuyển giải nhanh
 		server.use(
 			http.get("*/api/events", () => {
 				const body: EventsListResponse = {
@@ -372,9 +381,9 @@ describe("Application Shell (T3.11b)", () => {
 			).toHaveAttribute("href", "/events/giai-dang-chay/me");
 			expect(
 				within(nav).getByRole("link", {
-					name: copy.shell.desktopNav.leaderboard,
+					name: copy.shell.desktopNav.activityLog,
 				}),
-			).toHaveAttribute("href", "/events/giai-dang-chay/leaderboard");
+			).toHaveAttribute("href", "/activities?event=giai-dang-chay");
 		});
 		adminView.unmount();
 
@@ -388,11 +397,6 @@ describe("Application Shell (T3.11b)", () => {
 				name: copy.shell.desktopNav.myProgress,
 			}),
 		).toHaveAttribute("href", "/events/giai-chua-tham-gia/me");
-		expect(
-			within(logNav).getByRole("link", {
-				name: copy.shell.desktopNav.leaderboard,
-			}),
-		).toHaveAttribute("href", "/events/giai-chua-tham-gia/leaderboard");
 		logView.unmount();
 	});
 });
@@ -483,6 +487,19 @@ describe("UI Primitives (T3.11a)", () => {
 		expect(screen.getByText("Nội dung tổng quan")).toBeInTheDocument();
 		await user.click(screen.getByRole("tab", { name: "Bảng thi đấu" }));
 		expect(screen.getByText("Nội dung BXH")).toBeInTheDocument();
+
+		// Khi dải tab tràn ngang trên màn hình hẹp, tự hiện nút cuộn phải để không che mất tab cuối
+		const tabList = screen.getByRole("tablist", { name: "Chi tiết giải" });
+		Object.defineProperty(tabList, "clientWidth", {
+			configurable: true,
+			value: 300,
+		});
+		Object.defineProperty(tabList, "scrollWidth", {
+			configurable: true,
+			value: 620,
+		});
+		fireEvent.scroll(tabList);
+		expect(screen.getByTestId("tabs-scroll-right")).toBeInTheDocument();
 	});
 
 	it("contains zero hardcoded hex or rgb/rgba colors across web/src/**/*.{ts,tsx} (rule 11)", () => {
