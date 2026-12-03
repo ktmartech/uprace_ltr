@@ -21,7 +21,11 @@ import {
 import { type ReactNode, useId, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { DecisionDialog } from "@/components/admin/DecisionDialog";
-import { formatDateInTz, formatKm } from "@/components/me/me-format";
+import {
+	formatDateInTz,
+	formatKm,
+	formatTimezoneLabelVi,
+} from "@/components/me/me-format";
 import { LoadError, Loading } from "@/components/Status";
 import {
 	Badge,
@@ -286,7 +290,7 @@ export function ManageEventsPage() {
 									{formatDateInTz(ev.end_at, ev.timezone)}
 								</div>
 								<div className="mt-0.5 text-xs text-ink-muted tabular-nums">
-									{ev.timezone}
+									{formatTimezoneLabelVi(ev.timezone)}
 								</div>
 							</div>
 						);

@@ -393,6 +393,7 @@ export function MyActivitiesTab({ detail, isBlocked }: MyActivitiesTabProps) {
 				<MyActivitiesTable
 					rows={filteredAndSortedRows}
 					timezone={detail.timezone}
+					eventSlug={detail.slug}
 					isBlocked={effectiveBlocked}
 				/>
 			)}

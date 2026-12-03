@@ -143,6 +143,7 @@ export const activitiesCopy = {
 	},
 	detail: {
 		backToLog: "Quay lại nhật ký hoạt động",
+		backToMyLog: "Quay lại nhật ký của tôi",
 		backToEvents: "Về danh sách sự kiện",
 		notFoundTitle: "Không tìm thấy hoạt động",
 		notFoundDescription:
@@ -211,13 +212,13 @@ export const activitiesCopy = {
 			emptyPoints:
 				"Hoạt động này không có dữ liệu tuyến đường GPS (ví dụ: chạy trên máy hoặc trong nhà).",
 			quotaHigh:
-				"Tạm hoãn tải luồng chi tiết để bảo toàn hạn mức kết nối Strava. Vui lòng thử lại sau ít phút.",
+				"Hệ thống đang tạm giới hạn tải bản đồ chi tiết do lượng truy cập Strava tăng cao. Vui lòng thử lại sau ít phút.",
 			unavailable: "Không tải được dữ liệu tuyến đường từ Strava lúc này.",
 			stravaNote:
-				"Tuyến đường & luồng cảm biến lấy trực tiếp từ Strava lúc xem (chỉ chủ sở hữu & BTC), không lưu toạ độ thô trên máy chủ.",
+				"Bản đồ và thông số cảm biến hiển thị trực tiếp từ Strava cho chính bạn và Ban Tổ Chức, không lưu trữ lộ trình riêng tư.",
 		},
 		charts: {
-			title: "Phân tích chuyên sâu (Strava Telemetry)",
+			title: "Biểu đồ phân tích chi tiết",
 			legacyTitle: "Biểu đồ theo từng km",
 			xAxisDistance: "Theo km",
 			xAxisTime: "Theo thời gian",
@@ -255,12 +256,12 @@ export const activitiesCopy = {
 			},
 		},
 		segments: {
-			splitsTab: "Chặng km (Splits)",
+			splitsTab: "Từng km",
 			lapsTab: (count: number) => `Vòng bấm đồng hồ (${count})`,
 			bestEffortsTab: (count: number) => `Thành tích tốt nhất (${count})`,
 		},
 		splits: {
-			title: "Chi tiết từng km (Splits)",
+			title: "Chi tiết từng km",
 			colKm: "Km",
 			colDistance: "Cự ly",
 			colTime: "Thời gian",
@@ -273,7 +274,7 @@ export const activitiesCopy = {
 			colWatts: "Công suất",
 		},
 		laps: {
-			title: "Vòng bấm đồng hồ (Laps)",
+			title: "Vòng bấm đồng hồ",
 			colLap: "Vòng",
 			colDistance: "Cự ly",
 			colMovingTime: "Di chuyển",
@@ -284,10 +285,10 @@ export const activitiesCopy = {
 			colHr: "HR TB / Max",
 			colCadence: "Cadence",
 			colWatts: "Công suất",
-			defaultLapName: (idx: number) => `Lap ${idx}`,
+			defaultLapName: (idx: number) => `Vòng ${idx}`,
 		},
 		bestEfforts: {
-			title: "Thành tích tốt nhất trong buổi (Best Efforts)",
+			title: "Thành tích tốt nhất trong buổi",
 			colEffort: "Cự ly chuẩn",
 			colTime: "Thành tích",
 			colPace: "Pace TB",
@@ -303,7 +304,13 @@ export const activitiesCopy = {
 			countedKmLabel: "Cự ly tính điểm",
 			multiplierLabel: "Hệ số áp dụng",
 			pointsKmLabel: "Km điểm ghi nhận",
-			reasonsHeading: "Ghi chú & mã kiểm tra",
+			reasonsHeading: "Ghi chú kết quả chấm",
+			reasonKindLabels: {
+				reject: "Không hợp lệ",
+				review: "Cần đối soát",
+				duplicate: "Trùng lặp",
+				info: "Ghi chú",
+			},
 			noReasonsNote: "Đạt đầy đủ điều kiện hợp lệ theo thể lệ giải.",
 			overridePrefix: "Lý do BTC ghi đè:",
 			memberSummaryValid:
@@ -322,12 +329,22 @@ export const activitiesCopy = {
 		adminCard: {
 			title: "Phân tích chống gian lận (BTC)",
 			riskScoreFormat: (score: number) => `${score} / 100`,
-			elapsedLabel: "Tổng thời gian (Elapsed)",
+			elapsedLabel: "Tổng thời gian",
 			stoppedLabel: "Thời gian dừng",
-			gearLabel: "Thiết bị / Giày (Gear)",
-			polylineHashLabel: "Mã băm tuyến (polyline_hash)",
-			streamHashLabel: "Mã băm chuỗi (stream_hash)",
-			metricsHeading: "Chỉ số dẫn xuất (Metrics)",
+			gearLabel: "Thiết bị / Giày",
+			polylineHashLabel: "Mã đối chiếu lộ trình",
+			streamHashLabel: "Mã đối chiếu hành trình",
+			metricsHeading: "Chỉ số kiểm tra chi tiết",
+			metricLabels: {
+				peak_speed_kmh: "Tốc độ đỉnh (km/h)",
+				peak_speed_60s: "Tốc độ đỉnh 60 giây (km/h)",
+				cadence_zero_pct: "Tỷ lệ thiếu nhịp bước (%)",
+				stopped_pct: "Tỷ lệ thời gian dừng (%)",
+				hr_speed_corr: "Tương quan nhịp tim - tốc độ",
+				gps_jump_count: "Số điểm GPS nhảy bất thường",
+				high_speed_share: "Tỷ lệ đoạn tốc độ cao",
+				speed_cv: "Độ biến thiên tốc độ",
+			} as Readonly<Record<string, string>>,
 			approveCta: "Duyệt hợp lệ",
 			rejectCta: "Từ chối",
 			resetOverrideCta: "Khôi phục tự động",
@@ -340,12 +357,11 @@ export const activitiesCopy = {
 				rejectTitle: "Xác nhận từ chối hoạt động",
 				resetTitle: "Khôi phục kết quả chấm tự động",
 				description:
-					"Quyết định ghi đè của Ban Tổ Chức sẽ được ghi vào nhật ký kiểm toán và cập nhật Bảng xếp hạng ngay lập tức (BR-14, BR-29).",
+					"Quyết định của Ban Tổ Chức sẽ được lưu vào nhật ký quyết định và cập nhật Bảng xếp hạng ngay lập tức.",
 				reasonLabel: "Lý do quyết định (tối thiểu 10 ký tự)",
 				reasonPlaceholder:
 					"Nhập rõ căn cứ đối chiếu (vd: đã kiểm tra đồng hồ gốc / phát hiện đi phương tiện cơ giới)...",
-				reasonError:
-					"Vui lòng nhập lý do tối thiểu 10 ký tự sau khi cắt khoảng trắng.",
+				reasonError: "Vui lòng nhập lý do tối thiểu 10 ký tự.",
 				cancel: "Huỷ",
 				confirmApprove: "Xác nhận duyệt hợp lệ",
 				confirmReject: "Xác nhận từ chối",

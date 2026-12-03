@@ -14,7 +14,7 @@ export const meEventCopy = {
 	guestGate: {
 		heading: "Đăng nhập thành viên CLB để xem tiến độ cá nhân",
 		description:
-			"Tuân thủ chính sách Strava API: Tiến độ và nhật ký hoạt động chỉ hiển thị cho thành viên CLB đã xác thực và đồng ý chia sẻ.",
+			"Theo quy định bảo mật dữ liệu với Strava: Tiến độ và nhật ký hoạt động chỉ hiển thị cho thành viên CLB đã đăng nhập và đồng ý chia sẻ.",
 	},
 	consentGate: {
 		heading: "Cần xác nhận chia sẻ số liệu nội bộ CLB",
@@ -56,9 +56,9 @@ export const meEventCopy = {
 	},
 	resync: {
 		cta: "Đồng bộ lại 7 ngày",
-		pending: "Đang xếp hàng…",
-		hint: "Quét lại hoạt động Strava 7 ngày gần nhất nếu bị trễ webhook.",
-		successMessage: "Đã xếp hàng đồng bộ lại 7 ngày gần nhất",
+		pending: "Đang đồng bộ…",
+		hint: "Cập nhật lại các buổi chạy trên Strava trong 7 ngày gần nhất nếu chưa thấy ghi nhận.",
+		successMessage: "Đang cập nhật lại hoạt động 7 ngày gần nhất từ Strava",
 		rateLimitMessage:
 			"Bạn vừa yêu cầu đồng bộ lại. Vui lòng thử lại sau tối đa 10 phút.",
 		errorMessage: "Không thể gửi yêu cầu đồng bộ lại. Vui lòng thử lại.",
@@ -170,7 +170,7 @@ export const meEventCopy = {
 			review: "Chờ duyệt",
 			rejected: "Loại / Trùng",
 		},
-		searchPlaceholder: "Tìm thiết bị, ngày, mã lỗi, #ID...",
+		searchPlaceholder: "Tìm theo ngày, thiết bị, lý do hoặc mã bài...",
 		searchAriaLabel: "Tìm kiếm hoạt động của tôi",
 		sortLabel: "Sắp xếp:",
 		sorts: {
@@ -207,6 +207,8 @@ export const meEventCopy = {
 		},
 		defaultValidReason: "Đạt đầy đủ điều kiện thể lệ sự kiện.",
 		overridePrefix: "Ghi đè BTC:",
+		openRowAriaLabel: (timeText: string, id: number) =>
+			`Xem chi tiết hoạt động lúc ${timeText} (${HASH_PREFIX}${id})`,
 		viewOnStrava: "View on Strava",
 		viewOnStravaTitle: "Xem hoạt động gốc trên Strava",
 		emptyNoActivitiesTitle: "Chưa có hoạt động nào trong sự kiện này",

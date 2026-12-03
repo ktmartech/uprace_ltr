@@ -21,14 +21,14 @@ export const eventsCopy = {
 	},
 	sports: {
 		run: "Chạy bộ",
-		trail: "TrailRun",
+		trail: "Chạy địa hình",
 		walk: "Đi bộ",
 		badgeTitle: "Bộ môn hợp lệ",
 	},
 	authGate: {
 		defaultTitle: "Đăng nhập thành viên CLB để xem sự kiện & Bảng xếp hạng",
 		defaultDescription:
-			"Tuân thủ chính sách Strava API: Bảng xếp hạng và thông tin giải chỉ hiển thị số liệu tổng hợp (km điểm, số ngày hợp lệ) nội bộ cho thành viên CLB đã xác thực và đồng ý chia sẻ.",
+			"Theo quy định bảo mật dữ liệu với Strava: Bảng xếp hạng và thông tin giải chỉ hiển thị số liệu tổng hợp (km điểm, số ngày hợp lệ) nội bộ cho thành viên CLB đã đăng nhập và đồng ý chia sẻ.",
 		consentTitle: "Cần đồng ý chia sẻ số liệu nội bộ CLB",
 		consentDescription:
 			"Để xem danh sách giải, Bảng xếp hạng và tham gia thi đấu, vui lòng xem và đồng ý điều khoản chia sẻ chỉ số tổng hợp nội bộ CLB.",
@@ -65,8 +65,7 @@ export const eventsCopy = {
 		submitting: "Đang gửi…",
 		successToast: "Đã gửi kháng nghị tới Ban Tổ Chức.",
 		errors: {
-			tooShort:
-				"Nội dung giải trình cần tối thiểu 10 ký tự (sau khi cắt khoảng trắng).",
+			tooShort: "Nội dung giải trình cần tối thiểu 10 ký tự.",
 			tooLong: "Nội dung giải trình không được vượt quá 1.000 ký tự.",
 			APPEAL_EXISTS:
 				"Bạn đã có một kháng nghị đang chờ xử lý cho quyết định chặn này.",
@@ -217,8 +216,8 @@ export const eventsCopy = {
 		joinedBadge: "Đã đăng ký thành công",
 		joinedHeading: "Bạn đã là vận động viên chính thức của giải",
 		receiptCategoryLabel: "Hạng mục cá nhân",
-		sexMaleCard: "Bảng Nam (M)",
-		sexFemaleCard: "Bảng Nữ (F)",
+		sexMaleCard: "Bảng Nam",
+		sexFemaleCard: "Bảng Nữ",
 		sexUnset: "Chưa chọn hạng mục",
 		receiptTarget: (km: number, days: number) => {
 			if (km > 0 && days > 0) return `Mục tiêu: ${km} km · ${days} ngày`;
@@ -268,7 +267,7 @@ export const eventsCopy = {
 			"Đã quá thời hạn chọn hoặc đổi đội. Bạn vẫn có thể xác nhận đăng ký thi đấu cá nhân.",
 		sec3Title: "3. Đồng bộ dữ liệu & Đồng ý điều khoản tham gia",
 		sec3Desc:
-			"Xác nhận quyền chia sẻ số liệu tổng hợp nội bộ CLB theo chính sách Strava API.",
+			"Xác nhận quyền chia sẻ số liệu tổng hợp nội bộ CLB theo quy định bảo mật dữ liệu.",
 		backfillNoticeStrong: "Tự động tính các bài chạy từ đầu giải:",
 		backfillNoticeBody:
 			"Ngay sau khi xác nhận, hệ thống tự động quét các hoạt động Strava hợp lệ của bạn trong khung giờ sự kiện và đưa lên Bảng xếp hạng trong vài giây.",

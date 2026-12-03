@@ -671,7 +671,11 @@ describe("Join Event Page (/events/:slug/join) — T3.12a", () => {
 		await user.clear(nameInput);
 		await user.type(nameInput, "Nguyễn Tất Thủy");
 
-		await user.click(screen.getByRole("button", { name: /Bảng Nam \(M\)/i }));
+		await user.click(
+			screen.getByRole("button", {
+				name: new RegExp(eventsCopy.join.sexMaleCard, "i"),
+			}),
+		);
 		await user.click(screen.getByRole("button", { name: /Đội Tia Chớp/i }));
 
 		const checkboxes = screen.getAllByRole("checkbox");
@@ -1056,9 +1060,11 @@ describe("Join Event Page (/events/:slug/join) — T3.12a", () => {
 		renderEventsRoutes(`/events/${currentDetail.slug}/join`);
 
 		const femaleBtn = await screen.findByRole("button", {
-			name: /Bảng Nữ \(F\)/i,
+			name: new RegExp(eventsCopy.join.sexFemaleCard, "i"),
 		});
-		const maleBtn = screen.getByRole("button", { name: /Bảng Nam \(M\)/i });
+		const maleBtn = screen.getByRole("button", {
+			name: new RegExp(eventsCopy.join.sexMaleCard, "i"),
+		});
 		expect(femaleBtn).toBeDisabled();
 		expect(maleBtn).not.toBeDisabled();
 		expect(maleBtn).toHaveAttribute("aria-pressed", "true");

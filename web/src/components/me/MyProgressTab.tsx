@@ -28,6 +28,7 @@ import {
 	formatDateInTz,
 	formatDateTimeInTz,
 	formatKm,
+	formatTimezoneLabelVi,
 } from "@/components/me/me-format";
 import { ProgressBar } from "@/components/me/ProgressBar";
 import {
@@ -407,7 +408,8 @@ function EventProgressSidebar({
 				<div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3">
 					<PoweredByStrava />
 					<span className="text-xs text-ink-muted tabular-nums">
-						{meEventCopy.sidebar.timezonePrefix} {detail.timezone}
+						{meEventCopy.sidebar.timezonePrefix}{" "}
+						{formatTimezoneLabelVi(detail.timezone)}
 					</span>
 				</div>
 			</div>

@@ -406,7 +406,9 @@ function AdminAntiCheatSection({ detail }: { detail: ActivityAdminDetail }) {
 								key={key}
 								className="flex items-center justify-between gap-2 tabular-nums"
 							>
-								<dt className="font-mono text-ink-muted">{key}</dt>
+								<dt className="text-ink-muted">
+									{activitiesCopy.detail.adminCard.metricLabels[key] ?? key}
+								</dt>
 								<dd className="font-semibold text-ink">{String(value)}</dd>
 							</div>
 						))}
@@ -513,6 +515,7 @@ export function ActivityDetailPage() {
 	const { id: rawId } = useParams<{ id: string }>();
 	const [searchParams] = useSearchParams();
 	const eventParam = searchParams.get("event")?.trim() || null;
+	const fromParam = searchParams.get("from")?.trim() || null;
 
 	const parsedId = Number(rawId);
 	const isValidId = Number.isInteger(parsedId) && parsedId > 0;
@@ -559,9 +562,30 @@ export function ActivityDetailPage() {
 		}
 	}, [consentAt, isConsentError, refetchDetail]);
 
-	const backHref = eventParam
-		? `/activities?event=${encodeURIComponent(eventParam)}`
-		: "/activities";
+	const resolveBackTarget = (slugValue: string | null) => {
+		if (slugValue && fromParam === "me-log") {
+			return {
+				href: `/events/${encodeURIComponent(slugValue)}/me?view=log`,
+				label: activitiesCopy.detail.backToMyLog,
+			};
+		}
+		if (slugValue && fromParam === "event-log") {
+			return {
+				href: `/events/${encodeURIComponent(slugValue)}?tab=my-log`,
+				label: activitiesCopy.detail.backToMyLog,
+			};
+		}
+		return {
+			href: slugValue
+				? `/activities?event=${encodeURIComponent(slugValue)}`
+				: "/activities",
+			label: activitiesCopy.detail.backToLog,
+		};
+	};
+
+	const fallbackBack = resolveBackTarget(eventParam);
+	const backHref = fallbackBack.href;
+	const fallbackBackLabel = fallbackBack.label;
 
 	if (!isValidId) {
 		return (
@@ -575,7 +599,7 @@ export function ActivityDetailPage() {
 				<Button variant="outline" asChild>
 					<Link to={backHref}>
 						<ChevronLeft aria-hidden />
-						<span>{activitiesCopy.detail.backToLog}</span>
+						<span>{fallbackBackLabel}</span>
 					</Link>
 				</Button>
 			</section>
@@ -613,7 +637,7 @@ export function ActivityDetailPage() {
 				<Button variant="outline" asChild>
 					<Link to={backHref}>
 						<ChevronLeft aria-hidden />
-						<span>{activitiesCopy.detail.backToLog}</span>
+						<span>{fallbackBackLabel}</span>
 					</Link>
 				</Button>
 			</section>
@@ -647,9 +671,9 @@ export function ActivityDetailPage() {
 
 	const detail = detailQuery.data;
 	const effectiveEventSlug = eventParam ?? detail.event_slug;
-	const resolvedBackHref = effectiveEventSlug
-		? `/activities?event=${encodeURIComponent(effectiveEventSlug)}`
-		: "/activities";
+	const resolvedBack = resolveBackTarget(effectiveEventSlug);
+	const resolvedBackHref = resolvedBack.href;
+	const resolvedBackLabel = resolvedBack.label;
 
 	const isPrivileged = detail.tier === "owner" || detail.tier === "admin";
 	const dateFormatted = formatIsoDateVi(detail.date);
@@ -724,7 +748,7 @@ export function ActivityDetailPage() {
 				<Button variant="outline" size="sm" asChild>
 					<Link to={resolvedBackHref}>
 						<ChevronLeft aria-hidden />
-						<span>{activitiesCopy.detail.backToLog}</span>
+						<span>{resolvedBackLabel}</span>
 					</Link>
 				</Button>
 			</div>
@@ -1090,10 +1114,16 @@ export function ActivityDetailPage() {
 																	? "danger"
 																	: reason.kind === "review"
 																		? "warn"
-																		: "blue"
+																		: reason.kind === "duplicate"
+																			? "neutral"
+																			: "blue"
 															}
 														>
-															{reason.code}
+															{activitiesCopy.detail.scoring.reasonKindLabels[
+																reason.kind
+															] ??
+																activitiesCopy.detail.scoring.reasonKindLabels
+																	.info}
 														</Badge>
 														<span>{reason.label}</span>
 													</li>

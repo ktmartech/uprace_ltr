@@ -43,9 +43,9 @@ export const privacyCopy = {
 			heading: "1. Mục đích & dữ liệu thu thập từ Strava",
 			lead: "Khi bạn bấm “Connect with Strava”, ứng dụng chỉ yêu cầu quyền đọc hồ sơ cơ bản và hoạt động thể thao của bạn. Hệ thống không bao giờ tạo mới, chỉnh sửa hay xoá hoạt động trên tài khoản Strava gốc của bạn.",
 			items: [
-				"Thông tin tài khoản: định danh vận động viên từ Strava (kèm mã băm một chiều để nối lại đúng tài khoản nếu đăng nhập lại), tên hiển thị, ảnh đại diện và giới tính phục vụ phân bảng thi đấu.",
-				"Thông tin hoạt động trong khung giờ sự kiện: bộ môn, thời điểm bắt đầu, thời gian di chuyển/tổng thời gian, quãng đường, độ cao đạt được, tên thiết bị đồng hồ/điện thoại, chế độ hiển thị riêng tư và các chỉ số dẫn xuất phục vụ kiểm tra thể lệ.",
-				"Bảo vệ khoá kết nối: khoá truy cập Strava được mã hoá an toàn trên máy chủ trước khi lưu trữ; không bao giờ lưu bản rõ hay ghi ra nhật ký vận hành.",
+				"Thông tin tài khoản: định danh vận động viên từ Strava (kèm mã định danh bảo mật một chiều để nối lại đúng tài khoản nếu đăng nhập lại), tên hiển thị, ảnh đại diện và giới tính phục vụ phân bảng thi đấu.",
+				"Thông tin hoạt động trong khung giờ sự kiện: bộ môn, thời điểm bắt đầu, thời gian di chuyển/tổng thời gian, quãng đường, độ cao đạt được, tên thiết bị đồng hồ/điện thoại, chế độ hiển thị riêng tư và các thông số kiểm tra thể lệ.",
+				"Bảo vệ quyền kết nối: quyền truy cập Strava được mã hoá an toàn tuyệt đối; không bao giờ lưu bản rõ hay chia sẻ ra bên ngoài.",
 				"Giới hạn mục đích sử dụng: dữ liệu chỉ dùng để tính điểm giải chạy nội bộ CLB; không bán, không chia sẻ cho đối tác quảng cáo và không đưa vào bất kỳ bộ dữ liệu huấn luyện trí tuệ nhân tạo (AI/ML) nào.",
 			],
 		},
@@ -74,7 +74,7 @@ export const privacyCopy = {
 		neverVisible: {
 			id: "muc-khong-hien-thi",
 			heading: "3. Những dữ liệu KHÔNG BAO GIỜ hiển thị cho thành viên khác",
-			lead: "Mọi dữ liệu chi tiết cá nhân và sức khoẻ đều được lọc bỏ trực tiếp trên máy chủ trước khi phản hồi gửi tới trình duyệt — tuyệt đối không gửi dữ liệu nhạy cảm xuống trình duyệt rồi mới ẩn bằng giao diện:",
+			lead: "Mọi dữ liệu chi tiết cá nhân và sức khoẻ đều được bảo mật ngay từ hệ thống — tuyệt đối không gửi dữ liệu riêng tư cho thành viên khác:",
 			serverNote:
 				"Ngoài danh sách trên, các mã lý do bị loại/chờ duyệt của từng buổi chạy và lý do ghi đè của Ban tổ chức chỉ hiển thị cho chính chủ sở hữu hoạt động đó.",
 		},
@@ -83,7 +83,7 @@ export const privacyCopy = {
 			heading: "4. Ban tổ chức thấy gì & cơ chế giám sát minh bạch",
 			lead: "Quản trị viên Ban tổ chức (BTC) chỉ truy cập dữ liệu kỹ thuật nhằm đảm bảo tính công bằng của giải đấu, xét duyệt hoạt động chờ kiểm tra và giải quyết khiếu nại của vận động viên.",
 			items: [
-				"Phạm vi xem của Quản trị viên: chi tiết từng km (splits), tuyến đường chuẩn hoá phục vụ đối chiếu, thiết bị ghi nhận, chỉ số dẫn xuất nhịp tim/nhịp bước chân và mức độ bất thường gợi ý của hệ thống.",
+				"Phạm vi xem của Quản trị viên: chi tiết từng km, tuyến đường phục vụ đối chiếu, thiết bị ghi nhận, nhịp tim/nhịp bước chân và gợi ý bất thường của hệ thống.",
 				"Ghi vết tự động khi xem hoạt động riêng tư: mỗi khi Quản trị viên mở xem chi tiết hoạt động riêng tư của vận động viên, hệ thống tự động ghi lại người xem và thời điểm thực hiện.",
 				"Nhật ký kiểm tra bất biến của Ban tổ chức: mọi thao tác xem dữ liệu riêng tư, duyệt/từ chối hoạt động, chặn/gỡ chặn hay chốt/mở khoá giải đều ghi vào sổ nhật ký chỉ cho phép ghi thêm (không ai có quyền sửa hoặc xoá) và bắt buộc nêu rõ lý do tối thiểu 10 ký tự đối với mọi quyết định phê duyệt.",
 			],
@@ -111,7 +111,7 @@ export const privacyCopy = {
 			retainedHeading: "Dữ liệu giữ lại ở dạng ẩn danh theo điều lệ CLB",
 			retainedItems: [
 				"Kết quả tổng hợp trên các giải đã chốt chính thức được giữ nguyên thứ hạng lịch sử dưới tên ẩn danh “VĐV đã rời” kèm số thứ tự ẩn danh.",
-				"Hồ sơ chặn/kháng nghị đang hiệu lực và nhật ký kiểm tra bất biến của Ban tổ chức chỉ giữ tham chiếu ẩn danh (kèm mã băm một chiều để ngăn tạo lại tài khoản lách kỷ luật), tuyệt đối không chứa bất kỳ dữ liệu hoạt động Strava nào.",
+				"Hồ sơ chặn/kháng nghị đang hiệu lực và nhật ký kiểm tra bất biến của Ban tổ chức chỉ giữ tham chiếu ẩn danh (kèm mã định danh bảo mật một chiều để ngăn tạo lại tài khoản lách kỷ luật), tuyệt đối không chứa bất kỳ dữ liệu hoạt động Strava nào.",
 			],
 		},
 		contact: {

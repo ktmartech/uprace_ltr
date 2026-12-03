@@ -109,7 +109,7 @@ export const membersCopy = {
 		unblockToast: (name: string) => `Đã gỡ chặn ${name}.`,
 		removeTitle: "Xoá và ẩn danh tài khoản",
 		removeConsequences: [
-			"Xoá dữ liệu Strava (token, hoạt động, phiên đăng nhập) và ẩn danh hồ sơ.",
+			"Xoá liên kết Strava, toàn bộ hoạt động, phiên đăng nhập và ẩn danh hồ sơ.",
 			"Kết quả các giải đã chốt được giữ ở dạng ẩn danh. Không hoàn tác được.",
 		],
 		removeToast: (name: string) => `Đã xoá tài khoản ${name}.`,

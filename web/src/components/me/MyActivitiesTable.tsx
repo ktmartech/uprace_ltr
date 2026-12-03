@@ -13,11 +13,14 @@ import {
 	Lock,
 	ShieldAlert,
 } from "lucide-react";
+import type { KeyboardEvent } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { isSundayIsoDate } from "@/components/me/DailyKmChart";
 import {
 	formatCleanNumber,
 	formatDateTimeInTz,
 	formatKm,
+	formatSportTypeVi,
 } from "@/components/me/me-format";
 import { Badge } from "@/components/ui/badge";
 import { meEventCopy } from "@/copy/me-event";
@@ -93,32 +96,20 @@ export function ReasonList({
 	return (
 		<div className="space-y-1.5">
 			{reasons.length > 0 ? (
-				<>
-					<div className="flex flex-wrap items-center gap-1">
-						{reasons.map((reason) => (
-							<span
-								key={`${reason.code}:${reason.label}`}
-								className="inline-block rounded-xs border border-border bg-muted px-1.5 py-0.5 text-xs font-semibold text-ink-2 tabular-nums"
-							>
-								{reason.code}
-							</span>
-						))}
-					</div>
-					<ul
-						className={cn(
-							"space-y-0.5 text-xs leading-snug",
-							finalStatus === "rejected"
-								? "text-danger-text"
-								: finalStatus === "review"
-									? "text-warn-text"
-									: "text-ink-muted",
-						)}
-					>
-						{reasons.map((reason) => (
-							<li key={`${reason.code}:${reason.label}`}>{reason.label}</li>
-						))}
-					</ul>
-				</>
+				<ul
+					className={cn(
+						"space-y-0.5 text-xs leading-snug",
+						finalStatus === "rejected"
+							? "text-danger-text"
+							: finalStatus === "review"
+								? "text-warn-text"
+								: "text-ink-muted",
+					)}
+				>
+					{reasons.map((reason) => (
+						<li key={`${reason.code}:${reason.label}`}>{reason.label}</li>
+					))}
+				</ul>
 			) : (
 				!hasOverride &&
 				finalStatus === "valid" && (
@@ -143,17 +134,46 @@ export function ReasonList({
 export interface MyActivitiesTableProps {
 	rows: readonly MyActivityRow[];
 	timezone: string;
+	eventSlug?: string;
 	isBlocked?: boolean;
 }
 
 /**
- * Bảng hoạt động cá nhân & kết quả chấm (`mockup/app.js:2015-2138`, tuân thủ rule 04 & Sprint 4 exclusions).
+ * Bảng hoạt động cá nhân & kết quả chấm (`mockup/app.js:2015-2138`, tuân thủ rule 04 & rule 11 §Accessibility).
+ * Cho phép bấm chuột hoặc phím Enter/Space vào dòng để mở chi tiết hoạt động (`/activities/:id`).
  */
 export function MyActivitiesTable({
 	rows,
 	timezone,
+	eventSlug,
 	isBlocked = false,
 }: MyActivitiesTableProps) {
+	const navigate = useNavigate();
+	const { pathname } = useLocation();
+
+	const openRowDetail = (activityId: number) => {
+		if (!eventSlug) {
+			navigate(`/activities/${activityId}`);
+			return;
+		}
+		const fromSource =
+			pathname === `/events/${eventSlug}` ? "event-log" : "me-log";
+		navigate(
+			`/activities/${activityId}?event=${encodeURIComponent(eventSlug)}&from=${fromSource}`,
+		);
+	};
+
+	const handleRowKeyDown = (
+		event: KeyboardEvent<HTMLTableRowElement>,
+		activityId: number,
+	) => {
+		if (event.target !== event.currentTarget) return;
+		if (event.key === "Enter" || event.key === " ") {
+			event.preventDefault();
+			openRowDetail(activityId);
+		}
+	};
+
 	return (
 		<div className="w-full overflow-x-auto">
 			<table className="w-full border-collapse text-left text-sm">
@@ -198,25 +218,36 @@ export function MyActivitiesTable({
 								row.final_status === "valid" ||
 								row.reasons.some((r) => r.code.startsWith("DAILY_CAP")));
 
+						const formattedStart = formatDateTimeInTz(row.start_time, timezone);
+
 						return (
 							<tr
 								key={row.id}
+								tabIndex={0}
+								aria-label={meEventCopy.log.openRowAriaLabel(
+									formattedStart,
+									row.id,
+								)}
+								onClick={() => openRowDetail(row.id)}
+								onKeyDown={(e) => handleRowKeyDown(e, row.id)}
 								className={cn(
-									"transition-colors duration-[var(--duration-fast)] hover:bg-subtle/80",
+									"group cursor-pointer transition-colors duration-[var(--duration-fast)] hover:bg-subtle focus-visible:bg-tint",
 									isMuted && "bg-subtle/60",
 								)}
 							>
 								<td className="px-4 py-3.5 align-top sm:align-middle">
 									<div className="flex flex-wrap items-center gap-1.5">
-										<span className="font-bold text-ink tabular-nums">
-											{formatDateTimeInTz(row.start_time, timezone)}
+										<span className="font-bold text-ink tabular-nums group-hover:text-brand-text group-hover:underline">
+											{formattedStart}
 										</span>
 										{sunday && (
 											<Badge variant="blue" title={meEventCopy.log.sundayTitle}>
 												{meEventCopy.log.sundayBadge}
 											</Badge>
 										)}
-										<Badge variant="neutral">{row.sport_type}</Badge>
+										<Badge variant="neutral">
+											{formatSportTypeVi(row.sport_type)}
+										</Badge>
 										{row.is_private && (
 											<Badge variant="neutral">
 												<Lock aria-hidden />
@@ -345,6 +376,8 @@ export function MyActivitiesTable({
 										target="_blank"
 										rel="noopener noreferrer"
 										title={meEventCopy.log.viewOnStravaTitle}
+										onClick={(e) => e.stopPropagation()}
+										onKeyDown={(e) => e.stopPropagation()}
 										className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-strava/30 bg-strava/10 px-2.5 text-xs font-bold whitespace-nowrap text-strava transition-colors duration-[var(--duration-fast)] hover:bg-strava/15"
 									>
 										<span>{meEventCopy.log.viewOnStrava}</span>

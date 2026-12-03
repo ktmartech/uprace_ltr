@@ -26,8 +26,4 @@ export const shellCopy = {
 		livePolling: "Cập nhật 30 s",
 		livePollingTitle: "Tự động cập nhật mỗi 30 giây",
 	},
-	footer: {
-		compliance:
-			"Chỉ lưu & hiển thị chỉ số tổng hợp nội bộ CLB theo sự đồng ý của thành viên.",
-	},
 } as const;

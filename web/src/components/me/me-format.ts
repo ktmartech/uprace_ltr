@@ -95,3 +95,30 @@ export function formatDateInTz(epochSeconds: number, timezone: string): string {
 
 	return `${lookup("day")}/${lookup("month")}/${lookup("year")}`;
 }
+
+const TIMEZONE_LABELS_VI: Readonly<Record<string, string>> = {
+	"Asia/Ho_Chi_Minh": "Giờ Việt Nam (GMT+7)",
+	"Asia/Saigon": "Giờ Việt Nam (GMT+7)",
+	"Asia/Bangkok": "Thái Lan (GMT+7)",
+	"Asia/Singapore": "Singapore (GMT+8)",
+	"Asia/Tokyo": "Nhật Bản (GMT+9)",
+	UTC: "Giờ quốc tế (GMT+0)",
+};
+
+export function formatTimezoneLabelVi(timezone: string): string {
+	return TIMEZONE_LABELS_VI[timezone] ?? timezone;
+}
+
+const SPORT_LABELS_VI: Readonly<Record<string, string>> = {
+	run: "Chạy bộ",
+	trailrun: "Chạy địa hình",
+	trail: "Chạy địa hình",
+	virtualrun: "Chạy ảo",
+	walk: "Đi bộ",
+	hike: "Đi bộ đường dài",
+};
+
+export function formatSportTypeVi(sportType: string): string {
+	const key = sportType.trim().toLowerCase();
+	return SPORT_LABELS_VI[key] ?? sportType;
+}

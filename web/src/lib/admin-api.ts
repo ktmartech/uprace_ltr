@@ -431,8 +431,15 @@ export async function updateAdminParticipant(
 	};
 }
 
-export function getAdminEventExportCsvUrl(eventId: number): string {
-	return `/api/admin/events/${eventId}/export.csv`;
+export type CsvDailyMetric = "actual" | "points";
+
+export function getAdminEventExportCsvUrl(
+	eventId: number,
+	metric: CsvDailyMetric = "actual",
+): string {
+	return metric === "points"
+		? `/api/admin/events/${eventId}/export.csv?metric=points`
+		: `/api/admin/events/${eventId}/export.csv`;
 }
 
 export function getAdminEventReconciliationCsvUrl(eventId: number): string {

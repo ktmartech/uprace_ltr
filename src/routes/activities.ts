@@ -659,13 +659,13 @@ function parseMetricsJson(
 function formatWebhookSyncLabel(aspectType: string): string {
 	switch (aspectType) {
 		case "create":
-			return "Nhận dữ liệu hoạt động từ Strava webhook";
+			return "Tự động ghi nhận hoạt động từ Strava";
 		case "update":
-			return "Cập nhật hoạt động từ Strava webhook";
+			return "Tự động cập nhật thông tin từ Strava";
 		case "delete":
-			return "Nhận tín hiệu xoá hoạt động từ Strava";
+			return "Ghi nhận xoá hoạt động từ Strava";
 		default:
-			return "Đồng bộ hoạt động từ Strava webhook";
+			return "Tự động đồng bộ hoạt động từ Strava";
 	}
 }
 

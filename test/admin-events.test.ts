@@ -1358,10 +1358,14 @@ describe("T4.3 + T4.6 — Admin Events Lifecycle, Reevaluate, Finalize & CSV Exp
 			athleteId: 77_889_902,
 		});
 
+		const csvStartAt = zonedDayStartToEpoch("2026-12-01", "Asia/Ho_Chi_Minh");
+		const csvEndAt = zonedDayEndToEpoch("2026-12-03", "Asia/Ho_Chi_Minh");
 		const ev = await seedEvent({
 			slug: `dlpc-csv-${nextSeq()}`,
 			status: "finalized",
 			published: 1,
+			startAt: csvStartAt,
+			endAt: csvEndAt,
 		});
 		const teamRow = await env.DB.prepare(
 			"INSERT INTO teams (event_id, name) VALUES (?1, '+Đội Tia Chớp') RETURNING id",
@@ -1369,6 +1373,10 @@ describe("T4.3 + T4.6 — Admin Events Lifecycle, Reevaluate, Finalize & CSV Exp
 			.bind(ev.id)
 			.first<{ id: number }>();
 		const teamId = teamRow?.id ?? 0;
+
+		const actDay1Id = 880_000_000 + nextSeq();
+		const actDay3Id = 880_000_000 + nextSeq();
+		const actBlockedId = 880_000_000 + nextSeq();
 
 		await env.DB.batch([
 			env.DB.prepare(
@@ -1379,22 +1387,40 @@ describe("T4.3 + T4.6 — Admin Events Lifecycle, Reevaluate, Finalize & CSV Exp
 			).bind(ev.id),
 			env.DB.prepare(
 				"INSERT INTO event_participants (event_id, user_id, team_id, joined_at) VALUES (?1, ?2, ?3, ?4)",
-			).bind(ev.id, cleanFemale.id, teamId, START_AT),
+			).bind(ev.id, cleanFemale.id, teamId, csvStartAt),
 			env.DB.prepare(
-				"INSERT INTO user_event_stats (event_id, user_id, team_id, total_km, points_km, valid_days, valid_activities, finished, blocked, reached_at, updated_at) VALUES (?1, ?2, ?3, 68.5, 80.25, 14, 14, 1, 0, ?4, ?5)",
-			).bind(ev.id, cleanFemale.id, teamId, START_AT + 100, BASE_NOW),
+				"INSERT INTO user_event_stats (event_id, user_id, team_id, total_km, points_km, valid_days, valid_activities, finished, blocked, reached_at, updated_at) VALUES (?1, ?2, ?3, 23.25, 33.75, 2, 2, 1, 0, ?4, ?5)",
+			).bind(ev.id, cleanFemale.id, teamId, csvStartAt + 100, BASE_NOW),
+			env.DB.prepare(
+				"INSERT INTO activities (id, user_id, sport_type, start_at, distance_m, moving_time_s, elapsed_time_s, first_seen_at, fetched_at) VALUES (?1, ?2, 'Run', ?3, 10500, 3150, 3200, ?3, ?3)",
+			).bind(actDay1Id, cleanFemale.id, csvStartAt + 3600),
+			env.DB.prepare(
+				"INSERT INTO activity_results (event_id, activity_id, user_id, auto_status, final_status, local_date, distance_km, counted_km, multiplier, points_km, evaluated_at) VALUES (?1, ?2, ?3, 'valid', 'valid', '2026-12-01', 10.5, 10.5, 2, 21, ?4)",
+			).bind(ev.id, actDay1Id, cleanFemale.id, BASE_NOW),
+			env.DB.prepare(
+				"INSERT INTO activities (id, user_id, sport_type, start_at, distance_m, moving_time_s, elapsed_time_s, first_seen_at, fetched_at) VALUES (?1, ?2, 'Run', ?3, 12750, 3800, 3850, ?3, ?3)",
+			).bind(actDay3Id, cleanFemale.id, csvStartAt + 2 * 86_400 + 3600),
+			env.DB.prepare(
+				"INSERT INTO activity_results (event_id, activity_id, user_id, auto_status, final_status, local_date, distance_km, counted_km, multiplier, points_km, evaluated_at) VALUES (?1, ?2, ?3, 'valid', 'valid', '2026-12-03', 12.75, 12.75, 1, 12.75, ?4)",
+			).bind(ev.id, actDay3Id, cleanFemale.id, BASE_NOW),
 			env.DB.prepare(
 				"INSERT INTO event_participants (event_id, user_id, team_id, joined_at) VALUES (?1, ?2, ?3, ?4)",
-			).bind(ev.id, maliciousRunner.id, teamId, START_AT),
+			).bind(ev.id, maliciousRunner.id, teamId, csvStartAt),
 			env.DB.prepare(
-				"INSERT INTO user_event_stats (event_id, user_id, team_id, total_km, points_km, valid_days, valid_activities, finished, blocked, reached_at, updated_at) VALUES (?1, ?2, ?3, 40, 40, 5, 5, 0, 0, ?4, ?5)",
-			).bind(ev.id, maliciousRunner.id, teamId, START_AT + 200, BASE_NOW),
+				"INSERT INTO user_event_stats (event_id, user_id, team_id, total_km, points_km, valid_days, valid_activities, finished, blocked, reached_at, updated_at) VALUES (?1, ?2, ?3, 0, 0, 0, 0, 0, 0, NULL, ?4)",
+			).bind(ev.id, maliciousRunner.id, teamId, BASE_NOW),
 			env.DB.prepare(
 				"INSERT INTO event_participants (event_id, user_id, team_id, joined_at) VALUES (?1, ?2, ?3, ?4)",
-			).bind(ev.id, blockedRunner.id, teamId, START_AT),
+			).bind(ev.id, blockedRunner.id, teamId, csvStartAt),
 			env.DB.prepare(
 				"INSERT INTO user_event_stats (event_id, user_id, team_id, total_km, points_km, valid_days, valid_activities, finished, blocked, reached_at, updated_at) VALUES (?1, ?2, ?3, 120, 120, 15, 15, 1, 1, ?4, ?5)",
-			).bind(ev.id, blockedRunner.id, teamId, START_AT + 50, BASE_NOW),
+			).bind(ev.id, blockedRunner.id, teamId, csvStartAt + 50, BASE_NOW),
+			env.DB.prepare(
+				"INSERT INTO activities (id, user_id, sport_type, start_at, distance_m, moving_time_s, elapsed_time_s, first_seen_at, fetched_at) VALUES (?1, ?2, 'Run', ?3, 15000, 4200, 4200, ?3, ?3)",
+			).bind(actBlockedId, blockedRunner.id, csvStartAt + 7200),
+			env.DB.prepare(
+				"INSERT INTO activity_results (event_id, activity_id, user_id, auto_status, final_status, local_date, distance_km, counted_km, multiplier, points_km, evaluated_at) VALUES (?1, ?2, ?3, 'valid', 'valid', '2026-12-01', 15, 15, 1, 15, ?4)",
+			).bind(ev.id, actBlockedId, blockedRunner.id, BASE_NOW),
 		]);
 
 		const adminCookie = await loginCookieFor(app, admin.id);
@@ -1427,21 +1453,39 @@ describe("T4.3 + T4.6 — Admin Events Lifecycle, Reevaluate, Finalize & CSV Exp
 
 		const lines = csvWithBom.slice(1).trim().split("\r\n");
 		expect(lines[0]).toBe(
-			"Hạng,Tên hiển thị,Đội,Bảng,Km điểm,Km thực,Ngày hợp lệ,Hoàn thành,Trạng thái chặn",
+			"Hạng,Tên hiển thị,Đội,Bảng,Tổng km thực,Tổng km điểm,Ngày hợp lệ,Hoàn thành,Trạng thái chặn,01/12,02/12,03/12",
 		);
 		expect(lines).toHaveLength(4); // header + 3 runners
 		expect(lines[1]).toContain("Nguyễn Thị Hoa");
 		expect(lines[1]).toContain(`"'+Đội Tia Chớp"`);
 		expect(lines[1]).toContain("Bảng Nữ");
+		expect(lines[1]).toContain("23.25,33.75,2,Hoàn thành,Hợp lệ,10.5,-,12.75");
 		expect(lines[2]).toContain(
 			`"'=HYPERLINK(""https://attacker.invalid"",""Bấm Vào"")"`,
 		);
+		expect(lines[2]).toContain("-,-,-,Chưa hoàn thành,Hợp lệ,-,-,-");
 		expect(lines[3]).toContain("Trần Bị Loại");
-		expect(lines[3]).toContain("Bị chặn");
+		expect(lines[3]).toContain("-,-,-,Chưa hoàn thành,Bị chặn,-,-,-");
+
+		// Chế độ ?metric=points xuất ô ngày theo Km điểm (đã nhân hệ số ×2 ở ngày 01/12 -> 21)
+		const pointsCsvRes = await execFetch(
+			app,
+			`/api/admin/events/${ev.id}/export.csv?metric=points`,
+			{ headers: { Cookie: adminCookie } },
+		);
+		expect(pointsCsvRes.status).toBe(200);
+		expect(pointsCsvRes.headers.get("content-disposition")).toBe(
+			`attachment; filename="results-points-${ev.slug}.csv"`,
+		);
+		const pointsText = new TextDecoder("utf-8", {
+			ignoreBOM: true,
+			fatal: false,
+		}).decode(await pointsCsvRes.arrayBuffer());
+		expect(pointsText).toContain("23.25,33.75,2,Hoàn thành,Hợp lệ,21,-,12.75");
 
 		// Verify export_event_csv audit written with reason = null
 		const exportAudit = await env.DB.prepare(
-			"SELECT action, reason FROM audit_logs WHERE event_id = ?1 AND action = 'export_event_csv'",
+			"SELECT action, reason FROM audit_logs WHERE event_id = ?1 AND action = 'export_event_csv' LIMIT 1",
 		)
 			.bind(ev.id)
 			.first<{ action: string; reason: string | null }>();

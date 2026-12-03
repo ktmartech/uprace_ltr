@@ -123,7 +123,7 @@ export const leaderboardCopy = {
 	authGate: {
 		heading: "Đăng nhập thành viên CLB để xem Bảng xếp hạng",
 		description:
-			"Tuân thủ chính sách Strava API: Bảng xếp hạng chỉ hiển thị số liệu tổng hợp (km điểm, số ngày hợp lệ) nội bộ cho thành viên CLB đã xác thực và đồng ý chia sẻ.",
+			"Theo quy định bảo mật dữ liệu với Strava: Bảng xếp hạng chỉ hiển thị số liệu tổng hợp (km điểm, số ngày hợp lệ) nội bộ cho thành viên CLB đã đăng nhập và đồng ý chia sẻ.",
 	},
 	consentGate: {
 		heading: "Cần đồng ý chia sẻ số liệu nội bộ CLB",
@@ -256,7 +256,7 @@ export const leaderboardCopy = {
 			sportNames: {
 				run: "Chạy bộ",
 				walk: "Đi bộ",
-				trail: "Trail",
+				trail: "Chạy địa hình",
 			} as Readonly<Record<string, string>>,
 			totalKmLabel: "Tổng quãng đường:",
 			timelineTitle: "Thời gian diễn ra bảng thi đấu",

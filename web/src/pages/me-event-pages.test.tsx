@@ -158,6 +158,10 @@ function renderMeRoute(initialEntry = "/events/uprace-clb/me") {
 						element: <div>event-join-destination</div>,
 					},
 					{ path: "/events/:slug/me", element: <EventMyProgressPage /> },
+					{
+						path: "/activities/:id",
+						element: <div>activity-detail-destination</div>,
+					},
 				],
 			},
 		],
@@ -778,9 +782,23 @@ describe("EventMyProgressPage standalone route (/events/:slug/me)", () => {
 			}),
 		).toBeInTheDocument();
 
+		// Clicking an activity row opens /activities/:id?event=uprace-clb&from=me-log
+		const activityRow = await screen.findByText("Garmin Forerunner 265");
+		await user.click(activityRow);
+		expect(
+			await screen.findByText("activity-detail-destination"),
+		).toBeInTheDocument();
+		expect(router.state.location.pathname).toBe("/activities/1360884120");
+		expect(router.state.location.search).toBe("?event=uprace-clb&from=me-log");
+		await user.click(
+			screen.getAllByRole("link", {
+				name: "Tiến độ của tôi",
+			})[0] as HTMLElement,
+		);
+
 		// Back link returns to /events/uprace-clb
 		await user.click(
-			screen.getByRole("link", { name: meEventCopy.page.backToEvent }),
+			await screen.findByRole("link", { name: meEventCopy.page.backToEvent }),
 		);
 		expect(
 			await screen.findByText("event-detail-destination"),

@@ -277,12 +277,20 @@ function ShellContent() {
 		? `/events/${encodeURIComponent(activeMyProgressSlug)}/me`
 		: "/my-progress";
 
-	const isActivityLogActive = pathname.startsWith("/activities");
+	const fromParam = searchParams.get("from");
+	const isFromMyLog =
+		pathname.startsWith("/activities/") && fromParam === "me-log";
+	const isFromEventLog =
+		pathname.startsWith("/activities/") && fromParam === "event-log";
+
+	const isActivityLogActive =
+		pathname.startsWith("/activities") && !isFromMyLog && !isFromEventLog;
 	const isAdminActive = pathname.startsWith("/admin");
 	const isMeProfileActive = pathname === "/me";
 
 	const isMyProgressActive =
 		pathname === "/my-progress" ||
+		isFromMyLog ||
 		(Boolean(slug) && pathname === `/events/${slug}/me`) ||
 		(Boolean(slug) &&
 			pathname === `/events/${slug}` &&
@@ -290,6 +298,7 @@ function ShellContent() {
 
 	const isEventsActive =
 		pathname === "/events" ||
+		isFromEventLog ||
 		(pathname.startsWith("/events/") && !isMyProgressActive);
 
 	const desktopItemClass = (active: boolean) =>
@@ -420,11 +429,7 @@ function ShellContent() {
 
 				<footer className="mt-8 border-t border-border bg-surface/70">
 					<div className="mx-auto flex w-full max-w-[var(--container-max)] flex-wrap items-center justify-between gap-3 px-4 py-5 text-xs text-ink-muted md:px-6">
-						<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-							<strong className="font-bold text-ink">{copy.appName}</strong>
-							<span aria-hidden>·</span>
-							<span>{copy.shell.footer.compliance}</span>
-						</div>
+						<strong className="font-bold text-ink">{copy.appName}</strong>
 						<div className="flex flex-wrap items-center gap-4">
 							<Link
 								to="/help"

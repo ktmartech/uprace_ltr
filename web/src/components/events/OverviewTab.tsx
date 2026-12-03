@@ -18,6 +18,7 @@ import {
 	formatKm,
 } from "@/components/events/EventCard";
 import { EventStatsPanel } from "@/components/events/EventStatsPanel";
+import { formatTimezoneLabelVi } from "@/components/me/me-format";
 import { PoweredByStrava } from "@/components/StravaBrand";
 import { Badge } from "@/components/ui/badge";
 import { eventsCopy } from "@/copy/events";
@@ -248,7 +249,8 @@ export function OverviewTab({ detail }: OverviewTabProps) {
 					<div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3">
 						<PoweredByStrava />
 						<span className="text-xs font-semibold text-ink-muted tabular-nums">
-							{eventsCopy.overview.timezonePrefix} {detail.timezone}
+							{eventsCopy.overview.timezonePrefix}{" "}
+							{formatTimezoneLabelVi(detail.timezone)}
 						</span>
 					</div>
 				</section>

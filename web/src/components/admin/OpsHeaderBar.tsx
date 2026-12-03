@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+	ChevronDown,
 	CircleCheck,
 	Download,
 	Lock,
@@ -7,7 +8,7 @@ import {
 	RefreshCw,
 	TriangleAlert,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DecisionDialog } from "@/components/admin/DecisionDialog";
 import { formatKm } from "@/components/me/me-format";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -35,6 +36,32 @@ type OpsActionKind = "reevaluate" | "finalize" | "unfinalize";
 export function OpsHeaderBar({ event }: OpsHeaderBarProps) {
 	const queryClient = useQueryClient();
 	const [activeDialog, setActiveDialog] = useState<OpsActionKind | null>(null);
+	const [csvMenuOpen, setCsvMenuOpen] = useState(false);
+	const csvMenuRef = useRef<HTMLDivElement | null>(null);
+
+	useEffect(() => {
+		if (!csvMenuOpen) return;
+		const handlePointerDown = (e: MouseEvent) => {
+			if (
+				csvMenuRef.current &&
+				e.target instanceof Node &&
+				!csvMenuRef.current.contains(e.target)
+			) {
+				setCsvMenuOpen(false);
+			}
+		};
+		const handleKeyDown = (e: KeyboardEvent) => {
+			if (e.key === "Escape") {
+				setCsvMenuOpen(false);
+			}
+		};
+		document.addEventListener("mousedown", handlePointerDown);
+		document.addEventListener("keydown", handleKeyDown);
+		return () => {
+			document.removeEventListener("mousedown", handlePointerDown);
+			document.removeEventListener("keydown", handleKeyDown);
+		};
+	}, [csvMenuOpen]);
 
 	const healthQuery = useQuery({
 		queryKey: adminKeys.health(),
@@ -115,14 +142,68 @@ export function OpsHeaderBar({ event }: OpsHeaderBarProps) {
 					<span>{adminCopy.opsHeader.reevaluateCta}</span>
 				</Button>
 
-				<a
-					href={getAdminEventExportCsvUrl(event.id)}
-					download
-					className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-				>
-					<Download aria-hidden />
-					<span>{adminCopy.opsHeader.exportCsvCta}</span>
-				</a>
+				<div ref={csvMenuRef} className="relative inline-flex items-center">
+					<a
+						href={getAdminEventExportCsvUrl(event.id, "actual")}
+						download
+						className={cn(
+							buttonVariants({ variant: "outline", size: "sm" }),
+							"rounded-r-none border-r-0",
+						)}
+					>
+						<Download aria-hidden />
+						<span>{adminCopy.opsHeader.exportCsvCta}</span>
+					</a>
+					<button
+						type="button"
+						aria-haspopup="menu"
+						aria-expanded={csvMenuOpen}
+						aria-label={adminCopy.opsHeader.exportCsvOptionsAriaLabel}
+						onClick={() => setCsvMenuOpen((v) => !v)}
+						className={cn(
+							buttonVariants({ variant: "outline", size: "sm" }),
+							"rounded-l-none px-2",
+						)}
+					>
+						<ChevronDown aria-hidden className="size-3.5" />
+					</button>
+
+					{csvMenuOpen && (
+						<div
+							role="menu"
+							className="absolute top-[calc(100%+6px)] right-0 z-30 w-68 rounded-lg border border-border bg-surface p-1.5 shadow-md"
+						>
+							<a
+								role="menuitem"
+								href={getAdminEventExportCsvUrl(event.id, "actual")}
+								download
+								onClick={() => setCsvMenuOpen(false)}
+								className="block rounded-md px-3 py-2 text-left transition-colors hover:bg-subtle"
+							>
+								<div className="text-xs font-bold text-ink">
+									{adminCopy.opsHeader.exportActualLabel}
+								</div>
+								<div className="mt-0.5 text-[11px] text-ink-muted">
+									{adminCopy.opsHeader.exportActualHint}
+								</div>
+							</a>
+							<a
+								role="menuitem"
+								href={getAdminEventExportCsvUrl(event.id, "points")}
+								download
+								onClick={() => setCsvMenuOpen(false)}
+								className="block rounded-md px-3 py-2 text-left transition-colors hover:bg-subtle"
+							>
+								<div className="text-xs font-bold text-ink">
+									{adminCopy.opsHeader.exportPointsLabel}
+								</div>
+								<div className="mt-0.5 text-[11px] text-ink-muted">
+									{adminCopy.opsHeader.exportPointsHint}
+								</div>
+							</a>
+						</div>
+					)}
+				</div>
 
 				{canFinalize && (
 					<Button

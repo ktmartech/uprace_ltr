@@ -98,6 +98,70 @@ interface RawCsvLeaderboardRow {
 	block_public_reason: string | null;
 }
 
+interface RawCsvDailyKmRow {
+	user_id: number;
+	local_date: string;
+	total_km: number;
+	points_km: number;
+}
+
+const EXPORT_DAILY_USER_KM_SQL = `
+SELECT
+	ar.user_id,
+	ar.local_date,
+	ROUND(COALESCE(SUM(ar.counted_km), 0), 3) AS total_km,
+	ROUND(COALESCE(SUM(ar.points_km), 0), 3) AS points_km
+FROM activity_results ar INDEXED BY idx_results_event_final
+JOIN activities a ON a.id = ar.activity_id
+WHERE ar.event_id = ?1
+	AND ar.final_status = 'valid'
+	AND a.deleted_at IS NULL
+GROUP BY ar.user_id, ar.local_date
+`;
+
+const CSV_EMPTY_MARKER = "-";
+const MAX_CSV_DATE_COLUMNS = 366;
+
+function buildEventDateColumns(
+	startAt: number,
+	endAt: number,
+	timezone: string,
+): Array<{ readonly isoDate: string; readonly headerLabel: string }> {
+	const startIso = epochToZonedIsoDate(startAt, timezone);
+	const endIso = epochToZonedIsoDate(endAt, timezone);
+	const sameYear = startIso.slice(0, 4) === endIso.slice(0, 4);
+
+	const [sy, sm, sd] = startIso.split("-").map(Number);
+	const [ey, em, ed] = endIso.split("-").map(Number);
+	const startUtcMs = Date.UTC(sy ?? 1970, (sm ?? 1) - 1, sd ?? 1);
+	const endUtcMs = Date.UTC(ey ?? 1970, (em ?? 1) - 1, ed ?? 1);
+
+	const cols: Array<{
+		readonly isoDate: string;
+		readonly headerLabel: string;
+	}> = [];
+	for (
+		let curMs = startUtcMs, count = 0;
+		curMs <= endUtcMs && count < MAX_CSV_DATE_COLUMNS;
+		curMs += 86_400_000, count += 1
+	) {
+		const isoDate = new Date(curMs).toISOString().slice(0, 10);
+		const [yyyy, mm, dd] = isoDate.split("-");
+		const headerLabel = sameYear ? `${dd}/${mm}` : `${dd}/${mm}/${yyyy}`;
+		cols.push({ isoDate, headerLabel });
+	}
+
+	if (cols.length === 0) {
+		const [yyyy, mm, dd] = startIso.split("-");
+		cols.push({
+			isoDate: startIso,
+			headerLabel: `${dd}/${mm}/${yyyy}`,
+		});
+	}
+
+	return cols;
+}
+
 const LIST_ALL_ADMIN_EVENTS_SQL = `
 SELECT
 	id, slug, name, description, category, timezone,
@@ -679,15 +743,29 @@ export function createAdminEventsRoutes(
 		const db = c.env.DB;
 		const now = nowFn();
 		const eventId = parsePositiveIntId(c.req.param("id"), "id");
+		const rawMetric = c.req.query("metric");
+		if (
+			rawMetric !== undefined &&
+			rawMetric !== "actual" &&
+			rawMetric !== "points"
+		) {
+			throw new AppError(
+				"VALIDATION_ERROR",
+				400,
+				"metric must be 'actual' or 'points'",
+			);
+		}
+		const metric: "actual" | "points" = rawMetric ?? "actual";
 
 		const ev = await loadAdminEvent(db, eventId);
 		const isFinalized = ev.status === "finalized" ? 1 : 0;
 
-		const [rowsRes, boardsRes] = await db.batch([
+		const [rowsRes, boardsRes, dailyRes] = await db.batch([
 			db
 				.prepare(INDIVIDUAL_LEADERBOARD_SQL)
 				.bind(ev.id, now, isFinalized, null, null, null, 0, null),
 			db.prepare(SNAPSHOT_BOARDS_SQL).bind(ev.id),
+			db.prepare(EXPORT_DAILY_USER_KM_SQL).bind(ev.id),
 			prepareAuditInsert(db, {
 				eventId: ev.id,
 				actor: { id: user.id, role: "admin" },
@@ -696,12 +774,13 @@ export function createAdminEventsRoutes(
 				targetId: ev.id,
 				reason: null,
 				result: "exported",
-				payload: { slug: ev.slug },
+				payload: { slug: ev.slug, metric },
 				nowSec: now,
 			}),
 		]);
 
 		const rawRows = (rowsRes?.results ?? []) as RawCsvLeaderboardRow[];
+		const rawDailyRows = (dailyRes?.results ?? []) as RawCsvDailyKmRow[];
 		const rawBoards = (boardsRes?.results ?? []) as Array<{
 			id: number;
 			slug: string;
@@ -726,16 +805,36 @@ export function createAdminEventsRoutes(
 			})),
 		);
 
+		const dailyByUser = new Map<
+			number,
+			Map<string, { total_km: number; points_km: number }>
+		>();
+		for (const d of rawDailyRows) {
+			const uid = Number(d.user_id);
+			let dateMap = dailyByUser.get(uid);
+			if (!dateMap) {
+				dateMap = new Map();
+				dailyByUser.set(uid, dateMap);
+			}
+			dateMap.set(d.local_date, {
+				total_km: Number(d.total_km),
+				points_km: Number(d.points_km),
+			});
+		}
+
+		const dateCols = buildEventDateColumns(ev.start_at, ev.end_at, ev.timezone);
+
 		const headerCols = [
 			"Hạng",
 			"Tên hiển thị",
 			"Đội",
 			"Bảng",
-			"Km điểm",
-			"Km thực",
+			"Tổng km thực",
+			"Tổng km điểm",
 			"Ngày hợp lệ",
 			"Hoàn thành",
 			"Trạng thái chặn",
+			...dateCols.map((d) => d.headerLabel),
 		];
 
 		const csvLines: string[] = [
@@ -753,27 +852,48 @@ export function createAdminEventsRoutes(
 					: "Bị chặn"
 				: "Hợp lệ";
 
-			const cells = [
-				isBlocked || r.rank === null ? "" : r.rank,
-				r.display_name,
-				r.team ?? "",
-				boardLabel,
-				isBlocked || r.points_km === null ? "" : roundKm(r.points_km),
-				isBlocked || r.total_km === null ? "" : roundKm(r.total_km),
-				isBlocked || r.valid_days === null ? "" : r.valid_days,
-				completedLabel,
-				blockLabel,
+			const totalActual =
+				!isBlocked && r.total_km !== null ? roundKm(r.total_km) : 0;
+			const totalPoints =
+				!isBlocked && r.points_km !== null ? roundKm(r.points_km) : 0;
+			const validDays =
+				!isBlocked && r.valid_days !== null ? Number(r.valid_days) : 0;
+
+			const userDateMap = dailyByUser.get(r.user_id);
+			const dailyCells = dateCols.map(({ isoDate }) => {
+				if (isBlocked || !userDateMap) return CSV_EMPTY_MARKER;
+				const entry = userDateMap.get(isoDate);
+				if (!entry) return CSV_EMPTY_MARKER;
+				const val = roundKm(
+					metric === "points" ? entry.points_km : entry.total_km,
+				);
+				return val > 0 ? escapeCsvCell(val) : CSV_EMPTY_MARKER;
+			});
+
+			const fixedCells = [
+				isBlocked || r.rank === null ? CSV_EMPTY_MARKER : escapeCsvCell(r.rank),
+				escapeCsvCell(r.display_name),
+				r.team && r.team.trim().length > 0
+					? escapeCsvCell(r.team)
+					: CSV_EMPTY_MARKER,
+				boardLabel.length > 0 ? escapeCsvCell(boardLabel) : CSV_EMPTY_MARKER,
+				totalActual > 0 ? escapeCsvCell(totalActual) : CSV_EMPTY_MARKER,
+				totalPoints > 0 ? escapeCsvCell(totalPoints) : CSV_EMPTY_MARKER,
+				validDays > 0 ? escapeCsvCell(validDays) : CSV_EMPTY_MARKER,
+				escapeCsvCell(completedLabel),
+				escapeCsvCell(blockLabel),
 			];
 
-			csvLines.push(cells.map((cell) => escapeCsvCell(cell)).join(","));
+			csvLines.push([...fixedCells, ...dailyCells].join(","));
 		}
 
+		const filenamePrefix = metric === "points" ? "results-points" : "results";
 		const csvBody = `\uFEFF${csvLines.join("\r\n")}\r\n`;
 		return new Response(csvBody, {
 			status: 200,
 			headers: {
 				"Content-Type": "text/csv; charset=utf-8",
-				"Content-Disposition": `attachment; filename="results-${ev.slug}.csv"`,
+				"Content-Disposition": `attachment; filename="${filenamePrefix}-${ev.slug}.csv"`,
 				"Cache-Control": "private, no-store",
 			},
 		});
