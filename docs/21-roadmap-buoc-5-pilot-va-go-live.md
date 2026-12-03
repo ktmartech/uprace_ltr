@@ -133,7 +133,7 @@ flowchart LR
 ### T5.0 — Đưa Sprint 2–4 lên prod + gửi email Strava (ngày 1–3, phần lớn là chờ)
 
 - [ ] Chủ repo bật branch protection `main` + environment `production-migrations` có reviewer *(bàn giao thao tác trên GitHub Settings tại [nhật ký pilot §1](pilot/2026-12-pilot-log.md))*.
-- [ ] Roll Client Secret Strava + token `uprace-ci`; đặt `ATHLETE_HASH_KEY` (32 byte, khác `TOKEN_ENC_KEY`, không đổi về sau), `STRAVA_WEBHOOK_PATH_SECRET` và `OPS_TOKEN`; đặt `OPS_TOKEN`, `BACKUP_PASSPHRASE` trên GitHub Actions; chuyển bản sao lưu secret vào trình quản lý mật khẩu, xoá file tạm `~/clb-race-PROD-secrets.txt`.
+- [ ] Roll Client Secret Strava + token `uprace-ci`; đặt `ATHLETE_HASH_KEY` (32 byte, khác `TOKEN_ENC_KEY`, không đổi về sau), `STRAVA_WEBHOOK_PATH_SECRET` và `OPS_TOKEN`; đặt `OPS_TOKEN`, `BACKUP_PASSPHRASE` trên GitHub Actions; chuyển bản sao lưu secret vào trình quản lý mật khẩu, xoá file tạm `~/clb-race-PROD-secrets.txt`. *(2026-12-03: `OPS_TOKEN` và `BACKUP_PASSPHRASE` đã đặt, `ops-ping` và `d1-backup` chạy xanh trên prod; các phần còn lại của mục này chưa xác nhận.)*
 - [ ] Deploy `main` qua CI: duyệt migration 0002 → 0007; DO `LeaderboardRoom` (`new_sqlite_classes`); 3 cron (`*/5`, `0 */3`, `0 17`). Kiểm `curl -X POST …/webhooks/strava` → `404`.
 - [ ] `pnpm strava:webhook -- create` trên app 302438 → commit `STRAVA_SUBSCRIPTION_ID` → deploy ngay *(CLI tự đọc `vars.APP_URL` từ `wrangler.jsonc` hoặc nhận `--allow-custom-target --callback-url`)*.
 - [ ] `pnpm user:role -- --athlete <id> --role admin --remote` cho ≥ 2 admin.
