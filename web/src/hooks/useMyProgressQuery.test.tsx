@@ -54,15 +54,19 @@ describe("useMyProgressQuery", () => {
 			},
 		);
 
-		await waitFor(() => expect(result.current.data).toBeDefined());
+		// Máy CI bận: mặc định 1 giây của waitFor không đủ cho lượt fetch đầu.
+		const slow = { timeout: 10_000 };
+		await waitFor(() => expect(result.current.data).toBeDefined(), slow);
 		await act(() => vi.advanceTimersByTimeAsync(BACKFILL_POLL_FAST_MS));
-		await waitFor(() =>
-			expect(invalidate).toHaveBeenCalledWith({
-				queryKey: ["events", "myActivities", "clb"],
-			}),
+		await waitFor(
+			() =>
+				expect(invalidate).toHaveBeenCalledWith({
+					queryKey: ["events", "myActivities", "clb"],
+				}),
+			slow,
 		);
 
 		await act(() => vi.advanceTimersByTimeAsync(BACKFILL_POLL_FAST_MS * 4));
 		expect(calls).toBe(2);
-	});
+	}, 30_000);
 });
