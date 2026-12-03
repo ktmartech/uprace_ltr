@@ -62,7 +62,7 @@ flowchart LR
 
 > [!NOTE]
 > **Đã thực hiện ngày 2026-12-03:** tạo mới `STRAVA_VERIFY_TOKEN` và `STRAVA_WEBHOOK_PATH_SECRET` trên Worker; đăng ký subscription `393879` và ghi vào `wrangler.jsonc`; `POST /webhooks/strava` không kèm secret trả `404`.
-> **Còn lại:** deploy `main` kèm `STRAVA_SUBSCRIPTION_ID` (trước đó Worker bỏ qua sự kiện webhook) và xác nhận một hoạt động thật tới được hệ thống.
+> **Hoàn tất:** PR #39 đã deploy (run `47042615731`); hai sự kiện `activity/update` thật tới prod lúc 12:33 và 12:34 (giờ VN), trạng thái `done`.
 
 Hiện `wrangler.jsonc` chưa có `STRAVA_SUBSCRIPTION_ID` nên Strava chưa đẩy bài chạy real-time về server.
 
@@ -92,6 +92,10 @@ Hiện `wrangler.jsonc` chưa có `STRAVA_SUBSCRIPTION_ID` nên Strava chưa đ�
    ```
 
 ### Bước A.3 — Cấp quyền Admin cho ít nhất 1 thành viên BTC thứ hai (`BR-20`)
+
+> [!NOTE]
+> **Tạm bỏ qua (2026-12-03):** prod vẫn có 1 Admin (trong 3 tài khoản đã kết nối Strava). Phải hoàn tất trước diễn tập kháng nghị 2 Admin (Bước C.2, `BR-20`).
+
 Hiện D1 production mới có **1 Admin** (`KT Lylk`), chưa đủ điều kiện xử lý kháng nghị chéo độc lập 2 Admin (`BR-20`).
 
 1. Nhờ Admin BTC thứ hai mở `https://ltr.uprace.workers.dev`, bấm **Connect with Strava** và hoàn tất đồng ý điều khoản lần đầu.
@@ -106,6 +110,11 @@ Hiện D1 production mới có **1 Admin** (`KT Lylk`), chưa đủ điều ki�
    ```
 
 ### Bước A.4 — Rà soát vệ sinh Secret & Kiểm tra Log 1 giờ đầu
+
+> [!NOTE]
+> **Thực hiện một phần (2026-12-03):** Worker đủ 9 secret; `wrangler tail` 5 phút (15 request) không thấy lỗi 5xx, lỗi mức `error`, token hay cookie; không có `.dev.vars`/`.env` bị Git theo dõi.
+> **Còn lại:** chuyển nội dung `~/clb-race-PROD-secrets.txt` (vẫn còn trên máy) vào trình quản lý mật khẩu (≥ 2 người giữ) rồi xoá file; giá trị `STRAVA_VERIFY_TOKEN` và `STRAVA_WEBHOOK_PATH_SECRET` cũ đã được thay ngày 2026-12-03; theo dõi log đủ 1 giờ kèm tải một bài chạy mới.
+
 1. Kiểm tra đủ 9 secret trên Worker (`pnpm exec wrangler secret list`), xác nhận đã có thêm `OPS_TOKEN`.
 2. Đưa toàn bộ secret (`TOKEN_ENC_KEY`, `ATHLETE_HASH_KEY`, `SESSION_SECRET`, `STRAVA_CLIENT_SECRET`, `STRAVA_VERIFY_TOKEN`, `STRAVA_WEBHOOK_PATH_SECRET`, `OPS_TOKEN`, `BACKUP_PASSPHRASE`) vào trình quản lý mật khẩu dùng chung của BTC (≥ 2 người giữ). Xoá mọi file nháp chứa secret trên máy cá nhân (nếu từng tạo).
 3. Theo dõi log trực tiếp trong lúc thử đăng nhập & tải 1 bài chạy thử:
@@ -119,6 +128,11 @@ Hiện D1 production mới có **1 Admin** (`KT Lylk`), chưa đủ điều ki�
 ## Phase B — Pháp lý Strava & Phê duyệt nội dung BTC *(làm ngay song song Phase A)*
 
 ### Bước B.1 — Gửi email xác nhận điều khoản & xin nâng Capacity tới Strava (`T5.0`)
+
+> [!NOTE]
+> **Tạm bỏ qua (2026-12-03):** chưa gửi email.
+> **Cần xử lý trước khi gửi:** sự kiện `pilot-dec-2026` đang công bố với `activity_log.visibility = "summary"`, trái với câu "currently off" trong thư (gỡ công bố ở Bước C.1). Prod đã có 3 tài khoản kết nối Strava: kiểm tra capacity hiện tại và chỉnh câu hỏi số 4 cho khớp.
+
 1. Mở [05 — Tích hợp Strava §7.1](05-tich-hop-strava.md#71-email-gửi-strava-t30-t50--bản-hoàn-chỉnh-sẵn-sàng-gửi), sao chép nguyên văn bức thư tiếng Anh (đã có đủ 4 câu hỏi về BXH `members`/`self_only`, nhật ký `summary`, dashboard tổng hợp và nâng capacity lên `10` cho Pilot / `~100` cho Go-Live).
 2. Điền `[Club Organizer Name], [Running Club Name]` ở cuối thư và gửi tới **`developers@strava.com`** với tiêu đề ghi sẵn trong mục §7.1.
 3. Ghi lại ngày đã gửi vào dòng `**Ngày gửi:**` tại [05 §7.1](05-tich-hop-strava.md#71-email-gửi-strava-t30-t50--bản-hoàn-chỉnh-sẵn-sàng-gửi) và dòng `#10` trong [nhật ký pilot §1](pilot/2026-12-pilot-log.md#1-nhật-ký-thao-tác-tay-trên-production-trước-pilot-t50-docs21-33).
@@ -136,6 +150,9 @@ Hiện D1 production mới có **1 Admin** (`KT Lylk`), chưa đủ điều ki�
 
 ### Bước C.1 — Gỡ công bố giải mẫu cũ & Tạo sự kiện Pilot mới qua giao diện
 Hiện D1 prod đang có sự kiện tạo bằng script cũ `pilot-dec-2026` ở trạng thái công bố (`published = 1`).
+
+> [!WARNING]
+> **Đối chiếu ngày 2026-12-03:** `pilot-dec-2026` đã chạy từ 01/12 nên giao diện **không còn nút Gỡ công bố** (nút chỉ hiện với sự kiện sắp diễn ra). Thay bước 2 bên dưới bằng **Khoá sự kiện** (nhập lý do ≥ 10 ký tự): sự kiện ẩn khỏi trang công khai và mở khoá lại được. Không dùng **Kết thúc sớm** (một chiều).
 1. Đăng nhập tài khoản Admin → vào **Quản lý sự kiện** (`/admin/events`).
 2. Trên dòng `pilot-dec-2026`, bấm **Gỡ công bố** (tuyệt đối không xoá theo BR-21) để ẩn khỏi thành viên.
 3. Bấm **Tạo sự kiện** và cấu hình chuẩn theo [nhật ký pilot §2.1](pilot/2026-12-pilot-log.md#21-thông-số-cấu-hình-sự-kiện-pilot-tạo-qua-giao-diện-admineventsnew):
@@ -202,9 +219,9 @@ Thực hiện đúng lịch tại [22 — Runbook vận hành §6.2](22-runbook-
 | Hạng mục | Phase thực hiện | Kiểm tra đạt |
 |---|---|---|
 | `OPS_TOKEN` + `BACKUP_PASSPHRASE` đã đặt; `ops-ping` & `d1-backup` chạy xanh | Phase A (A.1) | `[x]` 2026-12-03 |
-| `STRAVA_SUBSCRIPTION_ID` đã đăng ký prod & verify webhook trả `404` khi thiếu secret | Phase A (A.2) | `[ ]` |
-| Có tối thiểu ≥ 2 Admin trên prod (`admin_count >= 2`) | Phase A (A.3) | `[ ]` |
-| Đã gửi email Strava `developers@strava.com` & lưu lịch trực ngoài repo | Phase B (B.1–B.2) | `[ ]` |
+| `STRAVA_SUBSCRIPTION_ID` đã đăng ký prod & verify webhook trả `404` khi thiếu secret | Phase A (A.2) | `[x]` 2026-12-03 |
+| Có tối thiểu ≥ 2 Admin trên prod (`admin_count >= 2`) | Phase A (A.3) | `[ ]` tạm bỏ qua |
+| Đã gửi email Strava `developers@strava.com` & lưu lịch trực ngoài repo | Phase B (B.1–B.2) | `[ ]` tạm bỏ qua email |
 | Giải Pilot mới hoàn thành 7 ngày + 72h ân hạn, đủ 15 kịch bản, đối soát `0` chênh lệch, đã chốt & khảo sát | Phase C (C.1–C.4) | `[ ]` |
 | Có phản hồi Strava (capacity ≥ 100) & biên bản Go/No-Go đã ký | Phase D (D.1) | `[ ]` |
 | Đã chuyển tên miền riêng, tắt `*.workers.dev`, bật Workers Paid (\$5/tháng) | Phase D (D.2) | `[ ]` |
