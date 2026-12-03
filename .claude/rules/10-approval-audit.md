@@ -27,6 +27,7 @@ Tham chiếu: `docs/15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md`.
 | Chấm lại toàn giải | `reevaluate_event` |
 | Khoá / Mở khoá sự kiện | `block_event` / `unblock_event` |
 | Kết thúc sớm | `end_event_early` |
+| Xoá & ẩn danh tài khoản VĐV | `delete_account` |
 
 Không cần lý do: xuất bản/gỡ xuất bản, nhân bản, sửa thông tin/luật, xuất CSV.
 

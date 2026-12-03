@@ -23,7 +23,7 @@ import {
 	type UserStatus,
 } from "../src/auth/session";
 import { type AppOptions, createApp } from "../src/index";
-import { STRAVA_DEAUTHORIZE_URL } from "../src/routes/me";
+import { STRAVA_DEAUTHORIZE_URL } from "../src/routes/admin/moderation";
 
 const ORIGIN = "https://race.tenclb.vn";
 
@@ -792,10 +792,10 @@ describe("POST /api/me/resync", () => {
 	});
 });
 
-// ───────────── DELETE /api/me (T4.13, Strava Policy §7.4) ─────────────
+// ───────────── DELETE /api/admin/users/:id (T4.13, Strava Policy §7.4) ─────────────
 
-describe("DELETE /api/me", () => {
-	it("deauthorizes Strava, wipes tokens/activities/results/sessions, anonymizes user, keeps finalized rank as 'VĐV đã rời #id', preserves blocks & audit_logs, and clears cookie", async () => {
+describe("DELETE /api/admin/users/:id (Admin-only account deletion & anonymization)", () => {
+	it("closes self-service DELETE /api/me, forbids deleting admins, requires reason >= 10 chars, deauthorizes Strava, wipes user data, keeps finalized rank as 'VĐV đã rời #id', and preserves blocks & audit_logs", async () => {
 		const nowSec = Math.floor(Date.now() / 1000);
 		const deauthCalls: Array<{ url: string; body: string }> = [];
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -807,6 +807,7 @@ describe("DELETE /api/me", () => {
 
 		const app = buildApp();
 		const { id: adminId } = await seedUser({ role: "admin" });
+		const { id: admin2Id } = await seedUser({ role: "admin" });
 		const { id: userId, athleteId } = await seedUser({
 			consentAt: nowSec - 300,
 			accessToken: "live-strava-access-token-xyz",
@@ -855,11 +856,54 @@ describe("DELETE /api/me", () => {
 			).bind(userId, runningEv.id, adminId, nowSec - 90),
 		]);
 
-		const cookie = await signIn(app, userId);
-		const delRes = await call(app, "DELETE", "/api/me", { cookie });
+		const userCookie = await signIn(app, userId);
+		const adminCookie = await signIn(app, adminId);
+
+		// 0a. Self-service DELETE /api/me đã đóng hoàn toàn
+		const selfDelRes = await call(app, "DELETE", "/api/me", {
+			cookie: userCookie,
+		});
+		expect([404, 405]).toContain(selfDelRes.status);
+
+		// 0b. Member không thể gọi DELETE /api/admin/users/:id -> 403 FORBIDDEN
+		await expectError(
+			await call(app, "DELETE", `/api/admin/users/${userId}`, {
+				cookie: userCookie,
+				body: { reason: "Tự xoá trái phép" },
+			}),
+			403,
+			"FORBIDDEN",
+		);
+
+		// 0c. Admin không được xoá tài khoản admin (chính mình hoặc admin khác) -> 403 FORBIDDEN
+		await expectError(
+			await call(app, "DELETE", `/api/admin/users/${admin2Id}`, {
+				cookie: adminCookie,
+				body: { reason: "Thử xoá quản trị viên khác" },
+			}),
+			403,
+			"FORBIDDEN",
+		);
+
+		// 0d. Lý do < 10 ký tự -> 400 REASON_REQUIRED
+		await expectError(
+			await call(app, "DELETE", `/api/admin/users/${userId}`, {
+				cookie: adminCookie,
+				body: { reason: "quá ngắn" },
+			}),
+			400,
+			"REASON_REQUIRED",
+		);
+
+		const delReason = "Xoá tài khoản theo yêu cầu trực tiếp từ vận động viên";
+		const delRes = await call(app, "DELETE", `/api/admin/users/${userId}`, {
+			cookie: adminCookie,
+			body: { reason: delReason, event_id: runningEv.id },
+		});
 		expect(delRes.status).toBe(204);
 		expect(await delRes.text()).toBe("");
-		expect(delRes.headers.getSetCookie().join(";")).toMatch(/sid=;/);
+		// Không xoá cookie phiên của chính Admin thực hiện thao tác!
+		expect(delRes.headers.getSetCookie().join(";")).not.toMatch(/sid=;/);
 
 		// 1. Đã gọi POST Strava deauthorize đúng access_token
 		expect(deauthCalls).toEqual([
@@ -869,7 +913,7 @@ describe("DELETE /api/me", () => {
 			},
 		]);
 
-		// 2. Xoá sạch strava_tokens, backfill_jobs, activities, activity_changes, activity_results, sessions
+		// 2. Xoá sạch strava_tokens, backfill_jobs, activities, activity_changes, activity_results, sessions của target user
 		for (const table of [
 			"strava_tokens",
 			"backfill_jobs",
@@ -910,7 +954,24 @@ describe("DELETE /api/me", () => {
 		});
 		expect(JSON.stringify(userRow)).not.toContain(String(athleteId));
 
-		// 4. user_blocks và audit_logs (gồm delete_account) còn nguyên, không chứa dữ liệu Strava
+		// Gọi xoá lần 2 trên tài khoản đã ẩn danh -> 404 NOT_FOUND và giữ nguyên strava_athlete_hash gốc
+		const originalHash = userRow?.strava_athlete_hash;
+		await expectError(
+			await call(app, "DELETE", `/api/admin/users/${userId}`, {
+				cookie: adminCookie,
+				body: { reason: delReason },
+			}),
+			404,
+			"NOT_FOUND",
+		);
+		const hashAfterRetry = await env.DB.prepare(
+			"SELECT strava_athlete_hash FROM users WHERE id = ?1",
+		)
+			.bind(userId)
+			.first<{ strava_athlete_hash: string }>();
+		expect(hashAfterRetry?.strava_athlete_hash).toBe(originalHash);
+
+		// 4. user_blocks và audit_logs (gồm delete_account kèm actor admin + reason) còn nguyên, không chứa dữ liệu Strava
 		const blockCnt = await env.DB.prepare(
 			"SELECT COUNT(*) AS cnt FROM user_blocks WHERE user_id = ?1",
 		)
@@ -919,17 +980,18 @@ describe("DELETE /api/me", () => {
 		expect(blockCnt?.cnt).toBe(1);
 
 		const auditRow = await env.DB.prepare(
-			"SELECT actor_user_id, actor_role, action, target_type, target_id, reason, result, payload_json FROM audit_logs WHERE action = 'delete_account' AND target_id = ?1",
+			"SELECT event_id, actor_user_id, actor_role, action, target_type, target_id, reason, result, payload_json FROM audit_logs WHERE action = 'delete_account' AND target_id = ?1",
 		)
 			.bind(String(userId))
 			.first<Record<string, unknown>>();
 		expect(auditRow).toEqual({
-			actor_user_id: userId,
-			actor_role: "member",
+			event_id: runningEv.id,
+			actor_user_id: adminId,
+			actor_role: "admin",
 			action: "delete_account",
 			target_type: "user",
 			target_id: String(userId),
-			reason: null,
+			reason: delReason,
 			result: "deleted",
 			payload_json: null,
 		});
@@ -959,12 +1021,15 @@ describe("DELETE /api/me", () => {
 			points_km: 85,
 		});
 
-		// Cookie cũ không còn dùng được -> 401
+		// Cookie cũ của VĐV bị xoá không còn dùng được -> 401; cookie của Admin vẫn sống bình thường -> 200
 		await expectError(
-			await call(app, "GET", "/api/me", { cookie }),
+			await call(app, "GET", "/api/me", { cookie: userCookie }),
 			401,
 			"UNAUTHENTICATED",
 		);
+		expect(
+			(await call(app, "GET", "/api/me", { cookie: adminCookie })).status,
+		).toBe(200);
 	});
 
 	it("still deletes and anonymizes locally when Strava deauthorize returns 500, and relinks to the SAME users.id on re-login (cannot evade active user_blocks)", async () => {
@@ -1006,7 +1071,7 @@ describe("DELETE /api/me", () => {
 		});
 		const ev = await seedEvent({ status: "running", nowSec });
 
-		// Cấp một lệnh chặn global đang hiệu lực trước khi user tự xoá tài khoản
+		// Cấp một lệnh chặn global đang hiệu lực trước khi Admin xoá tài khoản theo yêu cầu
 		const blockRow = await env.DB.prepare(
 			`INSERT INTO user_blocks (
 			   user_id, event_id, status, reason_code, reason_public, reason_internal, blocked_by, blocked_at
@@ -1016,8 +1081,11 @@ describe("DELETE /api/me", () => {
 			.bind(userId, adminId, nowSec - 50)
 			.first<{ id: number }>();
 
-		const cookie = await signIn(app, userId);
-		const delRes = await call(app, "DELETE", "/api/me", { cookie });
+		const adminCookie = await signIn(app, adminId);
+		const delRes = await call(app, "DELETE", `/api/admin/users/${userId}`, {
+			cookie: adminCookie,
+			body: { reason: "Xoá tài khoản theo yêu cầu của thành viên" },
+		});
 		expect(delRes.status).toBe(204);
 
 		const afterDelete = await env.DB.prepare(

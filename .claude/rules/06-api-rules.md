@@ -19,7 +19,7 @@ Spec đầy đủ: `docs/07-api-spec.md`. Thêm/đổi endpoint → cập nhật
 
 ## Endpoint
 - Auth: `GET /auth/strava`, `GET /auth/strava/callback`, `POST /auth/logout`
-- Me: `GET /api/me`, `POST /api/me/consent`, `PATCH /api/me`, `DELETE /api/me`
+- Me: `GET /api/me`, `POST /api/me/consent`, `PATCH /api/me`
 - Webhook: `GET /webhooks/strava` (verify), `POST /webhooks/strava` (200 ngay)
 - Events: `GET /api/events`, `GET /api/events/:slug`, `POST .../join`, `POST .../leave`, `GET .../leaderboard?type=individual|team|daily`, `GET .../me`, `GET .../me/activities`, `GET .../activities`, `WS .../live`
 - Activities: `GET /api/activities/:id` (projection theo tier admin|owner|member), `GET /api/activities/:id/streams` (chỉ chủ/admin)

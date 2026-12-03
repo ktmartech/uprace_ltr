@@ -1186,10 +1186,11 @@ describe("T4.5 & T4.9 — Review Queue, Activity Override & Decision Audit Log",
 			}),
 			prepareAuditInsert(env.DB, {
 				eventId: null,
-				actor: { id: member.id, role: "member" },
+				actor: { id: admin1.id, role: "admin" },
 				action: "delete_account",
 				targetType: "user",
 				targetId: member.id,
+				reason: "Xoá tài khoản theo yêu cầu trực tiếp từ vận động viên",
 				nowSec: tBase + 60,
 			}),
 		]);

@@ -352,7 +352,7 @@ describe("Trang /privacy & /help (T5.4)", () => {
 		expect(article).toHaveTextContent("Quản trị viên thứ hai");
 		expect(article).toHaveTextContent("Only Me");
 		expect(article).toHaveTextContent("Hoạt động riêng tư");
-		expect(article).toHaveTextContent("XOA TAI KHOAN");
+		expect(article).toHaveTextContent("Thu hồi quyền truy cập");
 
 		// Tuân thủ quy ước ef7a236: không lộ mã BR nội bộ, tên bảng hay mã lỗi HTTP thô trong văn bản hướng dẫn
 		expect(article.textContent).not.toMatch(

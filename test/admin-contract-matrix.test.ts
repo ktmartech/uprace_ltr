@@ -335,15 +335,23 @@ describe("T4.16 — Automated Admin RBAC, REASON_REQUIRED, Atomic Audit Matrix &
 
 		// Phải tìm thấy toàn bộ >= 25 endpoint quản trị của Sprint 4
 		expect(adminRoutes.length).toBeGreaterThanOrEqual(25);
-		// BR-21: Không có bất kỳ route DELETE nào dưới /api/admin
-		expect(adminRoutes.filter((r) => r.method === "DELETE")).toEqual([]);
+		// BR-21: Không có bất kỳ route DELETE nào trên sự kiện dưới /api/admin; chỉ cho phép DELETE /api/admin/users/:id
+		expect(
+			adminRoutes.filter(
+				(r) => r.method === "DELETE" && r.path.startsWith("/api/admin/events"),
+			),
+		).toEqual([]);
+		expect(adminRoutes.filter((r) => r.method === "DELETE")).toEqual([
+			{ method: "DELETE", path: "/api/admin/users/:id" },
+		]);
 
 		for (const route of adminRoutes) {
 			const concretePath = route.path.replace(/:[A-Za-z0-9_]+/g, "1");
 			const hasBody =
 				route.method === "POST" ||
 				route.method === "PUT" ||
-				route.method === "PATCH";
+				route.method === "PATCH" ||
+				route.method === "DELETE";
 
 			const guestRes = await execFetch(app, concretePath, {
 				method: route.method,
@@ -382,7 +390,7 @@ describe("T4.16 — Automated Admin RBAC, REASON_REQUIRED, Atomic Audit Matrix &
 		}
 	});
 
-	it("[BR-30] enforces 400 REASON_REQUIRED (< 10 chars trimmed) and atomic same-db.batch audit_logs write across ALL 13 REASON_REQUIRED_ACTIONS", async () => {
+	it("[BR-30] enforces 400 REASON_REQUIRED (< 10 chars trimmed) and atomic same-db.batch audit_logs write across ALL 14 REASON_REQUIRED_ACTIONS", async () => {
 		const app = buildMatrixApp();
 		const admin1 = await seedUser({ role: "admin", displayName: "Admin Một" });
 		const admin2 = await seedUser({ role: "admin", displayName: "Admin Hai" });
@@ -392,7 +400,7 @@ describe("T4.16 — Automated Admin RBAC, REASON_REQUIRED, Atomic Audit Matrix &
 
 		interface ActionSpec {
 			setup: () => Promise<{
-				method: "POST" | "PUT";
+				method: "POST" | "PUT" | "DELETE";
 				path: string;
 				cookie: string;
 				shortBody: Record<string, unknown>;
@@ -635,6 +643,21 @@ describe("T4.16 — Automated Admin RBAC, REASON_REQUIRED, Atomic Audit Matrix &
 					};
 				},
 			},
+			delete_account: {
+				setup: async () => {
+					const disposable = await seedUser({
+						role: "member",
+						displayName: "VĐV Cần Xoá",
+					});
+					return {
+						method: "DELETE",
+						path: `/api/admin/users/${disposable.id}`,
+						cookie: admin1Cookie,
+						shortBody: { reason: "xoá" },
+						validBody: (reason) => ({ reason }),
+					};
+				},
+			},
 		};
 
 		// Bắt buộc đủ 100% danh sách REASON_REQUIRED_ACTIONS
@@ -689,7 +712,7 @@ describe("T4.16 — Automated Admin RBAC, REASON_REQUIRED, Atomic Audit Matrix &
 				},
 				spyEnv,
 			);
-			expect([200, 201], `Expected 200/201 for ${action}`).toContain(
+			expect([200, 201, 204], `Expected 200/201/204 for ${action}`).toContain(
 				okRes.status,
 			);
 

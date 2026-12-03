@@ -50,6 +50,7 @@ export const REASON_REQUIRED_ACTIONS = [
 	"end_event_early",
 	"admin_change_team",
 	"remove_participant",
+	"delete_account",
 ] as const;
 
 export type ReasonRequiredAction = (typeof REASON_REQUIRED_ACTIONS)[number];
@@ -68,7 +69,6 @@ export const AUDIT_ACTIONS = [
 	"export_event_csv",
 	"resync_user",
 	"reconcile_user",
-	"delete_account",
 	"grant_admin",
 	"revoke_admin",
 ] as const;

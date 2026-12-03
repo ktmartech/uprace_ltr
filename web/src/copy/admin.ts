@@ -678,6 +678,8 @@ export const adminCopy = {
 		resyncingCta: "Đang xếp hàng đồng bộ...",
 		resyncSuccessToast: "Đã đưa yêu cầu đồng bộ lại hoạt động vào hàng chờ.",
 		blockCta: "Chặn VĐV",
+		deleteUserCta: "Xoá tài khoản",
+		deletedBadge: "Đã xoá / ngắt kết nối",
 		summaryKm: (pointsKm: string, totalKm: string) =>
 			`${pointsKm} km điểm · ${totalKm} km thực tế`,
 		clearedPatternsHeading: "Tín hiệu đang được miễn trừ (14 ngày):",
@@ -796,6 +798,7 @@ export const adminCopy = {
 		blockedByPrefix: "Người chặn:",
 		liftedByPrefix: "Người gỡ:",
 		unblockCta: "Gỡ chặn",
+		deleteUserCta: "Xoá tài khoản",
 		dialogs: {
 			acceptAppealTitle: (name: string) =>
 				`Chấp nhận kháng nghị & Gỡ chặn "${name}"`,
@@ -836,6 +839,19 @@ export const adminCopy = {
 			unblockConfirm: "Xác nhận gỡ chặn",
 			unblockToast: (name: string) =>
 				`Đã gỡ chặn và chấm lại điểm cho "${name}".`,
+			deleteUserTitle: (name: string) => `Xoá & ẩn danh tài khoản "${name}"`,
+			deleteUserConsequences: [
+				"Xoá cứng ngay lập tức khoá kết nối Strava (đồng thời gửi yêu cầu huỷ uỷ quyền tới Strava), mọi phiên đăng nhập, tiến trình đồng bộ và toàn bộ hoạt động chạy bộ.",
+				"Xoá tên thật, ảnh đại diện, giới tính; chấm về 0 km và ẩn khỏi các giải chưa chốt; giải đã chốt chỉ giữ tên ẩn danh “VĐV đã rời”.",
+				"Giữ hồ sơ chặn/kháng nghị (nếu có) và mã băm một chiều để ngăn tạo lại tài khoản lách kỷ luật; ghi vào sổ cái bất biến.",
+			],
+			deleteUserPresets: [
+				"Xoá tài khoản và dữ liệu Strava theo yêu cầu trực tiếp từ vận động viên.",
+				"Thu hồi và xoá tài khoản tạo nhầm hoặc vi phạm nghiêm trọng điều lệ câu lạc bộ.",
+			],
+			deleteUserConfirm: "Xoá vĩnh viễn tài khoản",
+			deleteUserToast: (name: string) =>
+				`Đã xoá dữ liệu Strava và ẩn danh tài khoản "${name}".`,
 		},
 	},
 	auditTab: {
@@ -893,7 +909,7 @@ export const adminCopy = {
 			export_event_csv: "Xuất tệp kết quả CSV",
 			resync_user: "Đồng bộ lại hoạt động VĐV",
 			reconcile_user: "Đối chiếu trực tiếp Strava",
-			delete_account: "Xoá tài khoản cá nhân",
+			delete_account: "Xoá & ẩn danh tài khoản VĐV",
 			grant_admin: "Cấp quyền quản trị",
 			revoke_admin: "Thu hồi quyền quản trị",
 		} satisfies Record<AuditAction, string>,
@@ -916,6 +932,7 @@ export const adminCopy = {
 			exported: "Đã xuất tệp",
 			queued: "Đã xếp hàng đồng bộ",
 			removed: "Đã rút khỏi giải",
+			deleted: "Đã xoá & ẩn danh",
 			matched: "Khớp hoàn toàn",
 			missing_found: "Phát hiện bài thiếu",
 			stopped_by_quota: "Tạm dừng do hạn mức Strava",

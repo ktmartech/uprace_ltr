@@ -550,10 +550,6 @@ export async function resyncMyActivities(): Promise<ResyncResponse> {
 	return resyncResponseSchema.parse(await res.json());
 }
 
-export async function deleteMyAccount(): Promise<void> {
-	await request("/api/me", { method: "DELETE" });
-}
-
 export async function fetchStatsOverview(): Promise<OverviewResponse> {
 	const res = await request("/api/stats/overview");
 	const { overviewSchema } = await import("@shared/stats");

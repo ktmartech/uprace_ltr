@@ -55,7 +55,7 @@ Tài liệu ghi nhận chuẩn hoá toàn bộ quá trình triển khai lên mô
 | `P07` | `M` | Đồng hồ Garmin / Coros | Đã có sẵn hoạt động hợp lệ sau giờ mở màn trước khi bấm **Tham gia sự kiện** (kiểm `count_before_join` / backfill giữa giải) | Đội 1 | `[ ]` |
 | `P08` | `F` | Apple Watch / Điện thoại | Chạy khung giờ khuya qua nửa đêm (`23:40` → `00:20`) & chạy Chủ nhật `×2` | Đội 2 | `[ ]` |
 | `P09` | `M` | Tài khoản thử BTC #1 | Dùng diễn tập **Chặn VĐV → Gửi kháng nghị → Admin thứ 2 chấp nhận** (`BR-20`, kịch bản `#11`) | Đội 1 | `[ ]` |
-| `P10` | `F` | Tài khoản thử BTC #2 | Dùng diễn tập **Ngắt kết nối đăng nhập lại** (`#12`) và **Xoá tài khoản** cuối Pilot (`#14`) | Đội 2 | `[ ]` |
+| `P10` | `F` | Tài khoản thử BTC #2 | Dùng diễn tập **Ngắt kết nối đăng nhập lại** (`#12`) và **Admin xoá tài khoản theo yêu cầu** cuối Pilot (`#14`) | Đội 2 | `[ ]` |
 
 ### 2.3 Bảng phân công & Kết quả 15 kịch bản thử có chủ đích (`T5.6`)
 
@@ -74,7 +74,7 @@ Tài liệu ghi nhận chuẩn hoá toàn bộ quá trình triển khai lên mô
 | 11 | `ADM-01` chặn tài khoản thử → gửi kháng nghị → `ADM-01` thử duyệt (bị chặn) → `ADM-02` chấp nhận | `P09` (`ADM-01`, `ADM-02`) | Ngày 4 | Khi bị chặn: biến khỏi hạng cá nhân, km đội giảm tương ứng; `ADM-01` bị khoá nút xử lý (`BR-20`); `ADM-02` bấm **Chấp nhận & Gỡ chặn** → khôi phục đúng hạng cũ | `_(điền)_` | `[ ]` |
 | 12 | Thu hồi quyền ứng dụng từ cài đặt Strava rồi đăng nhập kết nối lại | `P10` | Ngày 5 | Khi thu hồi: xoá sạch dữ liệu Strava & ẩn danh `users`; khi đăng nhập lại: khớp qua HMAC nối lại đúng `users.id` cũ và tự backfill lại hoạt động | `_(điền)_` | `[ ]` |
 | 13 | Bấm nút **“Đồng bộ lại 7 ngày”** 2 lần liên tiếp trong vòng < 10 phút | `P04` | Ngày 5 | Lần 1 xếp hàng thành công; lần 2 bị chặn `429 RESYNC_TOO_SOON` kèm thời gian chờ | `_(điền)_` | `[ ]` |
-| 14 | Tài khoản thử thực hiện **“Xoá tài khoản”** (nhập `XOA TAI KHOAN`) | `P10` | Ngày 7 | Token & hoạt động Strava bị xoá cứng, phiên đăng nhập huỷ, tên thật biến khỏi BXH, `audit_logs` vẫn giữ nguyên toàn vẹn (`delete_account`) | `_(điền)_` | `[ ]` |
+| 14 | Admin thực hiện **“Xoá tài khoản”** tài khoản thử theo yêu cầu (nhập lý do ≥ 10 ký tự) | `P10` (`ADM-01`) | Ngày 7 | Token & hoạt động Strava bị xoá cứng, phiên đăng nhập huỷ, tên thật biến khỏi BXH, `audit_logs` ghi đầy đủ Admin thực hiện + lý do (`delete_account`) | `_(điền)_` | `[ ]` |
 | 15 | Giả lập hoạt động lỡ webhook → chờ chu kỳ tiến trình đối soát `0 */3 * * *` | `P07` + `DEV-01` | Ngày 6 | Không bấm đồng bộ tay; hoạt động bị lỡ tự động được kéo về và cộng điểm lên BXH sau **≤ 3 giờ** | `_(điền)_` | `[ ]` |
 
 ---
@@ -205,7 +205,7 @@ Tài liệu ghi nhận chuẩn hoá toàn bộ quá trình triển khai lên mô
 | `P07` | Đội 1 | `_` | `_` | `_` | `_` | `_` | `0.0` | `[ ]` |
 | `P08` | Đội 2 | `_` | `_` | `_` | `_` | `_` | `0.0` | `[ ]` |
 | `P09` | Đội 1 | `_` | `_` | `_` | `_` | `_` | `0.0` | `[ ]` |
-| `P10` | Đội 2 | *(Đã xoá tài khoản theo Kịch bản #14)* | `0.0` | `0.0` | `0.0` | `—` | `0.0` | `[ ]` |
+| `P10` | Đội 2 | *(Đã được Admin xoá & ẩn danh theo Kịch bản #14)* | `0.0` | `0.0` | `0.0` | `—` | `0.0` | `[ ]` |
 | **Tổng giải** | — | **`_`** | **`_`** | **`_`** | **`_`** | — | **`0.0` *(bắt buộc)* ** | `[ ]` |
 
 ### 6.2 Thống kê tỷ lệ bị BTC lật lại (`override` ngược kết quả máy) theo từng mã lý do

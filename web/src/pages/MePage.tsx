@@ -1,12 +1,11 @@
 import type { MeResponse, MyBlockItem } from "@shared/me";
-import { Ban, CircleAlert, CircleCheck, LogOut, Trash2 } from "lucide-react";
+import { Ban, CircleAlert, CircleCheck, LogOut } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { useConsentDialog } from "@/components/ConsentContext";
 import { AppealDialog } from "@/components/events/AppealDialog";
 import { formatBlockExpiry } from "@/components/events/BlockedBanner";
 import { getInitials } from "@/components/Layout";
-import { DeleteAccountDialog } from "@/components/me/DeleteAccountDialog";
 import { LoadError, Loading } from "@/components/Status";
 import { StatusPill } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -137,7 +136,6 @@ function Profile({ me }: { me: MeResponse }) {
 	const { openConsentDialog } = useConsentDialog();
 
 	const [appealBlock, setAppealBlock] = useState<MyBlockItem | null>(null);
-	const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
 	const onLogout = () => {
 		logout.mutate(undefined, {
@@ -227,35 +225,24 @@ function Profile({ me }: { me: MeResponse }) {
 				</Row>
 			</dl>
 
-			<div className="mt-6 flex flex-wrap items-center justify-between gap-2">
-				<div className="flex flex-wrap gap-2">
-					{!me.scope_ok && (
-						<Button asChild>
-							<a href={STRAVA_LOGIN_PATH}>{copy.me.reconnect}</a>
-						</Button>
-					)}
-					{me.consent_at === null && (
-						<Button variant="outline" onClick={openConsentDialog}>
-							{copy.me.consentOpen}
-						</Button>
-					)}
-					<Button
-						variant="outline"
-						onClick={onLogout}
-						disabled={logout.isPending}
-					>
-						<LogOut aria-hidden />
-						{logout.isPending ? copy.me.loggingOut : copy.me.logout}
+			<div className="mt-6 flex flex-wrap gap-2">
+				{!me.scope_ok && (
+					<Button asChild>
+						<a href={STRAVA_LOGIN_PATH}>{copy.me.reconnect}</a>
 					</Button>
-				</div>
-
+				)}
+				{me.consent_at === null && (
+					<Button variant="outline" onClick={openConsentDialog}>
+						{copy.me.consentOpen}
+					</Button>
+				)}
 				<Button
 					variant="outline"
-					onClick={() => setDeleteDialogOpen(true)}
-					className="border-danger-border text-danger-text hover:bg-danger-bg"
+					onClick={onLogout}
+					disabled={logout.isPending}
 				>
-					<Trash2 aria-hidden />
-					<span>{meEventCopy.deleteAccount.triggerCta}</span>
+					<LogOut aria-hidden />
+					{logout.isPending ? copy.me.loggingOut : copy.me.logout}
 				</Button>
 			</div>
 
@@ -268,11 +255,6 @@ function Profile({ me }: { me: MeResponse }) {
 					block={appealBlock}
 				/>
 			)}
-
-			<DeleteAccountDialog
-				open={deleteDialogOpen}
-				onOpenChange={setDeleteDialogOpen}
-			/>
 		</section>
 	);
 }

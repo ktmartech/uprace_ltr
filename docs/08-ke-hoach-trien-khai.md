@@ -121,7 +121,7 @@ Webhook dev: `cloudflared tunnel --url http://localhost:8787` → đăng ký sub
 - [x] Dashboard tổng quan toàn bộ sự kiện ở trang Sự kiện (`/api/stats/overview`, cache ngắn; xem [14](14-dashboard-tong-quan.md)).
 - [x] Trang admin: quản lý sự kiện (danh sách, trang tạo/sửa riêng kèm cấu hình luật theo từng sự kiện, xuất bản, nhân bản, khoá, kết thúc sớm, **và các tab duyệt/giám sát/chặn/chốt giải theo từng sự kiện**; xem [12](12-quan-ly-su-kien.md)) + form luật, đội, hàng chờ duyệt, override, finalize, export CSV.
 - [x] Cron: đối soát 3h, gỡ `user_blocks` hết hạn, dọn dữ liệu cũ *(retry webhook + chấm lại hằng đêm đã làm ở Sprint 2; chuyển trạng thái sự kiện tự động kéo sang Sprint 3)*.
-- [x] Deauthorize chủ động từ app (`DELETE /api/me` + `POST /oauth/deauthorize`) *(xoá dữ liệu khi revoke từ phía Strava đã làm ở Sprint 2)*.
+- [x] Xoá & ẩn danh tài khoản VĐV từ trang quản trị (`DELETE /api/admin/users/:id` bắt buộc `reason` ≥ 10 ký tự + `POST /oauth/deauthorize`; gỡ tự xoá phía user để tránh thao tác nhầm giữa giải) *(xoá dữ liệu khi revoke từ phía Strava đã làm ở Sprint 2)*.
 - [x] `/api/admin/health`.
 - **Done khi:** toàn bộ code & kiểm thử tự động (Worker + Web + Playwright E2E) của cả P1 lẫn P2 đã hoàn tất cục bộ; phần thao tác tay trên prod (`T4.0` + deploy `0007` qua `production-migrations` + E2E prod 2 admin thật) bàn giao rõ ở [20 §10](20-roadmap-buoc-4-admin-va-van-hanh.md).
 - Chi tiết task, check done, rules, skills, phân mức P1 (trước pilot) / P2 (song song pilot): [20](20-roadmap-buoc-4-admin-va-van-hanh.md).

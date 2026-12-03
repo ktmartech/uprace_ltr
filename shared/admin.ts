@@ -650,6 +650,8 @@ export const userRiskResponseSchema = z
 				points_km: z.number().nonnegative(),
 				total_km: z.number().nonnegative(),
 				is_blocked: z.boolean(),
+				role: z.enum(["member", "admin"]).optional(),
+				is_deleted: z.boolean().optional(),
 			})
 			.strict(),
 		suspicion: z
@@ -813,6 +815,14 @@ export const adminResyncUserSchema = z
 	})
 	.strict();
 export type AdminResyncUserRequest = z.infer<typeof adminResyncUserSchema>;
+
+export const adminDeleteUserSchema = z
+	.object({
+		reason: reasonSchema,
+		event_id: z.number().int().positive().nullable().optional(),
+	})
+	.strict();
+export type AdminDeleteUserRequest = z.infer<typeof adminDeleteUserSchema>;
 
 export const cronStatusItemSchema = z
 	.object({

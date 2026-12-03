@@ -731,6 +731,7 @@ describe("AdminEventPage (chuyển tab khi lỗi kiểm tra & BR-20 kháng ngh�
 		const user = userEvent.setup();
 		api.me = adminUser;
 		let blockedPayloadCaptured: unknown = null;
+		let deletedUserCaptured: { id: string; body: unknown } | null = null;
 
 		server.use(
 			http.get("*/api/admin/events/:id", () =>
@@ -824,6 +825,13 @@ describe("AdminEventPage (chuyển tab khi lỗi kiểm tra & BR-20 kháng ngh�
 					{ status: 201 },
 				);
 			}),
+			http.delete("*/api/admin/users/:id", async ({ params, request }) => {
+				deletedUserCaptured = {
+					id: String(params.id),
+					body: await request.json(),
+				};
+				return new HttpResponse(null, { status: 204 });
+			}),
 			http.get("*/api/admin/events/:id/audit-log", () =>
 				HttpResponse.json({
 					items: [
@@ -854,7 +862,7 @@ describe("AdminEventPage (chuyển tab khi lỗi kiểm tra & BR-20 kháng ngh�
 			screen.getByText(adminCopy.suspectsTab.newBadge),
 		).toBeInTheDocument();
 
-		// Mở RiskDrawer xem lịch sử đổi thuộc tính
+		// Mở RiskDrawer xem lịch sử đổi thuộc tính và kiểm tra xoá & ẩn danh tài khoản qua DecisionDialog
 		await user.click(
 			screen.getByRole("button", {
 				name: adminCopy.suspectsTab.openRiskDrawerCta,
@@ -864,7 +872,31 @@ describe("AdminEventPage (chuyển tab khi lỗi kiểm tra & BR-20 kháng ngh�
 			await screen.findByText(/Hồ sơ rủi ro: Phạm Quốc Đạt/i),
 		).toBeInTheDocument();
 		expect(screen.getByText(/Ride → Run/i)).toBeInTheDocument();
-		await user.keyboard("{Escape}");
+
+		await user.click(
+			screen.getByRole("button", { name: adminCopy.riskDrawer.deleteUserCta }),
+		);
+		const deleteDialog = screen.getAllByRole("dialog").at(-1);
+		if (!deleteDialog)
+			throw new Error("Expected DecisionDialog for delete user");
+		await user.type(
+			within(deleteDialog).getByLabelText(/Lý do quyết định/i),
+			"Xoá tài khoản theo yêu cầu từ vận động viên.",
+		);
+		await user.click(
+			within(deleteDialog).getByRole("button", {
+				name: adminCopy.blocksAppealsTab.dialogs.deleteUserConfirm,
+			}),
+		);
+		await waitFor(() => {
+			expect(deletedUserCaptured).toEqual({
+				id: "21",
+				body: {
+					reason: "Xoá tài khoản theo yêu cầu từ vận động viên.",
+					event_id: 10,
+				},
+			});
+		});
 
 		// Mở BlockUserDialog chặn VĐV
 		await user.click(

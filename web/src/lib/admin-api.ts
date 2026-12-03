@@ -6,6 +6,7 @@ import {
 	type AdminBlocksListResponse,
 	type AdminBlocksQuery,
 	type AdminBoardRow,
+	type AdminDeleteUserRequest,
 	type AdminEventDetail,
 	type AdminEventDisplayStatus,
 	type AdminEventListItem,
@@ -23,6 +24,7 @@ import {
 	adminBlockRowSchema,
 	adminBlocksListResponseSchema,
 	adminBoardRowSchema,
+	adminDeleteUserSchema,
 	adminEventDetailSchema,
 	adminEventsListResponseSchema,
 	adminHealthResponseSchema,
@@ -592,6 +594,18 @@ export async function resyncAdminUser(
 		body: JSON.stringify(payload),
 	});
 	return (await res.json()) as { queued: true };
+}
+
+export async function deleteAdminUser(
+	userId: number,
+	body: AdminDeleteUserRequest,
+): Promise<void> {
+	const payload = adminDeleteUserSchema.parse(body);
+	await adminRequest(`/api/admin/users/${userId}`, {
+		method: "DELETE",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(payload),
+	});
 }
 
 export async function fetchEventAuditLog(

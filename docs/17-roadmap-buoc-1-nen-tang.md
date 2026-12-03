@@ -204,7 +204,7 @@ flowchart LR
 - [x] `POST /api/me/consent`: ghi `users.consent_at = now` (idempotent). Nội dung consent nêu rõ dữ liệu nào thành viên khác xem được ([07 rule](../.agents/rules/07-security-privacy.md)).
 - [x] `PATCH /api/me`: đổi `display_name` (validate zod: 2–40 ký tự, loại ký tự điều khiển) và `sex` **chỉ khi đang trống** (theo [07 §1](07-api-spec.md); xem mục 8, ý 14).
 - [x] Schema zod chung trong `shared/` (`meResponseSchema`) dùng cho cả server và web.
-- [x] `DELETE /api/me`: để Sprint 4 (deauthorize), nay chỉ chừa route trả `501 NOT_IMPLEMENTED` có ghi chú.
+- [x] Xoá & ẩn danh tài khoản: không mở `DELETE /api/me` tự phục vụ cho user (tránh bấm nhầm mất km giữa giải); chuyển về `DELETE /api/admin/users/:id` cho Admin kèm webhook `authorized=false` từ Strava.
 - **Rules:** 06, 07 · **Skills:** `api-design-principles`, `api-endpoint-builder`, `zod-validation-expert`, `api-contract-testing`
 - **Done khi** test xanh: `/api/me` đúng cấu trúc cho member/admin; khách 401; consent ghi `consent_at` và gọi lại không đổi lỗi; `PATCH` từ chối tên rỗng/quá dài; response **không** chứa token hay trường nội bộ (kiểm bằng schema).
 

@@ -11,7 +11,7 @@ Tham chiếu đầy đủ: `docs/07-api-spec.md`.
 
 ### Auth
 - `GET /auth/strava`, `GET /auth/strava/callback`, `POST /auth/logout`
-- `GET /api/me`, `POST /api/me/consent`, `PATCH /api/me`, `DELETE /api/me`
+- `GET /api/me`, `POST /api/me/consent`, `PATCH /api/me`
 
 ### Webhook
 - `GET /webhooks/strava` (xác thực subscription)

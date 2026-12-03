@@ -7,6 +7,7 @@ import {
 	ExternalLink,
 	RefreshCw,
 	ShieldAlert,
+	Trash2,
 	X,
 } from "lucide-react";
 import { useState } from "react";
@@ -34,6 +35,7 @@ import {
 } from "@/copy/admin";
 import {
 	adminKeys,
+	deleteAdminUser,
 	fetchUserRisk,
 	overrideAdminActivity,
 	resyncAdminUser,
@@ -70,6 +72,7 @@ export function RiskDrawer({
 }: RiskDrawerProps) {
 	const queryClient = useQueryClient();
 	const [blockDialogOpen, setBlockDialogOpen] = useState(false);
+	const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 	const [pendingOverride, setPendingOverride] =
 		useState<PendingOverrideAction | null>(null);
 
@@ -128,6 +131,41 @@ export function RiskDrawer({
 		);
 	};
 
+	const handleConfirmDeleteUser = async (reason: string) => {
+		if (userId === null) return;
+		await deleteAdminUser(userId, { reason, event_id: eventId });
+		await Promise.all([
+			queryClient.invalidateQueries({
+				queryKey: adminKeys.userRisk(userId, eventId),
+			}),
+			queryClient.invalidateQueries({
+				queryKey: ["admin", "suspects", eventId],
+			}),
+			queryClient.invalidateQueries({
+				queryKey: ["admin", "reviewQueue", eventId],
+			}),
+			queryClient.invalidateQueries({
+				queryKey: ["admin", "reconciliation", eventId],
+			}),
+			queryClient.invalidateQueries({
+				queryKey: ["admin", "blocks"],
+			}),
+			queryClient.invalidateQueries({
+				queryKey: ["admin", "appeals"],
+			}),
+			queryClient.invalidateQueries({
+				queryKey: adminKeys.eventDetail(eventId),
+			}),
+			queryClient.invalidateQueries({
+				queryKey: ["admin", "eventAudit", eventId],
+			}),
+		]);
+		notifyAdminToast(
+			adminCopy.blocksAppealsTab.dialogs.deleteUserToast(effectiveName),
+		);
+		onOpenChange(false);
+	};
+
 	return (
 		<>
 			<Dialog open={open} onOpenChange={onOpenChange}>
@@ -177,6 +215,11 @@ export function RiskDrawer({
 												{adminCopy.suspectsTab.blockedBadge}
 											</StatusPill>
 										)}
+										{data.user.is_deleted && (
+											<Badge variant="neutral">
+												{adminCopy.riskDrawer.deletedBadge}
+											</Badge>
+										)}
 									</div>
 									<div className="text-xs font-medium text-ink-2 tabular-nums">
 										{adminCopy.riskDrawer.summaryKm(
@@ -208,6 +251,17 @@ export function RiskDrawer({
 										>
 											<Ban aria-hidden />
 											<span>{adminCopy.riskDrawer.blockCta}</span>
+										</Button>
+									)}
+									{data.user.role !== "admin" && !data.user.is_deleted && (
+										<Button
+											variant="outline"
+											size="sm"
+											onClick={() => setDeleteDialogOpen(true)}
+											className="border-danger-border text-danger-text hover:bg-danger-bg"
+										>
+											<Trash2 aria-hidden />
+											<span>{adminCopy.riskDrawer.deleteUserCta}</span>
 										</Button>
 									)}
 								</div>
@@ -544,6 +598,19 @@ export function RiskDrawer({
 				}
 				tone={pendingOverride?.status === "rejected" ? "danger" : "primary"}
 				onConfirm={handleConfirmOverride}
+			/>
+
+			<DecisionDialog
+				open={deleteDialogOpen}
+				onOpenChange={setDeleteDialogOpen}
+				title={adminCopy.blocksAppealsTab.dialogs.deleteUserTitle(
+					effectiveName,
+				)}
+				consequences={adminCopy.blocksAppealsTab.dialogs.deleteUserConsequences}
+				presets={adminCopy.blocksAppealsTab.dialogs.deleteUserPresets}
+				confirmLabel={adminCopy.blocksAppealsTab.dialogs.deleteUserConfirm}
+				tone="danger"
+				onConfirm={handleConfirmDeleteUser}
 			/>
 		</>
 	);

@@ -64,35 +64,6 @@ export const meEventCopy = {
 		errorMessage: "Không thể gửi yêu cầu đồng bộ lại. Vui lòng thử lại.",
 		helpLink: "Xem hướng dẫn đồng bộ",
 	},
-	deleteAccount: {
-		triggerCta: "Xoá tài khoản",
-		title: "Xoá tài khoản & dữ liệu Strava",
-		step1Lead:
-			"Thao tác này sẽ ngắt kết nối Strava và xoá dữ liệu cá nhân của bạn khỏi hệ thống CLB Race theo quy định Strava API Policy.",
-		deletedHeading: "Dữ liệu bị xoá vĩnh viễn",
-		deletedItems: [
-			"Token kết nối Strava (đồng thời gửi yêu cầu huỷ uỷ quyền tới Strava)",
-			"Toàn bộ hoạt động chạy bộ và kết quả chấm điểm từng buổi chạy",
-			"Tên hiển thị, ảnh đại diện và giới tính trên hồ sơ",
-			"Toàn bộ phiên đăng nhập trên mọi thiết bị",
-		],
-		retainedHeading: "Dữ liệu giữ ẩn danh theo điều lệ",
-		retainedItems: [
-			"Kết quả chính thức trên các giải đã chốt hiển thị dưới tên ẩn danh “VĐV đã rời”",
-			"Hồ sơ chặn và nhật ký kiểm toán quản trị (nếu có, tuyệt đối không chứa dữ liệu Strava)",
-		],
-		continueCta: "Tiếp tục",
-		backCta: "Quay lại",
-		cancelCta: "Huỷ",
-		step2Lead:
-			"Bước xác nhận cuối: thao tác xoá tài khoản không thể hoàn tác. Để xác nhận, vui lòng nhập chính xác cụm chữ bên dưới.",
-		confirmPhrase: "XOA TAI KHOAN",
-		confirmInputLabel: "Nhập XOA TAI KHOAN để xác nhận xoá vĩnh viễn",
-		confirmInputPlaceholder: "XOA TAI KHOAN",
-		confirmSubmitCta: "Xoá vĩnh viễn tài khoản",
-		confirmSubmittingCta: "Đang xoá tài khoản…",
-		errorGeneric: "Không xoá được tài khoản. Vui lòng thử lại.",
-	},
 	kpi: {
 		totalKm: "Km thực hợp lệ",
 		pointsKm: "Km điểm",

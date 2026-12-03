@@ -25,8 +25,9 @@ Bổ sung cho [02](02-phan-tich-nghiep-vu.md) (BR-29..32), [07](07-api-spec.md) 
 | Khoá sự kiện | `block_event` | Danh sách sự kiện | Ẩn khỏi công khai, ngừng chấm webhook, đóng băng BXH | Bắt buộc |
 | Mở khoá sự kiện | `unblock_event` | Danh sách sự kiện | Hiển thị lại, chấm bù webhook tồn đọng | Bắt buộc |
 | Kết thúc sớm | `end_event_early` | Danh sách sự kiện | Một chiều, ngừng nhận hoạt động mới | Bắt buộc |
+| Xoá & ẩn danh tài khoản VĐV | `delete_account` | Ngăn kéo hồ sơ rủi ro VĐV (`RiskDrawer`); tab Chặn & kháng nghị | Gọi Strava deauthorize, xoá cứng token/hoạt động/phiên, chấm về 0 km trên giải chưa chốt, chỉ giữ tên ẩn danh `"VĐV đã rời #id"` trên giải đã chốt và giữ bản ghi chặn/kiểm toán | Bắt buộc |
 
-Không cần lý do (không phải phê duyệt): tạo sự kiện, xuất bản/gỡ xuất bản, nhân bản, sửa thông tin/luật (`update_event` tự ghi diff), sửa bảng thi đấu, xuất CSV, đồng bộ lại, xoá tài khoản, cấp/thu quyền admin. Các thao tác này **vẫn ghi `audit_logs`** với `reason = NULL` để truy vết (`create_event`, `publish_event`, `unpublish_event`, `duplicate_event`, `update_event`, `update_boards`, `export_event_csv`, `resync_user`, `reconcile_user` (Sprint 5, đối chiếu trực tiếp Strava), `delete_account`, `grant_admin`, `revoke_admin`); máy ghi `auto_flag`, `expire_block` với `actor_role = 'system'` ([20 §8 ý 12](20-roadmap-buoc-4-admin-va-van-hanh.md)).
+Không cần lý do (không phải phê duyệt): tạo sự kiện, xuất bản/gỡ xuất bản, nhân bản, sửa thông tin/luật (`update_event` tự ghi diff), sửa bảng thi đấu, xuất CSV, đồng bộ lại, cấp/thu quyền admin. Các thao tác này **vẫn ghi `audit_logs`** với `reason = NULL` để truy vết (`create_event`, `publish_event`, `unpublish_event`, `duplicate_event`, `update_event`, `update_boards`, `export_event_csv`, `resync_user`, `reconcile_user` (Sprint 5, đối chiếu trực tiếp Strava), `grant_admin`, `revoke_admin`); máy ghi `auto_flag`, `expire_block` với `actor_role = 'system'` ([20 §8 ý 12](20-roadmap-buoc-4-admin-va-van-hanh.md)).
 
 ## 3. Mẫu hộp thoại quyết định
 

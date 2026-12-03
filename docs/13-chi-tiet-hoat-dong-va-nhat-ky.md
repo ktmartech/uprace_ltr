@@ -103,7 +103,7 @@ Mockup: tuyến, splits và nhịp tim được **sinh giả lập** từ id ho�
 2. **Ghi audit khi admin xem dữ liệu chủ-sở-hữu-only** của người khác (bản đồ, nhịp tim): `audit_logs.action = 'view_private_activity'`. Hạn chế lạm quyền, phục vụ giải trình với VĐV.
 3. **Chống thu thập hàng loạt:** endpoint nhật ký giới hạn tốc độ theo user (vd 60 req/phút), phân trang cursor, không có xuất CSV cho thành viên thường.
 4. **Đồng ý rõ ràng:** màn hình consent khi tham gia ([02](02-phan-tich-nghiep-vu.md) UC-02) phải nói rõ "thành viên khác trong CLB xem được ngày, cự ly, pace và trạng thái từng hoạt động của bạn" (theo mức `visibility`).
-5. **Vòng đời dữ liệu:** VĐV revoke/xoá tài khoản → hoạt động biến khỏi nhật ký (xoá mềm `deleted_at` + xoá dữ liệu Strava, UC-08). Hoạt động bị xoá trên Strava cũng biến khỏi nhật ký.
+5. **Vòng đời dữ liệu:** VĐV revoke trên Strava hoặc được Admin xoá tài khoản theo yêu cầu → hoạt động biến khỏi nhật ký (xoá cứng dữ liệu Strava + ẩn danh `users`, UC-08). Hoạt động bị xoá trên Strava cũng biến khỏi nhật ký.
 6. **Sai lệch có thể gây hiểu nhầm:** trạng thái "Cần duyệt" hiển thị công khai có thể gây ngờ vực VĐV vô tội. **Đã chốt ([20 §8 ý 11](20-roadmap-buoc-4-admin-va-van-hanh.md)):** thành viên khác thấy "Đang xử lý"; chủ hoạt động vẫn thấy "Chờ duyệt" kèm lý do.
 
 ## 8. API đề xuất

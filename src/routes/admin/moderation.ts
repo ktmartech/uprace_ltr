@@ -10,6 +10,7 @@ import {
 	adminBlockRowSchema,
 	adminBlocksListResponseSchema,
 	adminBlocksQuerySchema,
+	adminDeleteUserSchema,
 	adminResyncUserSchema,
 	type BlockReasonCode,
 	blockUserSchema,
@@ -34,7 +35,14 @@ import type { MyActivityReason, MyActivityStatus } from "@shared/me";
 import { parseRules, type Rules } from "@shared/rules";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import type { z } from "zod";
+import {
+	prepareHardDeleteUserActivities,
+	prepareHardDeleteUserActivityChanges,
+} from "../../activities/repo";
+import { prepareAnonymizeUser } from "../../auth/anonymize";
+import { decrypt } from "../../auth/crypto";
 import { type AuthUser, requireAdmin } from "../../auth/session";
+import type { Env } from "../../env";
 import type { AppEnvConfig } from "../../middleware/common";
 import { validateWithReason } from "../../middleware/reason";
 import { validateRequest } from "../../middleware/validate";
@@ -46,13 +54,116 @@ import {
 import { loadAdminEvent, parsePositiveIntId } from "../../services/admin-event";
 import { prepareAuditInsert } from "../../services/audit";
 import { isBlocked } from "../../services/event-access";
-import { notifyLeaderboard } from "../../services/notify-leaderboard";
+import {
+	notifyLeaderboard,
+	purgeRevokedFromLeaderboardRooms,
+} from "../../services/notify-leaderboard";
 import { runUserBackfill } from "../../strava/backfill";
+import { StravaClient } from "../../strava/client";
 import type { AdminRouteOptions } from "./index";
 
+export const STRAVA_DEAUTHORIZE_URL =
+	"https://www.strava.com/oauth/deauthorize";
+
+const SAFE_ERROR_CODE_RE = /^[A-Za-z0-9_:-]{1,64}$/;
 const MAX_IN_IDS = 90;
 const CLEAR_PATTERN_TTL_SECONDS = 14 * 86_400;
 const METERS_PER_KM = 1000;
+
+function toSafeDeauthErrorCode(err: unknown): string {
+	if (err instanceof AppError) {
+		return err.code;
+	}
+	if (
+		err instanceof Error &&
+		err.name !== "Error" &&
+		SAFE_ERROR_CODE_RE.test(err.name)
+	) {
+		return err.name;
+	}
+	return "STRAVA_DEAUTH_ERROR";
+}
+
+function emitDeauthWarnLog(
+	logSink: (line: string) => void,
+	userId: number,
+	errorCode: string,
+): void {
+	try {
+		logSink(
+			JSON.stringify({
+				level: "warn",
+				event: "strava_deauthorize_failed",
+				userId,
+				errorCode,
+			}),
+		);
+	} catch {
+		// Không để lỗi logSink làm gãy luồng xoá tài khoản
+	}
+}
+
+async function bestEffortDeauthorizeStrava(params: {
+	env: Env;
+	userId: number;
+	now: () => number;
+	fetchImpl: typeof fetch;
+	logSink: (line: string) => void;
+}): Promise<void> {
+	const { env, userId, now, fetchImpl, logSink } = params;
+
+	const tokenRow = await env.DB.prepare(
+		"SELECT access_token_enc, expires_at FROM strava_tokens WHERE user_id = ?1",
+	)
+		.bind(userId)
+		.first<{ access_token_enc: string; expires_at: number }>();
+
+	if (!tokenRow) {
+		return;
+	}
+
+	let accessToken: string | null = null;
+	try {
+		const client = new StravaClient({
+			db: env.DB,
+			clientId: env.STRAVA_CLIENT_ID,
+			clientSecret: env.STRAVA_CLIENT_SECRET,
+			tokenEncKey: env.TOKEN_ENC_KEY,
+			fetch: fetchImpl,
+			now,
+			sleep: async () => {},
+		});
+		accessToken = await client.getAccessToken(userId);
+	} catch (err) {
+		emitDeauthWarnLog(logSink, userId, toSafeDeauthErrorCode(err));
+		try {
+			accessToken = await decrypt(tokenRow.access_token_enc, env.TOKEN_ENC_KEY);
+		} catch {
+			accessToken = null;
+		}
+	}
+
+	if (!accessToken) {
+		return;
+	}
+
+	try {
+		const res = await fetchImpl(STRAVA_DEAUTHORIZE_URL, {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/x-www-form-urlencoded",
+				Accept: "application/json",
+			},
+			body: new URLSearchParams({ access_token: accessToken }).toString(),
+		});
+		await res.body?.cancel().catch(() => {});
+		if (!res.ok) {
+			emitDeauthWarnLog(logSink, userId, `STRAVA_HTTP_${res.status}`);
+		}
+	} catch (err) {
+		emitDeauthWarnLog(logSink, userId, toSafeDeauthErrorCode(err));
+	}
+}
 
 const adminModerationNoStore: MiddlewareHandler<AppEnvConfig> = async (
 	c,
@@ -731,6 +842,9 @@ export function createAdminModerationRoutes(options: AdminRouteOptions = {}) {
 						   u.id,
 						   u.display_name,
 						   u.avatar_url,
+						   u.role,
+						   u.status,
+						   u.strava_athlete_id,
 						   t.id AS team_id,
 						   t.name AS team_name,
 						   COALESCE(ues.points_km, 0) AS points_km,
@@ -792,6 +906,9 @@ export function createAdminModerationRoutes(options: AdminRouteOptions = {}) {
 				id: number;
 				display_name: string;
 				avatar_url: string | null;
+				role: "member" | "admin";
+				status: string;
+				strava_athlete_id: number;
 				team_id: number | null;
 				team_name: string | null;
 				points_km: number;
@@ -903,6 +1020,9 @@ export function createAdminModerationRoutes(options: AdminRouteOptions = {}) {
 					points_km: Math.max(0, round3(Number(userRow.points_km ?? 0))),
 					total_km: Math.max(0, round3(Number(userRow.total_km ?? 0))),
 					is_blocked: userBlocked,
+					role: userRow.role,
+					is_deleted:
+						userRow.strava_athlete_id < 0 || userRow.status === "revoked",
 				},
 				suspicion: suspRow
 					? {
@@ -1701,6 +1821,114 @@ export function createAdminModerationRoutes(options: AdminRouteOptions = {}) {
 			);
 
 			return c.json({ queued: true });
+		},
+	);
+
+	// ───────────── 10. DELETE /users/:id (Admin xoá & ẩn danh tài khoản) ─────────────
+	routes.delete(
+		"/users/:id",
+		validateWithReason("json", adminDeleteUserSchema),
+		async (c) => {
+			const admin = currentAdmin(c);
+			const db = c.env.DB;
+			const now = nowFn();
+			const fetchImpl: typeof fetch =
+				options.stravaFetch ?? ((input, init) => fetch(input, init));
+			const logSink = options.logSink ?? ((line: string) => console.warn(line));
+			const targetUserId = parsePositiveIntId(c.req.param("id"), "id");
+			const body = c.req.valid("json");
+
+			const resolvedEventId = body.event_id ?? null;
+			if (resolvedEventId !== null) {
+				await loadAdminEvent(db, resolvedEventId);
+			}
+
+			const targetUser = await db
+				.prepare(
+					"SELECT id, strava_athlete_id, role, status FROM users WHERE id = ?1",
+				)
+				.bind(targetUserId)
+				.first<{
+					id: number;
+					strava_athlete_id: number;
+					role: "member" | "admin";
+					status: string;
+				}>();
+
+			if (!targetUser || targetUser.strava_athlete_id < 0) {
+				throw new AppError(
+					"NOT_FOUND",
+					404,
+					"User not found or already deleted",
+				);
+			}
+
+			if (targetUser.role === "admin" || targetUser.id === admin.id) {
+				throw new AppError("FORBIDDEN", 403, "Cannot delete an admin account");
+			}
+
+			await bestEffortDeauthorizeStrava({
+				env: c.env,
+				userId: targetUser.id,
+				now: nowFn,
+				fetchImpl,
+				logSink,
+			});
+
+			const anonymizeStmt = await prepareAnonymizeUser(db, {
+				userId: targetUser.id,
+				stravaAthleteId: targetUser.strava_athlete_id,
+				athleteHashKey: c.env.ATHLETE_HASH_KEY,
+				now,
+			});
+
+			await db.batch([
+				db
+					.prepare("DELETE FROM strava_tokens WHERE user_id = ?1")
+					.bind(targetUser.id),
+				db
+					.prepare("DELETE FROM backfill_jobs WHERE user_id = ?1")
+					.bind(targetUser.id),
+				db
+					.prepare("DELETE FROM user_suspicion WHERE user_id = ?1")
+					.bind(targetUser.id),
+				db
+					.prepare("DELETE FROM rate_limits WHERE user_id = ?1")
+					.bind(targetUser.id),
+				prepareHardDeleteUserActivityChanges(db, targetUser.id),
+				prepareHardDeleteUserActivities(db, targetUser.id),
+				db
+					.prepare("DELETE FROM sessions WHERE user_id = ?1")
+					.bind(targetUser.id),
+				anonymizeStmt,
+				prepareAuditInsert(db, {
+					eventId: resolvedEventId,
+					actor: { id: admin.id, role: "admin" },
+					action: "delete_account",
+					targetType: "user",
+					targetId: targetUser.id,
+					reason: body.reason,
+					result: "deleted",
+					payload: null,
+					nowSec: now,
+				}),
+			]);
+
+			const evalAll = await evaluateUserAllEvents(db, targetUser.id, now);
+			await purgeRevokedFromLeaderboardRooms(c.env, targetUser.id, {
+				logSink,
+			});
+			if (
+				options.onLeaderboardChanged &&
+				evalAll.evaluatedEventIds.length > 0
+			) {
+				await options.onLeaderboardChanged(c.env, evalAll.evaluatedEventIds, [
+					targetUser.id,
+				]);
+			}
+
+			c.header("Cache-Control", "private, no-store");
+			return c.body(null, 204);
 		},
 	);
 

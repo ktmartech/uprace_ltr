@@ -22,7 +22,6 @@ import { Layout } from "@/components/Layout";
 import { BoardTab } from "@/components/leaderboard/BoardTab";
 import { MyProgressTab } from "@/components/me/MyProgressTab";
 import { Loading } from "@/components/Status";
-import { copy } from "@/copy";
 import { activitiesCopy } from "@/copy/activities";
 import { eventsCopy } from "@/copy/events";
 import { meEventCopy } from "@/copy/me-event";
@@ -359,8 +358,7 @@ describe("Sprint 4 Member UI — P1 & P2 (T4.15 + T4.4)", () => {
 		expect(resyncCalls).toBe(2);
 	});
 
-	it("completes 2-step DeleteAccountDialog on MePage, calls DELETE /api/me, and redirects to guest home /", async () => {
-		const user = userEvent.setup();
+	it("renders active block card and appeal status on MePage while omitting self-service account deletion button", async () => {
 		api.me = {
 			...member,
 			consent_at: NOW_SEC - 500,
@@ -375,16 +373,7 @@ describe("Sprint 4 Member UI — P1 & P2 (T4.15 + T4.4)", () => {
 			],
 		};
 
-		let deleteCalls = 0;
-		server.use(
-			http.delete("*/api/me", () => {
-				deleteCalls += 1;
-				api.me = null;
-				return new HttpResponse(null, { status: 204 });
-			}),
-		);
-
-		const { router } = renderMemberRouter("/me");
+		renderMemberRouter("/me");
 
 		// Active global block card rendered on /me with pending appeal status
 		expect(
@@ -394,46 +383,10 @@ describe("Sprint 4 Member UI — P1 & P2 (T4.15 + T4.4)", () => {
 			screen.getByText(meEventCopy.blocked.appealOpenBadge),
 		).toBeInTheDocument();
 
-		// Open 2-step DeleteAccountDialog
-		await user.click(
-			screen.getByRole("button", {
-				name: meEventCopy.deleteAccount.triggerCta,
-			}),
-		);
-
-		const dialog = await screen.findByRole("dialog");
-		expect(dialog).toHaveTextContent(meEventCopy.deleteAccount.deletedHeading);
-		expect(dialog).toHaveTextContent(meEventCopy.deleteAccount.retainedHeading);
-		expect(dialog).toHaveTextContent(/VĐV đã rời/);
-
-		// Advance to Step 2
-		await user.click(
-			within(dialog).getByRole("button", {
-				name: meEventCopy.deleteAccount.continueCta,
-			}),
-		);
-
-		const confirmBtn = within(dialog).getByRole("button", {
-			name: meEventCopy.deleteAccount.confirmSubmitCta,
-		});
-		expect(confirmBtn).toBeDisabled();
-		expect(deleteCalls).toBe(0);
-
-		const phraseInput = within(dialog).getByLabelText(
-			meEventCopy.deleteAccount.confirmInputLabel,
-		);
-		await user.type(phraseInput, meEventCopy.deleteAccount.confirmPhrase);
-		expect(confirmBtn).not.toBeDisabled();
-
-		await user.click(confirmBtn);
-
-		await waitFor(() => {
-			expect(router.state.location.pathname).toBe("/");
-		});
-		expect(deleteCalls).toBe(1);
+		// Không có nút tự xoá tài khoản ở trang Hồ sơ cá nhân của user
 		expect(
-			await screen.findByRole("heading", { name: copy.home.title }),
-		).toBeInTheDocument();
+			screen.queryByRole("button", { name: /Xoá tài khoản/i }),
+		).not.toBeInTheDocument();
 	});
 
 	it("[BR-16][BR-25][BR-26][BR-27][BR-28] handles 403 ACTIVITY_LOG_OFF, masks is_private rows in ActivityLogPage, enforces member vs owner privacy in ActivityDetailPage, and supports admin override", async () => {

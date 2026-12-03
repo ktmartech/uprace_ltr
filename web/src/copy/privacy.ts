@@ -33,7 +33,7 @@ export const privacyCopy = {
 		},
 		{
 			id: "muc-xoa-tai-khoan",
-			label: "6. Ngắt kết nối Strava & xoá tài khoản",
+			label: "6. Ngắt kết nối Strava & yêu cầu xoá tài khoản",
 		},
 		{ id: "muc-lien-he", label: "7. Liên hệ Ban tổ chức & hỗ trợ CLB" },
 	],
@@ -100,11 +100,11 @@ export const privacyCopy = {
 		},
 		deletion: {
 			id: "muc-xoa-tai-khoan",
-			heading: "6. Ngắt kết nối Strava & Xoá tài khoản",
-			lead: "Bạn có toàn quyền ngắt kết nối và xoá toàn bộ dữ liệu cá nhân bất cứ lúc nào mà không cần chờ phê duyệt:",
+			heading: "6. Ngắt kết nối Strava & Yêu cầu xoá tài khoản",
+			lead: "Bạn có toàn quyền ngắt kết nối trên ứng dụng Strava bất cứ lúc nào hoặc gửi yêu cầu tới Ban tổ chức để xoá tài khoản khỏi hệ thống:",
 			deletedHeading: "Xoá tức thì khỏi hệ thống vận hành",
 			deletedItems: [
-				"Khoá kết nối Strava (đồng thời gửi yêu cầu huỷ uỷ quyền trực tiếp tới Strava), phiên đăng nhập trên mọi thiết bị và tiến trình đồng bộ.",
+				"Khoá kết nối Strava (đồng thời thu hồi uỷ quyền đối với ứng dụng), phiên đăng nhập trên mọi thiết bị và tiến trình đồng bộ.",
 				"Toàn bộ danh sách hoạt động, lịch sử biến động và kết quả chấm điểm từng buổi chạy của bạn.",
 				"Tên thật, ảnh đại diện và giới tính trên hồ sơ người dùng.",
 			],
@@ -125,5 +125,5 @@ export const privacyCopy = {
 		},
 	},
 	revoke:
-		"Bạn có thể tự xoá tài khoản ngay tại trang Hồ sơ cá nhân (mục Xoá tài khoản) hoặc thu hồi quyền tại Strava → Cài đặt → Ứng dụng của tôi. Khi thu hồi, toàn bộ dữ liệu Strava của bạn (hoạt động, tên, ảnh, giới tính) bị xoá khỏi hệ thống; kết quả chính thức của các giải đã chốt chỉ còn ở dạng ẩn danh (“VĐV đã rời”).",
+		"Bạn có thể thu hồi quyền truy cập trực tiếp tại Strava → Cài đặt → Ứng dụng của tôi hoặc liên hệ Ban tổ chức để yêu cầu xoá tài khoản khỏi hệ thống. Khi thu hồi hoặc được Ban tổ chức xoá, toàn bộ dữ liệu Strava của bạn (hoạt động, tên, ảnh, giới tính) bị xoá ngay khỏi hệ thống; kết quả chính thức của các giải đã chốt chỉ còn ở dạng ẩn danh (“VĐV đã rời”).",
 } as const;

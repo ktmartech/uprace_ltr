@@ -173,7 +173,7 @@ flowchart LR
 ### T5.4 — Privacy Policy, thể lệ, hướng dẫn cho VĐV (0,5 ngày-dev + BTC duyệt)
 
 - [ ] Thay trang `/privacy` tối thiểu bằng Privacy Policy chính thức BTC đã duyệt: dữ liệu lấy từ Strava, người khác thấy gì (theo `leaderboard.visibility`, `activity_log.visibility` của sự kiện), admin thấy gì và việc admin xem bị ghi nhật ký, thời gian giữ, sao lưu 14 ngày, xoá tài khoản/ngắt kết nối giữ lại gì (kết quả ẩn danh "VĐV đã rời #id"), liên hệ BTC *(toàn văn trang `/privacy` chính thức đã hoàn thiện trên giao diện, tách lazy chunk và chụp đối chiếu `1280×800` / `390×844`; chờ văn bản ký duyệt chính thức của BTC trước khi mở pilot prod)*.
-- [x] Trang `/help` (lazy): kết nối Strava, vì sao hoạt động bị loại/chờ duyệt (bảng mã lý do tiếng Việt từ `src/rules/reasons.ts` — chỉ mã dành cho chủ hoạt động), "Đồng bộ lại 7 ngày", kháng nghị, cách tắt hiển thị riêng tư trên Strava không làm mất km (BR-16), xoá tài khoản. Liên kết từ chân trang và từ banner lỗi.
+- [x] Trang `/help` (lazy): kết nối Strava, vì sao hoạt động bị loại/chờ duyệt (bảng mã lý do tiếng Việt từ `src/rules/reasons.ts` — chỉ mã dành cho chủ hoạt động), "Đồng bộ lại 7 ngày", kháng nghị, cách tắt hiển thị riêng tư trên Strava không làm mất km (BR-16), cách ngắt kết nối Strava & gửi yêu cầu xoá tài khoản qua BTC. Liên kết từ chân trang và từ banner lỗi.
 - [ ] Thể lệ giải pilot/giải chính thức hiển thị trong app từ `rules_json` (đã có `rulesReadable`) — BTC đối chiếu từng dòng với văn bản thể lệ công bố *(hàm `rulesReadable` & `buildRulesSummary` đã kiểm thử khớp 100% `rules_json`; BTC đối chiếu trực tiếp với điều lệ công bố khi tạo sự kiện trên prod)*.
 - [x] Nếu nội dung consent đổi so với bản 2 → `CONSENT_VERSION = 3` + `CONSENT_COPY_VI` mới; VĐV đã đồng ý bản cũ được hỏi lại ở lần vào tiếp theo (đã nâng `CONSENT_VERSION = 3` trong `shared/me.ts`, kiểm chứng qua `test/me.test.ts` & `test/pilot-sprint5-simulation.test.ts`).
 - **Rules:** 04, 07, 11 · **Skills:** `web-design-guidelines`, `wcag-audit-patterns`
@@ -211,7 +211,7 @@ flowchart LR
 | 11 | Tài khoản thử bị admin chặn → gửi kháng nghị → admin khác chấp nhận | Cuối BXH, km đội giảm, kháng nghị đúng BR-20, về lại hạng cũ |
 | 12 | Ngắt kết nối từ Strava rồi đăng nhập lại | Dữ liệu xoá, đăng nhập lại nối đúng tài khoản, backfill lại |
 | 13 | "Đồng bộ lại 7 ngày" 2 lần liên tiếp | Lần 2 `RESYNC_TOO_SOON` |
-| 14 | Tài khoản thử dùng "Xoá tài khoản" | Dữ liệu Strava hết, `audit_logs` còn, BXH không còn tên |
+| 14 | Admin xoá & ẩn danh tài khoản thử theo yêu cầu (`DELETE /api/admin/users/:id`) | Dữ liệu Strava hết, `audit_logs` ghi rõ người xoá + lý do, BXH không còn tên |
 | 15 | Tắt webhook giả lập (admin tạm không xử lý) → chờ đối soát 3h | Hoạt động lỡ webhook xuất hiện sau ≤ 3 h |
 
 - **Rules:** 04, 09, 12 · **Skills:** `e2e-testing-patterns`
@@ -425,7 +425,7 @@ Toàn bộ các tình huống dưới đây đã chạy xanh tự động trong 
 | **T5.6 #11** | Admin 1 chặn → VĐV kháng nghị → Admin 1 thử duyệt → Admin 2 chấp nhận (`BR-20`) | Khi chặn rơi xuống cuối BXH & trừ km đội; Admin 1 bị chặn `403 APPEAL_SAME_ADMIN`; Admin 2 gỡ chặn khôi phục đúng hạng cũ |
 | **T5.6 #12** | Ngắt kết nối từ Strava (`authorized = "false"`) rồi OAuth đăng nhập lại | Thu hồi xoá sạch dữ liệu Strava & ẩn danh; đăng nhập lại khớp HMAC `ATHLETE_HASH_KEY` nối đúng `user_id` cũ và backfill lại |
 | **T5.6 #13** | Bấm `"Đồng bộ lại 7 ngày"` (`POST /api/me/resync`) 2 lần liên tiếp | Lần 1 trả `200`; lần 2 trong cửa sổ 10 phút bị chặn `429 RESYNC_TOO_SOON` |
-| **T5.6 #14** | Tài khoản thử gọi `"Xoá tài khoản"` (`DELETE /api/me`) | Gọi Strava deauthorize, xoá cứng dữ liệu hoạt động/token, ẩn danh khỏi BXH & CSV, bảo toàn `audit_logs` (`delete_account`) |
+| **T5.6 #14** | Admin xoá & ẩn danh tài khoản thử theo yêu cầu (`DELETE /api/admin/users/:id`) | Bắt buộc `reason` ≥ 10 ký tự, gọi Strava deauthorize, xoá cứng dữ liệu hoạt động/token, ẩn danh khỏi BXH & CSV, bảo toàn `audit_logs` (`delete_account`) |
 | **T5.6 #15** | Hoạt động lỡ webhook được kéo bù bởi cron đối soát `0 */3 * * *` | Tự động phát hiện, nạp hoạt động với `first_seen_at = now` và cộng điểm lên BXH không cần bấm tay |
 | **Runbook A** | VĐV báo thiếu km → tab Đối soát → `strava-check` → `resync` VĐV | `strava-check` chỉ đúng ID hoạt động còn thiếu + ghi `reconcile_user`; `resync` kéo bù về `unexplained = false` |
 | **Runbook B** | Chặn nhầm rồi gỡ chặn / xử lý kháng nghị chéo 2 Admin | Ghi đầy đủ `block_user`, `unblock_user` / `resolve_appeal` cùng `db.batch` và phát lại snapshot BXH |

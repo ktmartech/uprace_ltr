@@ -1,5 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, LockOpen, ShieldAlert, XCircle } from "lucide-react";
+import {
+	CheckCircle2,
+	LockOpen,
+	ShieldAlert,
+	Trash2,
+	XCircle,
+} from "lucide-react";
 import { useId, useState } from "react";
 import { DecisionDialog } from "@/components/admin/DecisionDialog";
 import { formatDateTimeInTz } from "@/components/me/me-format";
@@ -12,6 +18,7 @@ import {
 	type AdminAppealRow,
 	type AdminBlockRow,
 	adminKeys,
+	deleteAdminUser,
 	fetchAdminAppeals,
 	fetchAdminBlocks,
 	resolveAdminAppeal,
@@ -56,6 +63,10 @@ export function BlocksAppealsTab({
 	const [pendingUnblock, setPendingUnblock] = useState<AdminBlockRow | null>(
 		null,
 	);
+	const [pendingDeleteUser, setPendingDeleteUser] = useState<{
+		userId: number;
+		displayName: string;
+	} | null>(null);
 
 	const appealsQuery = useQuery({
 		queryKey: adminKeys.appeals({ event_id: eventId, status: appealStatus }),
@@ -118,6 +129,20 @@ export function BlocksAppealsTab({
 		notifyAdminToast(
 			adminCopy.blocksAppealsTab.dialogs.unblockToast(
 				pendingUnblock.user_display_name,
+			),
+		);
+	};
+
+	const handleConfirmDeleteUser = async (reason: string) => {
+		if (!pendingDeleteUser) return;
+		await deleteAdminUser(pendingDeleteUser.userId, {
+			reason,
+			event_id: eventId,
+		});
+		await invalidateModerationQueries();
+		notifyAdminToast(
+			adminCopy.blocksAppealsTab.dialogs.deleteUserToast(
+				pendingDeleteUser.displayName,
 			),
 		);
 	};
@@ -459,17 +484,39 @@ export function BlocksAppealsTab({
 										</td>
 
 										<td className="px-4 py-3.5 text-right align-top whitespace-nowrap">
-											{block.status === "active" && (
-												<Button
-													variant="outline"
-													size="sm"
-													disabled={isFinalized}
-													onClick={() => setPendingUnblock(block)}
-												>
-													<LockOpen aria-hidden />
-													<span>{adminCopy.blocksAppealsTab.unblockCta}</span>
-												</Button>
-											)}
+											<div className="inline-flex flex-wrap justify-end gap-2">
+												{block.status === "active" && (
+													<Button
+														variant="outline"
+														size="sm"
+														disabled={isFinalized}
+														onClick={() => setPendingUnblock(block)}
+													>
+														<LockOpen aria-hidden />
+														<span>{adminCopy.blocksAppealsTab.unblockCta}</span>
+													</Button>
+												)}
+												{!block.user_display_name.startsWith(
+													"VĐV đã rời #",
+												) && (
+													<Button
+														variant="outline"
+														size="sm"
+														onClick={() =>
+															setPendingDeleteUser({
+																userId: block.user_id,
+																displayName: block.user_display_name,
+															})
+														}
+														className="border-danger-border text-danger-text hover:bg-danger-bg"
+													>
+														<Trash2 aria-hidden />
+														<span>
+															{adminCopy.blocksAppealsTab.deleteUserCta}
+														</span>
+													</Button>
+												)}
+											</div>
 										</td>
 									</tr>
 								))}
@@ -530,6 +577,25 @@ export function BlocksAppealsTab({
 				presets={adminCopy.blocksAppealsTab.dialogs.unblockPresets}
 				confirmLabel={adminCopy.blocksAppealsTab.dialogs.unblockConfirm}
 				onConfirm={handleConfirmUnblock}
+			/>
+
+			<DecisionDialog
+				open={pendingDeleteUser !== null}
+				onOpenChange={(nextOpen) => {
+					if (!nextOpen) setPendingDeleteUser(null);
+				}}
+				title={
+					pendingDeleteUser
+						? adminCopy.blocksAppealsTab.dialogs.deleteUserTitle(
+								pendingDeleteUser.displayName,
+							)
+						: ""
+				}
+				consequences={adminCopy.blocksAppealsTab.dialogs.deleteUserConsequences}
+				presets={adminCopy.blocksAppealsTab.dialogs.deleteUserPresets}
+				confirmLabel={adminCopy.blocksAppealsTab.dialogs.deleteUserConfirm}
+				tone="danger"
+				onConfirm={handleConfirmDeleteUser}
 			/>
 		</div>
 	);

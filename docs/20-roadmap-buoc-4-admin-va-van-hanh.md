@@ -6,7 +6,7 @@ Chi tiết hoá "Sprint 4 — Admin & vận hành" của [08 §5](08-ke-hoach-tr
 
 ## 1. Mục tiêu và phạm vi
 
-**Mục tiêu:** BTC vận hành trọn vòng đời một sự kiện **hoàn toàn trên giao diện**, không cần script hay SQL tay: tạo sự kiện kèm luật và bảng thi đấu → xuất bản → duyệt hoạt động `review` → theo dõi nghi vấn, chặn/gỡ chặn VĐV, xử lý kháng nghị → chốt giải → xuất CSV. Mọi quyết định có hộp thoại giải thích hệ quả, **lý do bắt buộc ≥ 10 ký tự** (UI + API) và một dòng `audit_logs` ghi **cùng `db.batch`** với thay đổi trạng thái. BXH cập nhật real-time sau mỗi quyết định. Hệ thống tự vận hành an toàn: đối soát 3h bắt hoạt động lỡ webhook, gỡ chặn hết hạn, VĐV tự xoá tài khoản được, admin xem sức khoẻ hệ thống ở `/api/admin/health`.
+**Mục tiêu:** BTC vận hành trọn vòng đời một sự kiện **hoàn toàn trên giao diện**, không cần script hay SQL tay: tạo sự kiện kèm luật và bảng thi đấu → xuất bản → duyệt hoạt động `review` → theo dõi nghi vấn, chặn/gỡ chặn VĐV, xử lý kháng nghị → chốt giải → xuất CSV. Mọi quyết định có hộp thoại giải thích hệ quả, **lý do bắt buộc ≥ 10 ký tự** (UI + API) và một dòng `audit_logs` ghi **cùng `db.batch`** với thay đổi trạng thái. BXH cập nhật real-time sau mỗi quyết định. Hệ thống tự vận hành an toàn: đối soát 3h bắt hoạt động lỡ webhook, gỡ chặn hết hạn, Admin xoá & ẩn danh tài khoản VĐV theo yêu cầu (kèm lý do bắt buộc), admin xem sức khoẻ hệ thống ở `/api/admin/health`.
 
 **Ưu tiên:** phạm vi 08 cho Sprint 4 ước ~12 ngày-dev, gấp đôi các sprint trước. Chia hai mức (mục 8 ý 1):
 - **P1, bắt buộc trước pilot Sprint 5:** khung admin, quản lý sự kiện, duyệt/override, chấm lại/chốt/CSV, điểm nghi vấn, chặn/kháng nghị, nhật ký quyết định, cron vận hành + health, xoá tài khoản/resync, giao diện admin tương ứng.
@@ -26,9 +26,9 @@ Chi tiết hoá "Sprint 4 — Admin & vận hành" của [08 §5](08-ke-hoach-tr
 | Chặn / gỡ chặn VĐV, kháng nghị (`POST /api/me/appeals`), BR-20 | P1 | [10 §4](10-giam-sat-va-chan-user.md), BR-18..20 |
 | Nhật ký quyết định theo sự kiện + toàn hệ thống | P1 | [15 §6–7](15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md) |
 | Cron: đối soát 3h, gỡ `user_blocks` hết hạn, dọn dữ liệu cũ; `/api/admin/health` | P1 | [03 §2.3](03-kien-truc-ky-thuat.md), [05 §5](05-tich-hop-strava.md) |
-| `DELETE /api/me` + deauthorize Strava; `POST /api/me/resync`; `POST /api/admin/users/:id/resync` | P1 | [07 §1, §3, §5](07-api-spec.md), rule 07 §Consent |
-| Giao diện admin theo mockup (Quản lý sự kiện, form tạo/sửa, các tab vận hành, hộp thoại quyết định) | P1 | `mockup/app.js`, [12 §5–6](12-quan-ly-su-kien.md) |
-| Giao diện thành viên P1: banner chặn + kháng nghị, "Đồng bộ lại 7 ngày", xoá tài khoản | P1 | [10 §8.2](10-giam-sat-va-chan-user.md) |
+| `DELETE /api/admin/users/:id` (bắt buộc `reason`) + deauthorize Strava; `POST /api/me/resync`; `POST /api/admin/users/:id/resync` | P1 | [07 §1, §3, §5](07-api-spec.md), rule 07 §Consent |
+| Giao diện admin theo mockup (Quản lý sự kiện, form tạo/sửa, các tab vận hành, hộp thoại quyết định, xoá tài khoản VĐV) | P1 | `mockup/app.js`, [12 §5–6](12-quan-ly-su-kien.md) |
+| Giao diện thành viên P1: banner chặn + kháng nghị, "Đồng bộ lại 7 ngày" | P1 | [10 §8.2](10-giam-sat-va-chan-user.md) |
 | Bảng thi đấu `event_boards` + `?board=` + `PUT /api/admin/events/:id/boards` | P2 | [16](16-bang-thi-dau.md), BR-33..36 |
 | Nhật ký hoạt động CLB, chi tiết hoạt động theo tier, streams lấy lúc xem | P2 | [13](13-chi-tiet-hoat-dong-va-nhat-ky.md), BR-25..28 |
 | Dashboard `/api/stats/overview` | P2 | [14](14-dashboard-tong-quan.md) |
@@ -288,13 +288,13 @@ flowchart LR
 - **Rules:** 02, 03, 04 · **Skills:** `cloudflare-workers`, `error-handling-patterns`
 - **Done khi** test gọi `scheduled` trực tiếp: hoạt động lỡ webhook xuất hiện sau đối soát; gần quota thì dừng và lượt sau chạy tiếp; chặn hết hạn bị gỡ + có audit `expire_block` + VĐV trở lại BXH (ca 7 [10 §10](10-giam-sat-va-chan-user.md)); health trả đúng số liệu, member 403. Số call Strava/ngày ước tính ghi vào §10 (mục tiêu ≤ 800 cho 100 VĐV, [03 §5](03-kien-truc-ky-thuat.md)).
 
-### T4.13 — Xoá tài khoản + đồng bộ lại (0,5 ngày) · P1
+### T4.13 — Xoá tài khoản (Admin) + đồng bộ lại (0,5 ngày) · P1
 
-- [x] `DELETE /api/me` (CSRF, đăng nhập): gọi `POST https://www.strava.com/oauth/deauthorize` bằng token hiện có (lỗi Strava **không** chặn xoá cục bộ, log mã lỗi), rồi dùng lại `anonymizeUser` (`src/auth/anonymize.ts`) — cùng batch thêm audit `delete_account` (actor = chính user, không dữ liệu Strava); `purgeRevokedFromLeaderboardRooms` + DO `/revoke-user`; xoá cookie, trả `204`. Thay `501 NOT_IMPLEMENTED` hiện tại.
+- [x] `DELETE /api/admin/users/:id` (`requireAdmin`, bắt buộc `reason` ≥ 10 ký tự; từ chối `403 FORBIDDEN` nếu mục tiêu là `admin`, `404 NOT_FOUND` nếu không tồn tại hoặc đã ẩn danh; gỡ bỏ `DELETE /api/me` phía user để chặn bấm nhầm giữa giải): gọi `POST https://www.strava.com/oauth/deauthorize` bằng token hiện có (lỗi Strava **không** chặn xoá cục bộ, log mã lỗi), rồi dùng lại `anonymizeUser` (`src/auth/anonymize.ts`) — cùng batch thêm audit `delete_account` (actor = admin, kèm `reason`, không dữ liệu Strava); `purgeRevokedFromLeaderboardRooms` + DO `/revoke-user`; trả `204`.
 - [x] `POST /api/me/resync`: 7 ngày gần nhất qua `enqueueUserBackfill` + `waitUntil`; giới hạn 1 lần/10 phút/user bằng `rate_limits` (`429 RESYNC_TOO_SOON` kèm thời gian chờ).
 - [x] `POST /api/admin/users/:id/resync` `{ event_id }`: backfill toàn cửa sổ sự kiện cho 1 VĐV; audit `resync_user` (không cần lý do).
-- **Rules:** 04, 07 · **Skills:** `backend-security-coder`, `cloudflare-workers`
-- **Done khi** test: sau `DELETE /api/me` không còn token/hoạt động/kết quả/phiên, `users` ẩn danh, `user_blocks` + `audit_logs` còn nguyên, kết quả giải đã chốt giữ hạng dưới tên "VĐV đã rời #id"; Strava deauthorize lỗi 500 → vẫn xoá; đăng nhập lại nối đúng `users.id` (không lách lệnh chặn); resync lần 2 trong 10 phút → 429.
+- **Rules:** 04, 07, 10 · **Skills:** `backend-security-coder`, `cloudflare-workers`
+- **Done khi** test: sau `DELETE /api/admin/users/:id` không còn token/hoạt động/kết quả/phiên, `users` ẩn danh, `user_blocks` + `audit_logs` còn nguyên (có `reason`), kết quả giải đã chốt giữ hạng dưới tên "VĐV đã rời #id"; member gọi hoặc xoá admin → `403`; thiếu `reason` → `400 REASON_REQUIRED`; Strava deauthorize lỗi 500 → vẫn xoá; đăng nhập lại nối đúng `users.id` (không lách lệnh chặn); resync lần 2 trong 10 phút → 429.
 
 ### T4.14 — Giao diện admin theo mockup (2 ngày) · P1
 
@@ -331,7 +331,6 @@ Nguồn sự thật giao diện: hàm `render…`/`open…Modal` trong `mockup/a
 |-----------------|-------------------|-------------|-----|:---:|
 | Banner bị chặn **có** nút "Gửi kháng nghị", trạng thái "Kháng nghị đang chờ xử lý" | `renderBlockedUserBanner` (1208), `openAppealModal` (4191) | đầu trang sự kiện + `/me` | `GET /api/me` (`blocks[]`), `POST /api/me/appeals` | P1 |
 | Nút "Đồng bộ lại 7 ngày" ở tab Tiến độ (cột phụ đồng bộ & bảo mật) | `renderMyProgressTab` (1839) | tab `me` | `POST /api/me/resync` | P1 |
-| Xoá tài khoản (hộp xác nhận nêu rõ cái gì bị xoá / giữ ẩn danh) | — (không có trong mockup) | `/me` | `DELETE /api/me` | P1 |
 | Dashboard CLB giữa "Sự kiện nổi bật" và "Tất cả sự kiện" | `renderClubDashboard` (1050) | `/events` | `GET /api/stats/overview` | P2 |
 | Danh sách nhiều bảng trong tab Bảng thi đấu | `renderBoardsListView` (1324) | tab `board` (+ `?board=`) | `GET …/boards`, `…/leaderboard?board=` | P2 |
 | Nhật ký hoạt động CLB (menu riêng, desktop + thanh di động) | `renderActivityLogPage` (4046), `renderActivityLogTab` (4050) | `/activities?event=` | `GET /api/events/:slug/activities` | P2 |
@@ -342,7 +341,7 @@ Nguồn sự thật giao diện: hàm `render…`/`open…Modal` trong `mockup/a
 - [x] Biểu đồ dashboard + chi tiết: cột/đường CSS hoặc SVG tự vẽ như Sprint 3; chỉ dùng `recharts` nếu chunk đó vẫn trong ngân sách.
 - [x] Nhật ký CLB: "Đang xử lý" thay "Cần duyệt" cho người khác, dòng "Hoạt động riêng tư", `visibility = off` → "BTC chưa mở nhật ký".
 - **Rules:** 04, 07, 11 · **Skills:** `react-patterns`, `wcag-audit-patterns`, `web-performance-optimization`
-- **Done khi** test component: gửi kháng nghị → banner chuyển trạng thái chờ; lỗi `APPEAL_EXISTS`/`RESYNC_TOO_SOON` hiện đúng thông báo; xoá tài khoản cần xác nhận 2 bước và đăng xuất sau 204; (P2) member không thấy giờ chạy/lý do trong nhật ký, chi tiết hoạt động member hiện `—` mờ ở ô bị ẩn; ảnh so mockup.
+- **Done khi** test component: gửi kháng nghị → banner chuyển trạng thái chờ; lỗi `APPEAL_EXISTS`/`RESYNC_TOO_SOON` hiện đúng thông báo; trang `/me` không có nút tự xoá tài khoản; (P2) member không thấy giờ chạy/lý do trong nhật ký, chi tiết hoạt động member hiện `—` mờ ở ô bị ẩn; ảnh so mockup.
 
 ### T4.16 — Test tổng hợp: E2E admin, projection, giám sát (0,5 ngày) · P1 + P2
 
@@ -375,7 +374,7 @@ Nguồn sự thật giao diện: hàm `render…`/`open…Modal` trong `mockup/a
 - [x] Điểm nghi vấn cập nhật sau mỗi lần chấm; `suspect` hiện đầu tab Giám sát; máy không bao giờ tạo bản ghi chặn (BR-17).
 - [x] Chặn → BXH + km đội cập nhật real-time; VĐV bị chặn thấy banner + gửi được kháng nghị; admin chặn không tự xử lý được kháng nghị (BR-18..20).
 - [x] Đối soát 3h bắt được hoạt động lỡ webhook; chặn hết hạn tự gỡ.
-- [x] VĐV tự xoá tài khoản; dữ liệu Strava biến mất, kết quả giải đã chốt còn dưới dạng ẩn danh.
+- [x] Admin xoá & ẩn danh tài khoản VĐV theo yêu cầu (kèm lý do bắt buộc); dữ liệu Strava biến mất, kết quả giải đã chốt còn dưới dạng ẩn danh.
 - [x] (P2) Bảng thi đấu nhiều bảng; nhật ký CLB + chi tiết hoạt động theo tier; dashboard tổng quan.
 
 **Chất lượng**
@@ -431,14 +430,14 @@ Tất cả chốt theo phương án đề xuất (riêng ý 6 chốt theo yêu c
 9. **Pattern nghi vấn làm ngay — đã chốt:** `COPIED_ROUTE`, `RETYPED`, `SPEED_IMPOSSIBLE`, `REPEATED_REVIEW`, `DUPLICATE_SELF`. `SHARED_DEVICE`, `HR_BASELINE_BREAK`, `ONBOARD_SPIKE` để sau pilot (cần dữ liệu thiết bị/baseline chưa thu; prod đang `fetch_streams: "off"`). Ghi ở [10 §2](10-giam-sat-va-chan-user.md).
 10. **Lưu rate limit Strava cho health — đã chốt:** bảng `app_state` (migration `0007`, T4.1), ghi tối đa 1 lần/phút, thay vì thêm KV/DO mới. Ghi ở [03 §2.3, §5](03-kien-truc-ky-thuat.md), [04](04-thiet-ke-du-lieu.md).
 11. **Hiển thị `review` cho người khác — đã chốt:** "Đang xử lý" thay "Cần duyệt"; chủ hoạt động vẫn thấy "Chờ duyệt" + lý do. Ghi ở [13 §7](13-chi-tiet-hoat-dong-va-nhat-ky.md).
-12. **Audit cho thao tác không cần lý do — đã chốt:** vẫn ghi audit (`reason = NULL`) cho tạo/sửa, xuất bản/gỡ, nhân bản, xuất CSV, resync, xoá tài khoản, cấp quyền admin; chỉ các mã ở [15 §2](15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md) bắt buộc lý do. Ghi ở [15 §2](15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md).
+12. **Audit cho thao tác không cần lý do — đã chốt:** vẫn ghi audit (`reason = NULL`) cho tạo/sửa, xuất bản/gỡ, nhân bản, xuất CSV, resync, cấp quyền admin; riêng `delete_account` chuyển sang quyền Admin và bắt buộc lý do ≥ 10 ký tự như các mã phê duyệt ở [15 §2](15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md). Ghi ở [15 §2](15-phe-duyet-ly-do-va-nhat-ky-quyet-dinh.md).
 13. **Cấu hình luật dạng form — đã chốt:** form đầy đủ theo [06](06-rule-engine.md) + xem trước JSON (P1); nếu trễ, tạm dùng ô JSON có validate `rulesSchema` + "Khôi phục mặc định UpRace", form đầy đủ chuyển P2.
 14. **Cấp quyền admin — đã chốt:** script `pnpm user:role` có ghi audit (`grant_admin`/`revoke_admin`), không làm giao diện trong Sprint 4.
 15. **Nội dung CSV — đã chốt:** theo BXH (hạng, tên hiển thị, đội, bảng, km điểm, km thực, ngày hợp lệ, hoàn thành, trạng thái chặn); không có dữ liệu từng hoạt động, athlete id hay cột giới tính rời; BOM UTF-8, chống CSV injection. Ghi ở [07 §5](07-api-spec.md).
 
 ## 9. Bàn giao sang Sprint 5
 
-Khi Bước 4 xong (ít nhất mốc P1), Sprint 5 (Pilot) có sẵn: BTC tự tạo và vận hành sự kiện trên giao diện, duyệt/override, giám sát nghi vấn, chặn/kháng nghị, chốt giải và xuất CSV; mọi quyết định có lý do và nằm trong nhật ký quyết định; cron đối soát 3h + gỡ chặn hết hạn + health giúp phát hiện sớm sự cố webhook/quota; VĐV tự xoá tài khoản theo Strava Policy §7.4. Việc đầu tiên của Sprint 5: chạy giải thử 1 tuần với ≤ 10 VĐV, so km từng người với Strava, hiệu chỉnh ngưỡng `rules_json` và điểm nghi vấn theo số liệu thật, hoàn thành các mục P2 còn lại, chốt trạng thái `leaderboard.visibility` / `activity_log.visibility` theo phản hồi Strava, rồi đi hết checklist go-live [08 §7](08-ke-hoach-trien-khai.md) trước khi mở cho toàn CLB.
+Khi Bước 4 xong (ít nhất mốc P1), Sprint 5 (Pilot) có sẵn: BTC tự tạo và vận hành sự kiện trên giao diện, duyệt/override, giám sát nghi vấn, chặn/kháng nghị, chốt giải và xuất CSV; mọi quyết định có lý do và nằm trong nhật ký quyết định; cron đối soát 3h + gỡ chặn hết hạn + health giúp phát hiện sớm sự cố webhook/quota; xử lý xoá & ẩn danh dữ liệu qua webhook Strava hoặc qua Admin theo Strava Policy §7.4. Việc đầu tiên của Sprint 5: chạy giải thử 1 tuần với ≤ 10 VĐV, so km từng người với Strava, hiệu chỉnh ngưỡng `rules_json` và điểm nghi vấn theo số liệu thật, hoàn thành các mục P2 còn lại, chốt trạng thái `leaderboard.visibility` / `activity_log.visibility` theo phản hồi Strava, rồi đi hết checklist go-live [08 §7](08-ke-hoach-trien-khai.md) trước khi mở cho toàn CLB.
 
 ## 10. Kết quả nghiệm thu & retro Sprint 4
 
@@ -448,10 +447,10 @@ Khi Bước 4 xong (ít nhất mốc P1), Sprint 5 (Pilot) có sẵn: BTC tự t
   - `T4.3 + T4.4 + T4.6`: Vòng đời sự kiện admin (`GET/POST/PATCH /events`, `publish`, `unpublish`, `duplicate`, `block`, `unblock`, `end-now`, `participants`, `reevaluate`, `finalize`, `unfinalize`, `export.csv` có UTF-8 BOM + chống CSV formula injection, **0 route DELETE** theo BR-21) và bảng thi đấu nhiều bảng (`PUT /api/admin/events/:id/boards`, `GET /api/events/:slug/boards`, `GET /api/events/:slug/leaderboard?board=<slug>` 0 D1 reads khi DO có snapshot).
   - `T4.5 + T4.9`: Hàng chờ duyệt (`review-queue`), ghi đè hoạt động (`override`) nguyên tử cùng `audit_logs`, nhật ký quyết định theo sự kiện & toàn hệ thống.
   - `T4.7`: Máy tính điểm nghi vấn hàm thuần `computeSuspicion` (TDD đỏ → xanh, decay chu kỳ bán rã 7 ngày, 5 pattern Sprint 4, xoá cờ 14 ngày, `hold_new` gắn `HELD_SUSPECT`, 0 ghi khi điểm/mức không đổi, không bao giờ tự động chặn).
-  - `T4.8 + T4.13`: Giám sát nghi vấn (`suspects`, `risk`, `suspicion/review`), chặn/gỡ chặn/kháng nghị (`block`, `unblock`, `appeals`, `resolve` thực thi BR-20 `APPEAL_SAME_ADMIN`), đồng bộ lại (`POST /api/me/resync` 1 lần/10 phút, `POST /api/admin/users/:id/resync`), xoá tài khoản (`DELETE /api/me` gọi Strava deauthorize + ẩn danh nguyên tử + `delete_account` audit).
+  - `T4.8 + T4.13`: Giám sát nghi vấn (`suspects`, `risk`, `suspicion/review`), chặn/gỡ chặn/kháng nghị (`block`, `unblock`, `appeals`, `resolve` thực thi BR-20 `APPEAL_SAME_ADMIN`), đồng bộ lại (`POST /api/me/resync` 1 lần/10 phút, `POST /api/admin/users/:id/resync`), xoá & ẩn danh tài khoản VĐV bởi Admin (`DELETE /api/admin/users/:id` bắt buộc `reason` + gọi Strava deauthorize + ẩn danh nguyên tử + `delete_account` audit).
   - `T4.10 + T4.11`: Nhật ký CLB (`GET /api/events/:slug/activities`, cursor mã hoá opaque AES-GCM), chi tiết hoạt động 3 tier (`member | owner | admin`), streams lúc xem (`GET /api/activities/:id/streams`, RAM cache ≤ 5 phút, 0 ghi D1, `view_private_activity` audit), dashboard tổng quan (`GET /api/stats/overview`, Cache API 60s).
   - `T4.12`: Cron đối soát 3h (`0 */3 * * *`, trần 25 VĐV/lượt, dừng ở 80% quota Strava), gỡ chặn hết hạn trong `*/5`, dọn dữ liệu cũ trong `0 17 * * *`, `app_state`, `GET /api/admin/health`.
-  - `T4.14 + T4.15`: Giao diện Admin lazy-chunk (`AdminRouteGuard` kiểm `useMe()` trước khi tải chunk, `ManageEventsPage`, `AdminEventPage` 7 tab, `DecisionDialog`, `BlockUserDialog`, `RiskDrawer`, `OrganizerSidebar`, `AdminNavBadge`) và giao diện Thành viên P1+P2 (`AppealDialog`, `DeleteAccountDialog` 2 bước, `ClubDashboard`, `BoardTab` nhiều bảng, `ActivityLogPage`, `ActivityDetailPage` vẽ SVG polyline không dùng tile bản đồ).
+  - `T4.14 + T4.15`: Giao diện Admin lazy-chunk (`AdminRouteGuard` kiểm `useMe()` trước khi tải chunk, `ManageEventsPage`, `AdminEventPage` 7 tab, `DecisionDialog`, `BlockUserDialog`, `RiskDrawer`, `OrganizerSidebar`, `AdminNavBadge`) và giao diện Thành viên P1+P2 (`AppealDialog`, `ClubDashboard`, `BoardTab` nhiều bảng, `ActivityLogPage`, `ActivityDetailPage` vẽ SVG polyline không dùng tile bản đồ).
   - `T4.16`: Ma trận kiểm chứng tự động (`test/admin-contract-matrix.test.ts`), Playwright E2E (`e2e/admin-block.spec.ts`, `e2e/admin-event-lifecycle.spec.ts`), và `pnpm screenshots` (126 ảnh PNG light/dark 1280 & 390).
 - **Chuyển sang thao tác vận hành prod trước Sprint 5 (`T4.0` + phần remote của `T4.17`):** áp migration `0007` qua `production-migrations`, cấp quyền ≥ 2 admin thật qua `pnpm user:role -- --remote`, đặt `activity_log.visibility = "off"` trên sự kiện pilot cho tới khi có phản hồi Strava bằng văn bản, và đo chỉ số sau 24h prod.
 

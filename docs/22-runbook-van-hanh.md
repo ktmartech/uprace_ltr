@@ -295,7 +295,7 @@ Thực hiện từ trên xuống dưới cho đúng(các) khoá bị ảnh hư�
 
 > [!CAUTION]
 > **KHÔNG XOAY VÒNG `ATHLETE_HASH_KEY` trừ trường hợp bất khả kháng:**
-> `ATHLETE_HASH_KEY` chỉ dùng để băm một chiều (HMAC-SHA256) mã định danh của VĐV đã tự xoá tài khoản / ngắt kết nối nhằm nối lại đúng `users.id` cũ nếu họ quay lại sau này (không thể giải ngược ra dữ liệu Strava). Phải giữ **cố định** khoá này xuyên suốt vòng đời hệ thống; nếu đổi khoá, các VĐV từng xoá tài khoản khi đăng nhập lại sẽ sinh hồ sơ mới thay vì nối lại lịch sử cũ.
+> `ATHLETE_HASH_KEY` chỉ dùng để băm một chiều (HMAC-SHA256) mã định danh của VĐV đã ngắt kết nối trên Strava hoặc được Admin xoá tài khoản nhằm nối lại đúng `users.id` cũ nếu họ quay lại sau này (không thể giải ngược ra dữ liệu Strava). Phải giữ **cố định** khoá này xuyên suốt vòng đời hệ thống; nếu đổi khoá, các VĐV từng bị ẩn danh khi đăng nhập lại sẽ sinh hồ sơ mới thay vì nối lại lịch sử cũ.
 
 #### Quy trình khôi phục khi MẤT `TOKEN_ENC_KEY`
 - **Điều gì xảy ra nếu mất hẳn `TOKEN_ENC_KEY` (hoặc vô tình ghi đè mà mất bản lưu trong kho mật khẩu)?**

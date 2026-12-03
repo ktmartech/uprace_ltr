@@ -31,7 +31,7 @@
 5. **UC-05 Xem BXH:** cá nhân/đội/giới tính/theo ngày; trang cá nhân có tiến độ hoàn thành.
 6. **UC-06 Khiếu nại/duyệt:** hoạt động bị `review`/`rejected` → VĐV xem lý do → admin ghi đè kèm ghi chú (audit log).
 7. **UC-07 Chốt giải:** hết hạn sự kiện + 72h ân hạn → admin "Finalize" → khoá dữ liệu, BXH đóng băng, xuất kết quả.
-8. **UC-08 Huỷ kết nối:** VĐV revoke trên Strava → webhook deauthorize → xoá token & dữ liệu Strava của người đó.
+8. **UC-08 Huỷ kết nối & xoá dữ liệu:** VĐV revoke trên Strava → webhook deauthorize (hoặc gửi yêu cầu để Admin xoá qua trang quản trị) → xoá token & dữ liệu Strava, ẩn danh hồ sơ.
 9. **UC-09 Quản lý vòng đời sự kiện:** admin tạo/sửa sự kiện ở trang riêng, xuất bản/gỡ xuất bản, nhân bản, **khoá** hoặc **kết thúc sớm**. Không có thao tác xoá (xem [12](12-quan-ly-su-kien.md)).
 10. **UC-10 Xem nhật ký & chi tiết hoạt động:** mọi thành viên đăng nhập xem nhật ký hoạt động của cả CLB; bấm vào một hoạt động để xem chi tiết kiểu Strava. Mức chi tiết phụ thuộc người xem (khách / thành viên khác / chủ hoạt động / admin) và cấu hình `activity_log.visibility` (xem [13](13-chi-tiet-hoat-dong-va-nhat-ky.md)).
 11. **UC-11 Xem dashboard tổng quan:** ở trang Sự kiện, mọi người (kể cả khách) xem số liệu tổng hợp của toàn bộ sự kiện đang công khai: số sự kiện, lượt tham gia, tổng km, hoạt động, tỷ lệ hợp lệ, km 14 ngày (xem [14](14-dashboard-tong-quan.md)).

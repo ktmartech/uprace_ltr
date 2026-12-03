@@ -22,7 +22,7 @@ export const helpCopy = {
 		},
 		{
 			id: "muc-xoa-tai-khoan",
-			label: "6. Tự xoá tài khoản & ngắt kết nối Strava",
+			label: "6. Ngắt kết nối Strava & yêu cầu xoá tài khoản",
 		},
 	],
 	connect: {
@@ -122,16 +122,15 @@ export const helpCopy = {
 	},
 	deleteAccount: {
 		id: "muc-xoa-tai-khoan",
-		heading: "6. Cách tự xoá tài khoản & ngắt kết nối Strava",
-		lead: "Bạn có thể rời hệ thống và yêu cầu xoá toàn bộ dữ liệu Strava bất cứ lúc nào:",
+		heading: "6. Cách ngắt kết nối Strava & yêu cầu xoá tài khoản",
+		lead: "Để tránh thao tác nhầm làm mất dữ liệu thi đấu giữa mùa giải, việc xoá tài khoản khỏi hệ thống được thực hiện qua ngắt kết nối trên Strava hoặc qua Ban tổ chức:",
 		steps: [
-			"Truy cập trang Hồ sơ cá nhân bằng cách bấm vào tên hoặc ảnh đại diện của bạn ở góc phải trên cùng.",
-			"Bấm nút “Xoá tài khoản”, kiểm tra danh sách dữ liệu sẽ bị xoá rồi bấm “Tiếp tục”.",
-			"Nhập chính xác cụm chữ xác nhận XOA TAI KHOAN và bấm “Xoá vĩnh viễn tài khoản”.",
-			"Hệ thống lập tức gửi yêu cầu huỷ uỷ quyền tới Strava, xoá sạch khoá kết nối, toàn bộ hoạt động, kết quả từng buổi chạy, tên thật, ảnh đại diện và phiên đăng nhập (bản sao lưu mã hoá tự động xoá sau 14 ngày). Kết quả tổng của các giải đã chốt trước đó chỉ giữ ở dạng ẩn danh “VĐV đã rời”.",
+			"Cách 1 (tự động từ Strava): Mở ứng dụng hoặc trang web Strava → Cài đặt (Settings) → Ứng dụng của tôi (My Apps) → bấm Thu hồi quyền truy cập (Revoke Access) đối với CLB Race.",
+			"Cách 2 (nhờ Ban tổ chức hỗ trợ): Nhắn tin cho Quản trị viên qua kênh hỗ trợ chính thức của CLB để yêu cầu xoá tài khoản khỏi hệ thống.",
+			"Ngay khi hệ thống nhận tín hiệu thu hồi từ Strava hoặc Quản trị viên xác nhận xoá, toàn bộ khoá kết nối, hoạt động, kết quả từng buổi chạy, tên thật, ảnh đại diện và phiên đăng nhập của bạn được xoá sạch ngay lập tức (bản sao lưu mã hoá tự động xoá sau 14 ngày). Kết quả tổng của các giải đã chốt trước đó chỉ giữ ở dạng ẩn danh “VĐV đã rời”.",
 		],
 		footerNote:
-			"Ngoài ra, bạn cũng có thể ngắt quyền trực tiếp từ ứng dụng Strava (Cài đặt → Ứng dụng của tôi → Thu hồi quyền truy cập); hệ thống sẽ tự động nhận tín hiệu và xoá dữ liệu tương đương.",
+			"Nếu bạn chỉ muốn tạm thoát phiên làm việc trên thiết bị hiện tại mà không làm mất dữ liệu thi đấu, hãy bấm nút “Đăng xuất” tại trang Hồ sơ cá nhân.",
 		privacyLinkCta: "Đọc toàn văn Chính sách quyền riêng tư",
 		profileLinkCta: "Đi tới Hồ sơ cá nhân",
 	},

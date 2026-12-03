@@ -134,7 +134,7 @@ export const CONSENT_COPY_VI = {
 		"Nhịp tim, cadence và dữ liệu sức khoẻ hoặc thiết bị chi tiết",
 		"Tên hoạt động và hình ảnh cá nhân trên Strava",
 	],
-	note: "Hoạt động đặt chế độ “Chỉ mình tôi” (Only Me) trên Strava vẫn được tính điểm đầy đủ nhưng thành viên khác chỉ thấy nhãn “Hoạt động riêng tư”. Ban tổ chức chỉ kiểm tra dữ liệu khi xét duyệt công bằng hoặc giải quyết khiếu nại, và mọi thao tác xem dữ liệu riêng tư đều tự động ghi vào nhật ký kiểm tra bất biến của Ban tổ chức. Bản sao lưu dự phòng được mã hoá và tự động xoá sau 14 ngày. Bạn có thể ngắt kết nối Strava hoặc xoá tài khoản bất cứ lúc nào tại trang Hồ sơ cá nhân hoặc trên Strava: toàn bộ dữ liệu Strava của bạn được xoá hoàn tất trong tối đa 30 ngày theo Strava API Policy §7.4; kết quả chính thức của các giải đã chốt được giữ ở dạng ẩn danh (“VĐV đã rời”) và hồ sơ chặn/kháng nghị (nếu có) được lưu theo điều lệ CLB.",
+	note: "Hoạt động đặt chế độ “Chỉ mình tôi” (Only Me) trên Strava vẫn được tính điểm đầy đủ nhưng thành viên khác chỉ thấy nhãn “Hoạt động riêng tư”. Ban tổ chức chỉ kiểm tra dữ liệu khi xét duyệt công bằng hoặc giải quyết khiếu nại, và mọi thao tác xem dữ liệu riêng tư đều tự động ghi vào nhật ký kiểm tra bất biến của Ban tổ chức. Bản sao lưu dự phòng được mã hoá và tự động xoá sau 14 ngày. Bạn có thể thu hồi quyền kết nối trực tiếp trên Strava hoặc liên hệ Ban tổ chức để yêu cầu xoá tài khoản bất cứ lúc nào: toàn bộ dữ liệu Strava của bạn được xoá hoàn tất trong tối đa 30 ngày theo Strava API Policy §7.4; kết quả chính thức của các giải đã chốt được giữ ở dạng ẩn danh (“VĐV đã rời”) và hồ sơ chặn/kháng nghị (nếu có) được lưu theo điều lệ CLB.",
 } as const;
 
 // ───────────── Sprint 3: Tiến độ & Hoạt động của tôi (T3.1, T3.6, T3.10) ─────────────

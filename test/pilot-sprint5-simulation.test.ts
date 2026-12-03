@@ -55,7 +55,7 @@ import {
 import type { LeaderboardRoom } from "../src/do/leaderboard-room";
 import { type Env, resetEnvValidationCacheForTests } from "../src/env";
 import { type AppOptions, createApp } from "../src/index";
-import { STRAVA_DEAUTHORIZE_URL } from "../src/routes/me";
+import { STRAVA_DEAUTHORIZE_URL } from "../src/routes/admin/moderation";
 import { StravaClient } from "../src/strava/client";
 import {
 	atOrThrow,
@@ -2300,12 +2300,15 @@ async function runDay6SundayMultiplierRelinkDeleteAndDrillA(
 		p07ProgressRestored.joined && p07ProgressRestored.total_km,
 	).toBeCloseTo(7.0, 3);
 
-	// Kịch bản 14: Tài khoản thử P08 dùng "Xoá tài khoản" (DELETE /api/me)
+	// Kịch bản 14: Admin thực hiện "Xoá tài khoản" cho tài khoản thử P08 theo yêu cầu (DELETE /api/admin/users/:id)
 	h.simNow = sundayStart + 14 * 3600;
 	const p08DeleteRes = await h.postJson(
-		"/api/me",
-		roster.P08.cookie,
-		undefined,
+		`/api/admin/users/${roster.P08.userId}`,
+		roster.ADM1.cookie,
+		{
+			reason: "Xoá tài khoản thử nghiệm theo yêu cầu cuối đợt pilot",
+			event_id: evCtx.eventId,
+		},
 		"DELETE",
 	);
 	expect(p08DeleteRes.status).toBe(204);

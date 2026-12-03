@@ -13,30 +13,14 @@ import {
 	resyncResponseSchema,
 } from "@shared/me";
 import { type Context, Hono } from "hono";
-import {
-	prepareHardDeleteUserActivities,
-	prepareHardDeleteUserActivityChanges,
-} from "../activities/repo";
-import { prepareAnonymizeUser } from "../auth/anonymize";
-import { decrypt } from "../auth/crypto";
 import { hasActivityReadScope } from "../auth/oauth";
-import {
-	type AuthUser,
-	clearSessionCookie,
-	requireAuth,
-} from "../auth/session";
+import { type AuthUser, requireAuth } from "../auth/session";
 import type { Env } from "../env";
 import type { AppEnvConfig } from "../middleware/common";
 import { requireConsent } from "../middleware/consent";
 import { validateRequest } from "../middleware/validate";
-import { evaluateUserAllEvents } from "../scoring/evaluate-user";
-import { prepareAuditInsert } from "../services/audit";
-import { purgeRevokedFromLeaderboardRooms } from "../services/notify-leaderboard";
 import { runUserBackfill } from "../strava/backfill";
-import { StravaClient } from "../strava/client";
 
-export const STRAVA_DEAUTHORIZE_URL =
-	"https://www.strava.com/oauth/deauthorize";
 export const ME_RESYNC_WINDOW_SECONDS = 600; // 10 phút
 export const ME_RESYNC_WINDOW_DAYS = 7;
 
@@ -68,43 +52,8 @@ interface MeActiveBlockDbRow {
 	appeal_status: AppealStatus | null;
 }
 
-const SAFE_ERROR_CODE_RE = /^[A-Za-z0-9_:-]{1,64}$/;
-
 function isUniqueConstraintError(err: unknown): boolean {
 	return err instanceof Error && /UNIQUE constraint failed/i.test(err.message);
-}
-
-function toSafeDeauthErrorCode(err: unknown): string {
-	if (err instanceof AppError) {
-		return err.code;
-	}
-	if (
-		err instanceof Error &&
-		err.name !== "Error" &&
-		SAFE_ERROR_CODE_RE.test(err.name)
-	) {
-		return err.name;
-	}
-	return "STRAVA_DEAUTH_ERROR";
-}
-
-function emitDeauthWarnLog(
-	logSink: (line: string) => void,
-	userId: number,
-	errorCode: string,
-): void {
-	try {
-		logSink(
-			JSON.stringify({
-				level: "warn",
-				event: "strava_deauthorize_failed",
-				userId,
-				errorCode,
-			}),
-		);
-	} catch {
-		// Không để lỗi logSink làm gãy luồng xoá tài khoản
-	}
 }
 
 function scheduleMeWaitUntil(
@@ -235,73 +184,9 @@ function respondMe(c: Context<AppEnvConfig>, me: MeResponse) {
 	return c.json(me);
 }
 
-async function bestEffortDeauthorizeStrava(params: {
-	env: Env;
-	userId: number;
-	now: () => number;
-	fetchImpl: typeof fetch;
-	logSink: (line: string) => void;
-}): Promise<void> {
-	const { env, userId, now, fetchImpl, logSink } = params;
-
-	const tokenRow = await env.DB.prepare(
-		"SELECT access_token_enc, expires_at FROM strava_tokens WHERE user_id = ?1",
-	)
-		.bind(userId)
-		.first<{ access_token_enc: string; expires_at: number }>();
-
-	if (!tokenRow) {
-		return;
-	}
-
-	let accessToken: string | null = null;
-	try {
-		const client = new StravaClient({
-			db: env.DB,
-			clientId: env.STRAVA_CLIENT_ID,
-			clientSecret: env.STRAVA_CLIENT_SECRET,
-			tokenEncKey: env.TOKEN_ENC_KEY,
-			fetch: fetchImpl,
-			now,
-			sleep: async () => {},
-		});
-		accessToken = await client.getAccessToken(userId);
-	} catch (err) {
-		emitDeauthWarnLog(logSink, userId, toSafeDeauthErrorCode(err));
-		try {
-			accessToken = await decrypt(tokenRow.access_token_enc, env.TOKEN_ENC_KEY);
-		} catch {
-			accessToken = null;
-		}
-	}
-
-	if (!accessToken) {
-		return;
-	}
-
-	try {
-		const res = await fetchImpl(STRAVA_DEAUTHORIZE_URL, {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/x-www-form-urlencoded",
-				Accept: "application/json",
-			},
-			body: new URLSearchParams({ access_token: accessToken }).toString(),
-		});
-		await res.body?.cancel().catch(() => {});
-		if (!res.ok) {
-			emitDeauthWarnLog(logSink, userId, `STRAVA_HTTP_${res.status}`);
-		}
-	} catch (err) {
-		emitDeauthWarnLog(logSink, userId, toSafeDeauthErrorCode(err));
-	}
-}
-
 export function createMeRoutes(options: MeRouteOptions = {}) {
 	const routes = new Hono<AppEnvConfig>();
 	const nowFn = options.now ?? (() => Math.floor(Date.now() / 1000));
-	const fetchImpl: typeof fetch =
-		options.stravaFetch ?? ((input, init) => fetch(input, init));
 	const logSink = options.logSink ?? ((line: string) => console.warn(line));
 	const backfillRunner =
 		options.runBackfill ??
@@ -525,64 +410,6 @@ export function createMeRoutes(options: MeRouteOptions = {}) {
 		});
 		c.header("Cache-Control", "private, no-store");
 		return c.json(payload);
-	});
-
-	/**
-	 * Xoá tài khoản + thu hồi kết nối Strava (`T4.13`, Strava API Policy §7.4, rule 04, rule 07):
-	 * - Gọi `POST https://www.strava.com/oauth/deauthorize` best-effort (lỗi Strava không bao giờ chặn xoá cục bộ).
-	 * - Xoá cứng dữ liệu Strava + phiên + ẩn danh `users` + ghi `audit_logs(action='delete_account')` trong 1 `db.batch`.
-	 * - Giữ `users.id` ẩn danh ("VĐV đã rời #id") để kết quả giải đã chốt, `user_blocks` và `audit_logs` còn khoá ngoại.
-	 */
-	routes.delete("/", async (c) => {
-		const user = currentUser(c);
-		const db = c.env.DB;
-		const now = nowFn();
-
-		await bestEffortDeauthorizeStrava({
-			env: c.env,
-			userId: user.id,
-			now: nowFn,
-			fetchImpl,
-			logSink,
-		});
-
-		const anonymizeStmt = await prepareAnonymizeUser(db, {
-			userId: user.id,
-			stravaAthleteId: user.strava_athlete_id,
-			athleteHashKey: c.env.ATHLETE_HASH_KEY,
-			now,
-		});
-
-		await db.batch([
-			db.prepare("DELETE FROM strava_tokens WHERE user_id = ?1").bind(user.id),
-			db.prepare("DELETE FROM backfill_jobs WHERE user_id = ?1").bind(user.id),
-			db.prepare("DELETE FROM user_suspicion WHERE user_id = ?1").bind(user.id),
-			db.prepare("DELETE FROM rate_limits WHERE user_id = ?1").bind(user.id),
-			prepareHardDeleteUserActivityChanges(db, user.id),
-			prepareHardDeleteUserActivities(db, user.id),
-			db.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(user.id),
-			anonymizeStmt,
-			prepareAuditInsert(db, {
-				eventId: null,
-				actor: { id: user.id, role: user.role },
-				action: "delete_account",
-				targetType: "user",
-				targetId: user.id,
-				reason: null,
-				result: "deleted",
-				payload: null,
-				nowSec: now,
-			}),
-		]);
-
-		await evaluateUserAllEvents(db, user.id, now);
-		await purgeRevokedFromLeaderboardRooms(c.env, user.id, {
-			logSink,
-		});
-		clearSessionCookie(c);
-
-		c.header("Cache-Control", "private, no-store");
-		return c.body(null, 204);
 	});
 
 	return routes;
