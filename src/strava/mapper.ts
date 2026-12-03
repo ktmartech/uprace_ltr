@@ -9,6 +9,7 @@
 
 import { AppError, formatZodErrorMessage } from "@shared/errors";
 import type { Rules } from "@shared/rules";
+import { isFootSportType } from "@shared/sports";
 import { z } from "zod";
 
 export const ACTIVITY_NAME_MAX_LENGTH = 120;
@@ -21,17 +22,7 @@ const MAX_STORED_BEST_EFFORTS = 30;
 
 const CONTROL_OR_INVISIBLE_RE = /[\p{Cc}\p{Cf}]/gu;
 
-export function isFootSportType(sportType: string): boolean {
-	const norm = sportType.trim().toLowerCase();
-	return (
-		norm === "run" ||
-		norm === "trailrun" ||
-		norm === "virtualrun" ||
-		norm === "walk" ||
-		norm === "hike" ||
-		norm === "snowshoe"
-	);
-}
+export { isFootSportType };
 
 export function normalizeDisplayCadence(
 	rawCadence: number | null | undefined,

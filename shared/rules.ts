@@ -296,7 +296,6 @@ export const DEFAULT_ANTI_CHEAT: AntiCheatRules = {
 	},
 	risk_review_threshold: 25,
 	risk_priority_threshold: 50,
-	home_area: { lat: 10.78, lng: 106.7, radius_km: 80 },
 };
 
 export const DEFAULT_SUSPICION: SuspicionRules = {
@@ -375,7 +374,7 @@ export const DEFAULT_RULES: Rules = {
 	split_check: {
 		enabled: true,
 		fastest_split_pace_s: 180,
-		max_speed_kmh: 25,
+		max_speed_kmh: 32,
 		min_split_distance_m: 500,
 	},
 	review_counts: false,

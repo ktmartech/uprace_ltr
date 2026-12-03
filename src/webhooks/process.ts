@@ -481,6 +481,25 @@ export async function processWebhookEvent(
 			};
 		}
 
+		// Webhook `update` cho bài chưa từng lưu: giờ sửa không phải giờ đồng bộ (BR-07).
+		// Lấy giờ của webhook `create` nếu đã nhận; không có thì tính như backfill (docs/18 §8.2).
+		if (webhookRow.aspect_type === "update" && !existingSnapshot) {
+			const created = await db
+				.prepare(
+					`SELECT MIN(event_time) AS at FROM webhook_events
+					 WHERE object_type = 'activity' AND aspect_type = 'create'
+					   AND object_id = ?1 AND owner_id = ?2`,
+				)
+				.bind(webhookRow.object_id, webhookRow.owner_id)
+				.first<{ at: number | null }>();
+			const syncedAt =
+				created?.at ?? activity.row.start_at + activity.row.elapsed_time_s;
+			activity.row.first_seen_at = Math.min(
+				activity.row.first_seen_at,
+				syncedAt,
+			);
+		}
+
 		// 4d. So sánh thay đổi với bản đã lưu (nguồn duy nhất của `RETYPED`). Không dùng `updates.type`:
 		//     Strava gửi môn MỚI, không gửi môn cũ, nên không suy ra được `old_value` (review B2).
 		const changes = diffActivity(existingSnapshot, activity.row, now);

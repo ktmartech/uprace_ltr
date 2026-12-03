@@ -310,7 +310,6 @@ describe("T4.7 — Tích hợp evaluateUser + user_suspicion + auto_flag trên D
 			{
 				...PHONE_RUN_DETAIL,
 				id: extremeCheatActId,
-				max_speed: 16, // > 12 m/s -> SPEED_IMPOSSIBLE (+30)
 				start_date: "2026-12-03T01:00:00Z",
 			},
 			{ userId, firstSeenAt: NOW - 600, now: NOW },
@@ -330,6 +329,16 @@ describe("T4.7 — Tích hợp evaluateUser + user_suspicion + auto_flag trên D
 				streamsCheckedAt: NOW - 1000,
 			}),
 			prepareUpsertActivity(env.DB, extremeCheatRow),
+			prepareUpdateActivityStreams(env.DB, {
+				activityId: extremeCheatActId,
+				userId,
+				streamHash: `speed_${extremeCheatActId}`,
+				metricsJson: JSON.stringify({ peak_speed_60s: 9 }), // > 8 m/s -> SPEED_IMPOSSIBLE (+30)
+				hrCoverage: 0.9,
+				hrSpeedCorr: 0.7,
+				hrWarmupRise: 20,
+				streamsCheckedAt: NOW - 500,
+			}),
 			prepareUpdateActivityStreams(env.DB, {
 				activityId: extremeCheatActId,
 				userId,
@@ -552,13 +561,22 @@ describe("T4.7 — Tích hợp evaluateUser + user_suspicion + auto_flag trên D
 			{
 				...PHONE_RUN_DETAIL,
 				id: newCheatActId,
-				max_speed: 15,
 				start_date: "2026-12-05T02:00:00Z",
 			},
 			{ userId, firstSeenAt: NOW + 2 * DAY_S, now: NOW + 2 * DAY_S },
 		);
 		await env.DB.batch([
 			prepareUpsertActivity(env.DB, newCheatRow),
+			prepareUpdateActivityStreams(env.DB, {
+				activityId: newCheatActId,
+				userId,
+				streamHash: `speed_${newCheatActId}`,
+				metricsJson: JSON.stringify({ peak_speed_60s: 9 }), // > 8 m/s -> SPEED_IMPOSSIBLE (+30)
+				hrCoverage: 0.9,
+				hrSpeedCorr: 0.7,
+				hrWarmupRise: 20,
+				streamsCheckedAt: NOW - 500,
+			}),
 			...prepareRecordChanges(env.DB, [
 				{
 					activity_id: newCheatActId,

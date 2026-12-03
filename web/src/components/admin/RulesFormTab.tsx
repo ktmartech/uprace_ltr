@@ -808,6 +808,7 @@ export function RulesFormTab({
 									max={60}
 									step={1}
 									disabled={readOnly}
+									aria-describedby={`${baseId}-max-spd-hint`}
 									value={rules.split_check.max_speed_kmh}
 									onChange={(e) => {
 										const kmh = Number(e.target.value);
@@ -818,18 +819,17 @@ export function RulesFormTab({
 													...rules.split_check,
 													max_speed_kmh: kmh,
 												},
-												anti_cheat: {
-													...rules.anti_cheat,
-													hard: {
-														...rules.anti_cheat.hard,
-														max_speed_ms: Number((kmh / 3.6).toFixed(2)),
-													},
-												},
 											});
 										}
 									}}
 									className="h-10 w-full rounded-md border border-border bg-surface px-3 text-sm text-ink tabular-nums disabled:opacity-50"
 								/>
+								<p
+									id={`${baseId}-max-spd-hint`}
+									className="text-xs text-ink-muted"
+								>
+									{adminCopy.rulesTab.maxSpeedKmhHint}
+								</p>
 							</div>
 
 							<div className="flex flex-col gap-1.5">
@@ -875,6 +875,33 @@ export function RulesFormTab({
 									</option>
 								</select>
 							</div>
+
+							{rules.anti_cheat.home_area && (
+								<div className="flex flex-col items-start gap-1.5">
+									<p className="text-xs font-bold text-ink">
+										{adminCopy.rulesTab.homeAreaLabel}
+									</p>
+									<p className="text-xs text-ink-muted">
+										{adminCopy.rulesTab.homeAreaHint(
+											rules.anti_cheat.home_area.radius_km,
+										)}
+									</p>
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										disabled={readOnly}
+										onClick={() =>
+											onChange({
+												...rules,
+												anti_cheat: { ...rules.anti_cheat, home_area: null },
+											})
+										}
+									>
+										{adminCopy.rulesTab.homeAreaRemove}
+									</Button>
+								</div>
+							)}
 
 							<div className="flex flex-col gap-1.5">
 								<label

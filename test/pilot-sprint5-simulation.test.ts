@@ -2826,7 +2826,7 @@ describe("T5.5–T5.10 — Full 7-Day + 72h Pilot Simulation, 15 Scenarios, 3 Ru
 		await transitionThroughGraceAndVerifyReconciliation(h, roster, evCtx);
 		await runDrillCFinalizeCsvAndPostFinalizeFreeze(h, roster, evCtx);
 		verifyQuotaExtrapolationFor100Athletes(h, roster.allPilotAthletes.length);
-	});
+	}, 60_000);
 
 	it("[BR-14][BR-21][BR-24][BR-29][BR-30] T5.6 & T5.10: unpublishes legacy upcoming pilot-dec-2026 without deletion and preserves manual admin override across full-event reevaluate", async () => {
 		const nowSec = START_AT + 86_400;

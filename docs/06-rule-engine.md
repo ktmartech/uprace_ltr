@@ -29,7 +29,7 @@
   "split_check": {
     "enabled": true,
     "fastest_split_pace_s": 180,        // có km nào nhanh hơn 3:00 → review
-    "max_speed_kmh": 25,                // tốc độ tức thời > 25 km/h → review
+    "max_speed_kmh": 32,                // tốc độ tức thời > 32 km/h → review
     "min_split_distance_m": 500         // bỏ qua split cuối ngắn
   },
   "review_counts": false,               // hoạt động 'review' có được tính tạm không
@@ -72,7 +72,7 @@ Giá trị mặc định lấy theo UpRace mùa gần nhất (xem [01](01-nghien
 | `TOO_SHORT` | loại | Dưới cự ly tối thiểu |
 | `PACE_TOO_FAST` | loại | Pace trung bình nhanh hơn ngưỡng |
 | `PACE_TOO_SLOW` | loại | Pace trung bình chậm hơn ngưỡng |
-| `LATE_SYNC` | loại | Đồng bộ quá 72h hoặc sau khi giải kết thúc (hoạt động tìm thấy bằng backfill khi kết nối/tham gia có `first_seen_at = start_at + elapsed_time`, không bị mã này — [04 §2](04-thiet-ke-du-lieu.md)) |
+| `LATE_SYNC` | loại | Đồng bộ quá 72h hoặc sau khi giải kết thúc (hoạt động tìm thấy bằng backfill khi kết nối/tham gia có `first_seen_at = start_at + elapsed_time`, không bị mã này — [04 §2](04-thiet-ke-du-lieu.md)). Webhook `update` cho bài chưa lưu dùng giờ của webhook `create` đã nhận, không có thì `start_at + elapsed_time` |
 | `SPLIT_TOO_FAST` | review | Có km nhanh bất thường |
 | `MAX_SPEED` | review | Tốc độ tối đa bất thường |
 | `NO_WEARABLE` | review | Vượt ngưỡng km cần đồng hồ |

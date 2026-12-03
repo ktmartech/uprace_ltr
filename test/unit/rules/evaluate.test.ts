@@ -560,13 +560,26 @@ describe("Rule engine evaluate() — 6 nhóm ca chống gian lận (rule 13 §3,
 		const powerMeter = makeActivity({
 			id: 203,
 			start_at: WED_MORNING_START + 3600,
+			sport_type: "Ride",
 			device_watts: true,
 			avg_watts: 240,
 		});
+		const base = makeRules();
 
 		const out = evaluate({
 			event: makeEvent(),
-			rules: makeRules(),
+			rules: makeRules({
+				sports: {
+					...base.sports,
+					ride: {
+						sport_types: ["Ride"],
+						enabled: true,
+						pace_min_s: 60,
+						pace_max_s: 900,
+						min_distance_km: 1,
+					},
+				},
+			}),
 			participant: makeParticipant(),
 			activities: [bikeGear, powerMeter],
 			now: DEFAULT_NOW,
@@ -576,6 +589,30 @@ describe("Rule engine evaluate() — 6 nhóm ca chống gian lận (rule 13 §3,
 		expect(out.results[0]?.reasons).toContain("GEAR_IS_BIKE");
 		expect(out.results[1]?.auto_status).toBe("rejected");
 		expect(out.results[1]?.reasons).toContain("POWER_METER");
+	});
+
+	it("AC-02b [POWER_METER]: đồng hồ đo công suất khi chạy/đi bộ không bị loại", () => {
+		const out = evaluate({
+			event: makeEvent(),
+			rules: makeRules(),
+			participant: makeParticipant(),
+			activities: [
+				makeActivity({ id: 213, device_watts: true, avg_watts: 288 }),
+				makeActivity({
+					id: 214,
+					start_at: WED_MORNING_START + 7200,
+					sport_type: "TrailRun",
+					device_watts: true,
+					avg_watts: 260,
+				}),
+			],
+			now: DEFAULT_NOW,
+		});
+
+		for (const result of out.results) {
+			expect(result.reasons).not.toContain("POWER_METER");
+			expect(result.auto_status).toBe("valid");
+		}
 	});
 
 	it("AC-03a [COPIED_ROUTE cứng]: stream_hash khớp tuyệt đối người khác và cách > 5 phút → rejected COPIED_ROUTE", () => {
@@ -660,7 +697,7 @@ describe("Rule engine evaluate() — 6 nhóm ca chống gian lận (rule 13 §3,
 		expect(groupOut.results[0]?.reasons).not.toContain("COPIED_ROUTE");
 	});
 
-	it("AC-04 [SPEED_IMPOSSIBLE]: peak_speed_60s > 8 m/s hoặc max_speed > 12 m/s bị loại cứng SPEED_IMPOSSIBLE", () => {
+	it("AC-04 [SPEED_IMPOSSIBLE]: peak_speed_60s > 8 m/s bị loại cứng; chỉ một điểm max_speed > 12 m/s thì chờ duyệt", () => {
 		const byStreamPeak = makeActivity({
 			id: 207,
 			max_speed: 6.5,
@@ -683,8 +720,19 @@ describe("Rule engine evaluate() — 6 nhóm ca chống gian lận (rule 13 §3,
 
 		expect(out.results[0]?.auto_status).toBe("rejected");
 		expect(out.results[0]?.reasons).toContain("SPEED_IMPOSSIBLE");
-		expect(out.results[1]?.auto_status).toBe("rejected");
-		expect(out.results[1]?.reasons).toContain("SPEED_IMPOSSIBLE");
+		expect(out.results[1]?.auto_status).toBe("review");
+		expect(out.results[1]?.reasons).toContain("MAX_SPEED");
+		expect(out.results[1]?.reasons).not.toContain("SPEED_IMPOSSIBLE");
+
+		// Tắt split_check vẫn không để đỉnh tốc độ vượt ngưỡng cao lọt thành hợp lệ
+		const noSplitCheck = evaluate({
+			event: makeEvent(),
+			rules: makeRules({ split_check: { enabled: false } }),
+			participant: makeParticipant(),
+			activities: [byDetailMaxSpeed],
+			now: DEFAULT_NOW,
+		});
+		expect(noSplitCheck.results[0]?.auto_status).toBe("review");
 	});
 
 	it("AC-05 [AUTO_PAUSE_ABUSE]: moving_time / elapsed_time < 0,6 chỉ cộng 15 điểm rủi ro, KHÔNG bị loại", () => {

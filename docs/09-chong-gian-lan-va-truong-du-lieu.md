@@ -67,7 +67,7 @@ Ngân sách: 100 VĐV × ~1,5 hoạt động/ngày ≈ 150 hoạt động. Detai
 - **Mặc định:** gọi streams cho mọi hoạt động *sắp được tính* (qua luật cứng), vì đây là hàng rào chính.
 - **Khi sát quota** (> 80% dùng): chỉ gọi streams nếu điểm rủi ro từ dữ liệu detail ≥ 15, hoặc VĐV nằm trong top 20 BXH, hoặc hoạt động dài hơn 15 km.
 - Backfill khi mới kết nối: gọi streams chậm dần qua cron; trong lúc chờ, hoạt động mang mã thông tin `PENDING_CHECKS` trong `reasons_json` (không thêm giá trị `auto_status` mới — được tính tạm và có thể bị rút lại, nên hiển thị rõ cho VĐV).
-- **Mặc định `fetch_streams: "off"` trên prod** cho tới khi rà xong điều khoản Strava về lưu chỉ số dẫn xuất (§9). Khi tắt: `SPEED_IMPOSSIBLE` dùng `max_speed` (> 12 m/s) từ detail; `COPIED_ROUTE` chỉ có `polyline_hash` → `review`, không loại (chốt 2026-12-01).
+- **Mặc định `fetch_streams: "off"` trên prod** cho tới khi rà xong điều khoản Strava về lưu chỉ số dẫn xuất (§9). Khi tắt: không có đỉnh 60s nên `SPEED_IMPOSSIBLE` không phát sinh, `max_speed` (> 12 m/s) từ detail chỉ đưa vào `review` (`MAX_SPEED`); `COPIED_ROUTE` chỉ có `polyline_hash` → `review`, không loại (chốt 2026-12-01).
 
 ## 5. Luật cứng (loại ngay)
 
@@ -76,10 +76,12 @@ Ngân sách: 100 VĐV × ~1,5 hoạt động/ngày ≈ 150 hoạt động. Detai
 | `SPORT_NOT_ALLOWED` | `sport_type` ngoài danh sách | Ride/EBikeRide/Handcycle/VirtualRide… không bao giờ hợp lệ trong giải chạy |
 | `MANUAL` | `manual = true` | |
 | `RETYPED` | Sau khi tạo, môn bị đổi từ nhóm đạp xe/xe máy sang Run/Walk (phát hiện qua webhook `updates.type` hoặc so với bản đã lưu) | Rất đặc trưng của việc "lách luật" |
-| `SPEED_IMPOSSIBLE` | `peak_speed_60s` > 8 m/s (28,8 km/h) hoặc `max_speed` > 12 m/s kéo dài | Vượt khả năng người chạy thường; đặt ngưỡng cao hơn nếu CLB có VĐV elite |
+| `SPEED_IMPOSSIBLE` | `peak_speed_60s` > 8 m/s (28,8 km/h) | Chỉ loại khi tốc độ được duy trì; một điểm `max_speed` có thể do GPS nhảy nên chỉ chờ duyệt. Đặt ngưỡng cao hơn nếu CLB có VĐV elite |
 | `GEAR_IS_BIKE` | `gear_id` bắt đầu bằng `b` | Strava gắn xe đạp cho hoạt động này |
 | `COPIED_ROUTE` | `stream_hash` trùng khớp tuyệt đối với hoạt động của **người khác** trong cùng sự kiện, bắt đầu cách nhau > 5 phút | Trùng với người chạy chung nhóm thì khác: chạy chung có sai số GPS, không khớp tuyệt đối. Nếu chỉ trùng `polyline_hash` mà `stream_hash` khác → `review`, không loại |
-| `POWER_METER` | `device_watts = true` | Công suất đo từ cảm biến chỉ có khi đạp xe |
+| `POWER_METER` | `device_watts = true` **và môn không đi bằng chân** | Bỏ qua với Run/TrailRun/VirtualRun/Walk/Hike/Snowshoe: đồng hồ chạy bộ (Garmin, Coros, Apple, Stryd…) cũng đo công suất. Gian lận bằng xe đạp ở môn chạy bị bắt bởi pace, `MAX_SPEED`, `SPEED_IMPOSSIBLE`, `GEAR_IS_BIKE`, `RETYPED` |
+
+Hai ngưỡng tốc độ tức thời đều chỉ đưa vào `review` (`MAX_SPEED`): `split_check.max_speed_kmh` (mặc định 32, chỉnh được trên giao diện) và `anti_cheat.hard.max_speed_ms` (mặc định 12 m/s ≈ 43 km/h, vẫn áp dụng khi tắt `split_check`).
 
 Các luật pace/min km/hạn sync (xem [06](06-rule-engine.md)) vẫn áp dụng như cũ.
 
@@ -99,7 +101,7 @@ Các luật pace/min km/hạn sync (xem [06](06-rule-engine.md)) vẫn áp dụn
 | `SPLIT_TOO_FAST` | Có km nhanh bất thường (giống [06](06-rule-engine.md)) | 15 |
 | `FILE_UPLOAD` | `device_name` rỗng **và** `external_id` kiểu tệp (.gpx/.fit) | 15 |
 | `STRAVA_FLAGGED` | `flagged = true` | 30 |
-| `UNUSUAL_START` | `start_latlng` ngoài bán kính cấu hình quanh khu vực CLB | 5 (chỉ thông tin) |
+| `UNUSUAL_START` | `start_latlng` ngoài bán kính `home_area` (mặc định **không đặt** → không phát sinh; BTC bỏ được trong Cấu hình luật) | 5 (chỉ thông tin) |
 | `SPORT_MISMATCH_HINT` | `trainer = false`, có `average_watts` nhưng `device_watts = false` (công suất ước tính) và pace trên đường bằng quá nhanh | 10 |
 
 Ngưỡng điểm (cấu hình được): `< 25` hợp lệ · `25–49` `review` · `≥ 50` `review` ưu tiên cao trong hàng chờ. **Chỉ luật cứng mới tự loại**; điểm cao chỉ chuyển cho người duyệt.
@@ -206,8 +208,8 @@ Chạy khi chấm lại toàn bộ hoạt động của VĐV:
     "min_warmup_rise_bpm": 15
   },
   "risk_review_threshold": 25,
-  "risk_priority_threshold": 50,
-  "home_area": { "lat": 10.78, "lng": 106.70, "radius_km": 80 }
+  "risk_priority_threshold": 50
+  // "home_area": { "lat": …, "lng": …, "radius_km": … } — tuỳ chọn, mặc định không đặt
 }
 ```
 

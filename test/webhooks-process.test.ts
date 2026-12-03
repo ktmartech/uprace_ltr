@@ -953,4 +953,62 @@ describe("T2.9 — Strava Webhook background processing (src/webhooks/process.ts
 			.first<{ cnt: number }>();
 		expect(sessions?.cnt).toBe(0);
 	});
+
+	it("10) [BR-07] update on a never-stored activity is not LATE_SYNC by its edit time, unless a create webhook proves a late upload", async () => {
+		const { userId, athleteId } = await seedConnectedParticipant();
+		const editedAt = NOW - 30; // nhiều ngày sau giờ chạy
+		const run = async (activityId: number, createdAt: number | null) => {
+			if (createdAt !== null) {
+				const createId = await insertWebhookRow({
+					objectType: "activity",
+					objectId: activityId,
+					aspectType: "create",
+					ownerId: athleteId,
+					eventTime: createdAt,
+				});
+				await env.DB.prepare(
+					"UPDATE webhook_events SET status = 'failed' WHERE id = ?1",
+				)
+					.bind(createId)
+					.run();
+			}
+			const id = await insertWebhookRow({
+				objectType: "activity",
+				objectId: activityId,
+				aspectType: "update",
+				ownerId: athleteId,
+				eventTime: editedAt,
+				updates: { title: "Đổi tên" },
+			});
+			await processWebhookEvent(id, buildTestEnv(), {
+				now: () => NOW,
+				logSink: () => {},
+				stravaFetch: async () =>
+					Response.json({
+						...WATCH_RUN_DETAIL,
+						id: activityId,
+						athlete: { id: athleteId, resource_state: 1 },
+						start_date: new Date((START_AT + 3600) * 1000).toISOString(),
+					}),
+			});
+			return env.DB.prepare(
+				`SELECT a.first_seen_at, r.reasons_json FROM activities a
+				 JOIN activity_results r ON r.activity_id = a.id
+				 WHERE a.id = ?1 AND a.user_id = ?2`,
+			)
+				.bind(activityId, userId)
+				.first<{ first_seen_at: number; reasons_json: string }>();
+		};
+
+		const missedCreate = await run(seq + 910, null);
+		expect(missedCreate?.first_seen_at).toBe(
+			START_AT + 3600 + Math.round(WATCH_RUN_DETAIL.elapsed_time),
+		);
+		expect(missedCreate?.reasons_json).not.toContain("LATE_SYNC");
+
+		const lateUpload = START_AT + 3600 + 100 * 3600;
+		const proven = await run(seq + 911, lateUpload);
+		expect(proven?.first_seen_at).toBe(lateUpload);
+		expect(proven?.reasons_json).toContain("LATE_SYNC");
+	});
 });

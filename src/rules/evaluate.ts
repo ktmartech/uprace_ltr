@@ -4,6 +4,7 @@
  */
 
 import type { Rules, SportRule } from "@shared/rules";
+import { isFootSportType } from "../../shared/sports.ts";
 import {
 	makeDuplicateOfReason,
 	REASON_DEFINITIONS,
@@ -360,17 +361,22 @@ function evaluateSingleActivity(params: {
 			addHard("GEAR_IS_BIKE");
 		}
 
-		if (ac.hard.reject_device_watts && a.device_watts === true) {
+		// Đồng hồ chạy bộ (Garmin, Coros, Apple, Stryd…) cũng đo công suất → chỉ loại với môn không đi bằng chân.
+		if (
+			ac.hard.reject_device_watts &&
+			a.device_watts === true &&
+			!isFootSportType(a.sport_type)
+		) {
 			addHard("POWER_METER");
 		}
 
+		// Chỉ loại khi tốc độ được duy trì (đỉnh 60s từ streams); một điểm tức thời có thể do GPS nhảy.
 		const peak60 = a.metrics?.peak_speed_60s ?? null;
-		const speedImpossibleByStream =
-			peak60 !== null && peak60 > ac.hard.max_peak_speed_60s_ms;
-		const speedImpossibleByDetail =
-			a.max_speed !== null && a.max_speed > ac.hard.max_speed_ms;
-		if (speedImpossibleByStream || speedImpossibleByDetail) {
+		if (peak60 !== null && peak60 > ac.hard.max_peak_speed_60s_ms) {
 			addHard("SPEED_IMPOSSIBLE");
+		}
+		if (a.max_speed !== null && a.max_speed > ac.hard.max_speed_ms) {
+			addDirectReview("MAX_SPEED");
 		}
 
 		// COPIED_ROUTE so với người khác trong cùng sự kiện, bắt đầu cách nhau > copied_route_min_gap_s

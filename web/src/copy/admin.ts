@@ -38,16 +38,15 @@ export const adminCopy = {
 		noTeam: "Cá nhân",
 	},
 	errors: {
-		REASON_REQUIRED:
-			"Lý do bắt buộc tối thiểu 10 ký tự (không tính khoảng trắng đầu/cuối).",
+		REASON_REQUIRED: "Lý do bắt buộc tối thiểu 10 ký tự.",
 		APPEAL_SAME_ADMIN:
-			"Quy tắc 2 quản trị viên (BR-20): Quản trị viên đã ban hành lệnh chặn không được tự xử lý kháng nghị của chính quyết định đó.",
+			"Quy tắc 2 quản trị viên: Quản trị viên đã ban hành lệnh chặn không được tự xử lý kháng nghị của chính quyết định đó.",
 		EVENT_FINALIZED:
-			"Sự kiện đã chốt kết quả cuối cùng (BR-15). Vui lòng mở khoá giải trước khi thay đổi.",
+			"Sự kiện đã chốt kết quả cuối cùng. Vui lòng mở khoá giải trước khi thay đổi.",
 		EVENT_NOT_FINALIZABLE:
 			"Chỉ có thể chốt giải khi sự kiện đã kết thúc thời gian ân hạn (trạng thái chờ chốt giải).",
 		REVIEW_QUEUE_NOT_EMPTY:
-			"Không thể chốt giải khi hàng chờ duyệt vẫn còn hoạt động chưa xử lý.",
+			"Không thể chốt giải khi vẫn còn hoạt động chờ duyệt chưa xử lý.",
 		EVENT_LOCKED:
 			"Sự kiện đang bị khoá tạm thời. Vui lòng mở khoá sự kiện trước khi thực hiện thao tác này.",
 		EVENT_ENDED:
@@ -55,7 +54,7 @@ export const adminCopy = {
 		ALREADY_BLOCKED:
 			"Vận động viên này đã có lệnh chặn đang hiệu lực trong cùng phạm vi.",
 		BOARD_HAS_PARTICIPANTS:
-			"Không thể xoá hoặc đổi hình thức/giới tính của bảng hay đội đã có vận động viên tham gia sau khi giải bắt đầu (BR-36).",
+			"Không thể xoá hoặc đổi hình thức/giới tính của bảng hay đội đã có vận động viên tham gia sau khi giải bắt đầu.",
 		RESYNC_TOO_SOON:
 			"Vừa yêu cầu đồng bộ lại gần đây. Vui lòng đợi ít phút trước khi thực hiện lại.",
 		STRAVA_REAUTH_REQUIRED:
@@ -66,7 +65,7 @@ export const adminCopy = {
 			"Không thể gỡ: vận động viên này có quyết định duyệt tay của BTC và giải đã bắt đầu. Hãy dùng Chặn nếu muốn loại khỏi xếp hạng.",
 		LAST_ADMIN: "Hệ thống phải luôn có ít nhất 2 quản trị viên.",
 		OWNER_PROTECTED:
-			"Không thể thu hồi quyền hoặc chặn chủ hệ thống (cấu hình trong ADMIN_ATHLETE_IDS).",
+			"Không thể thu hồi quyền hoặc chặn tài khoản Chủ hệ thống.",
 		TARGET_BLOCKED:
 			"Người này đang bị chặn. Hãy gỡ chặn trước khi bổ nhiệm làm quản trị viên.",
 		SELF_BLOCK: "Bạn không thể tự chặn chính mình.",
@@ -120,7 +119,7 @@ export const adminCopy = {
 		charCounter: (current: number, minLength: number) =>
 			`${current}/${minLength} ký tự tối thiểu`,
 		errTooShort: (minLength: number) =>
-			`Vui lòng nhập lý do tối thiểu ${minLength} ký tự (không tính khoảng trắng đầu/cuối).`,
+			`Vui lòng nhập lý do tối thiểu ${minLength} ký tự.`,
 		errTooLong: (maxLength: number) =>
 			`Lý do không được vượt quá ${maxLength} ký tự.`,
 		errControlChars: "Lý do không được chứa ký tự điều khiển không hợp lệ.",
@@ -234,7 +233,7 @@ export const adminCopy = {
 			unblockConfirm: "Xác nhận mở khoá",
 			endNowTitle: (name: string) => `Kết thúc sớm sự kiện "${name}"`,
 			endNowConsequences: [
-				"Thao tác một chiều, không thể hoàn tác thời điểm kết thúc về như cũ (BR-23).",
+				"Thao tác một chiều, không thể hoàn tác thời điểm kết thúc về như cũ.",
 				"Thời điểm kết thúc được đặt về ngay hiện tại và chuyển sang giai đoạn ân hạn đồng bộ.",
 				"Nếu muốn tổ chức lại, Ban Tổ Chức cần dùng chức năng Nhân bản sự kiện.",
 			],
@@ -256,7 +255,7 @@ export const adminCopy = {
 		publishingDraftCta: "Đang công bố...",
 		viewPublicCta: "Xem trang công khai",
 		finalizedNotice:
-			"Sự kiện đã chốt kết quả cuối cùng (BR-15): hoạt động mới không làm thay đổi bảng xếp hạng và không thể chỉnh sửa cấu hình khi chưa mở khoá giải.",
+			"Sự kiện đã chốt kết quả cuối cùng: hoạt động mới không làm thay đổi bảng xếp hạng và không thể chỉnh sửa cấu hình khi chưa mở khoá giải.",
 		lockedNotice: (reason: string | null) =>
 			reason
 				? `Sự kiện đang bị khoá: ${reason}`
@@ -290,22 +289,27 @@ export const adminCopy = {
 	opsHeader: {
 		reevaluateCta: "Chấm lại toàn giải",
 		exportCsvCta: "Xuất CSV",
+		exportCsvOptionsAriaLabel: "Tuỳ chọn chế độ xuất CSV",
+		exportActualLabel: "Ô ngày theo Km thực hợp lệ",
+		exportActualHint: "Mặc định · Kèm cột Tổng km thực & Tổng km điểm",
+		exportPointsLabel: "Ô ngày theo Km điểm (hệ số)",
+		exportPointsHint: "Đã nhân hệ số (vd Chủ nhật ×2) · Kèm cột Tổng km",
 		finalizeCta: "Chốt giải",
 		unfinalizeCta: "Mở khoá giải",
 		healthAriaLabel: "Chỉ số sức khoẻ vận hành hệ thống",
-		webhookLabel: "Hàng chờ đồng bộ",
+		webhookLabel: "Đồng bộ tự động",
 		webhookValue: (pending: number, failed: number) =>
-			`${pending} chờ · ${failed} lỗi`,
+			`${pending} đang xử lý · ${failed} lỗi`,
 		webhookOkSub: "Tiếp nhận tự động ổn định",
-		webhookWarnSub: "Có bản ghi lỗi cần theo dõi",
-		quotaLabel: "Hạn mức Strava",
+		webhookWarnSub: "Có hoạt động lỗi cần theo dõi",
+		quotaLabel: "Hạn mức kết nối Strava",
 		quotaValue: (u15: number, l15: number, uDay: number, lDay: number) =>
 			`${u15}/${l15} (15p) · ${uDay}/${lDay} (ngày)`,
-		quotaEmpty: "Chưa phát sinh lượt gọi",
+		quotaEmpty: "Chưa phát sinh lượt kết nối",
 		quotaSub: "Tự động điều tiết an toàn ở ngưỡng 80%",
-		cronLabel: "Tiến trình định kỳ",
+		cronLabel: "Quét đối soát định kỳ",
 		cronOk: "Hoạt động bình thường",
-		cronStale: (count: number) => `Cảnh báo: ${count} tiến trình bị trễ`,
+		cronStale: (count: number) => `Cảnh báo: ${count} lịch quét bị trễ`,
 		cronSub: (reauthCount: number) =>
 			reauthCount > 0
 				? `${reauthCount} VĐV cần kết nối lại Strava`
@@ -319,7 +323,7 @@ export const adminCopy = {
 			reevaluateTitle: (name: string) => `Chấm lại toàn giải "${name}"`,
 			reevaluateConsequences: [
 				"Chạy lại bộ luật chấm điểm cho toàn bộ vận động viên tham gia sự kiện.",
-				"Các quyết định ghi đè thủ công trước đó của Ban Tổ Chức luôn được giữ nguyên (BR-14).",
+				"Các quyết định ghi đè thủ công trước đó của Ban Tổ Chức luôn được giữ nguyên.",
 				"Cập nhật lại bảng xếp hạng và điểm nghi vấn sau khi hoàn tất.",
 			],
 			reevaluatePresets: [
@@ -333,9 +337,9 @@ export const adminCopy = {
 			finalizeAppealsWarning: (appealsCount: number) =>
 				`Lưu ý: Đang còn ${appealsCount} đơn kháng nghị mở chưa xử lý. Vui lòng cân nhắc giải quyết trước khi chốt kết quả cuối cùng.`,
 			finalizeGraceWarning:
-				"Lưu ý: Sự kiện vẫn đang trong thời gian ân hạn đồng bộ. Hệ thống chỉ cho phép chốt khi đã sang trạng thái chờ chốt giải và hàng chờ duyệt trống.",
+				"Lưu ý: Sự kiện vẫn đang trong thời gian ân hạn đồng bộ. Hệ thống chỉ cho phép chốt khi đã sang trạng thái chờ chốt giải và không còn hoạt động chờ duyệt.",
 			finalizeConsequences: [
-				"Đóng băng bảng xếp hạng chính thức; hoạt động đồng bộ muộn sau thời điểm này không làm thay đổi kết quả (BR-15).",
+				"Đóng băng bảng xếp hạng chính thức; hoạt động đồng bộ muộn sau thời điểm này không làm thay đổi kết quả.",
 				"Khoá chỉnh sửa cấu hình luật, bảng thi đấu và danh sách chặn của sự kiện.",
 				"Có thể xuất tệp CSV kết quả chính thức để trao giải.",
 			],
@@ -386,20 +390,20 @@ export const adminCopy = {
 		timezones: [
 			{
 				value: "Asia/Ho_Chi_Minh",
-				label: "Asia/Ho_Chi_Minh (Việt Nam, UTC+7)",
+				label: "Giờ Việt Nam (GMT+7)",
 			},
-			{ value: "Asia/Bangkok", label: "Asia/Bangkok (UTC+7)" },
-			{ value: "Asia/Singapore", label: "Asia/Singapore (UTC+8)" },
-			{ value: "Asia/Tokyo", label: "Asia/Tokyo (UTC+9)" },
-			{ value: "UTC", label: "UTC (Giờ phối hợp quốc tế)" },
+			{ value: "Asia/Bangkok", label: "Thái Lan / Bangkok (GMT+7)" },
+			{ value: "Asia/Singapore", label: "Singapore (GMT+8)" },
+			{ value: "Asia/Tokyo", label: "Nhật Bản / Tokyo (GMT+9)" },
+			{ value: "UTC", label: "Giờ quốc tế (GMT+0)" },
 		],
 		sportsLabel: "Bộ môn hợp lệ (chọn ít nhất 1 bộ môn)",
 		sportChips: [
-			{ value: "Run", label: "Chạy bộ đường bằng (Run)" },
-			{ value: "TrailRun", label: "Chạy địa hình (TrailRun)" },
-			{ value: "VirtualRun", label: "Chạy ảo (VirtualRun)" },
-			{ value: "Walk", label: "Đi bộ (Walk)" },
-			{ value: "Hike", label: "Đi bộ đường dài (Hike)" },
+			{ value: "Run", label: "Chạy bộ đường bằng" },
+			{ value: "TrailRun", label: "Chạy địa hình (Trail)" },
+			{ value: "VirtualRun", label: "Chạy ảo / Máy chạy" },
+			{ value: "Walk", label: "Đi bộ" },
+			{ value: "Hike", label: "Đi bộ đường dài" },
 		],
 		visibilityCardTitle: "Hiển thị & Công bố",
 		publishCreateLabel: "Công bố ngay sau khi tạo",
@@ -408,17 +412,17 @@ export const adminCopy = {
 		publishEditLabel: "Hiển thị công khai cho thành viên",
 		publishEditHelp: "Cho phép thành viên CLB xem và tham gia sự kiện.",
 		publishLockedHelp:
-			"Không thể tắt/bật trạng thái công bố khi sự kiện đã bắt đầu diễn ra, đã kết thúc hoặc đang bị khoá (BR-24).",
+			"Không thể tắt/bật trạng thái công bố khi sự kiện đã bắt đầu diễn ra, đã kết thúc hoặc đang bị khoá.",
 		featuredLabel: "Sự kiện nổi bật",
 		featuredHelp: "Ưu tiên hiển thị ở đầu trang danh sách sự kiện khi công bố.",
 		validation: {
 			nameMin: "Tên sự kiện phải có ít nhất 5 ký tự.",
 			nameMax: "Tên sự kiện không được vượt quá 120 ký tự.",
-			startDateRequired: "Vui lòng chọn ngày bắt đầu hợp lệ (YYYY-MM-DD).",
-			endDateRequired: "Vui lòng chọn ngày kết thúc hợp lệ (YYYY-MM-DD).",
+			startDateRequired: "Vui lòng chọn ngày bắt đầu hợp lệ.",
+			endDateRequired: "Vui lòng chọn ngày kết thúc hợp lệ.",
 			endBeforeStart: "Ngày kết thúc phải cùng ngày hoặc sau ngày bắt đầu.",
-			regDateInvalid: "Ngày mở đăng ký không đúng định dạng YYYY-MM-DD.",
-			teamLockDateInvalid: "Hạn khoá đổi đội không đúng định dạng YYYY-MM-DD.",
+			regDateInvalid: "Ngày mở đăng ký không hợp lệ.",
+			teamLockDateInvalid: "Hạn khoá đổi đội không hợp lệ.",
 			graceHoursInvalid: "Thời gian ân hạn phải là số nguyên từ 0 đến 720 giờ.",
 			timezoneInvalid: "Múi giờ không hợp lệ.",
 			sportsMin: "Vui lòng chọn ít nhất 1 bộ môn hợp lệ.",
@@ -430,9 +434,9 @@ export const adminCopy = {
 			"Mỗi bảng tương ứng một bảng xếp hạng riêng (cá nhân theo giới tính, đồng đội hoặc bảng chung). Vận động viên được tự động xếp bảng theo hồ sơ và đội đã chọn.",
 		addBoardCta: "Thêm bảng thi đấu",
 		removeBoardCta: "Bỏ bảng này",
-		removeBoardMinHint: "Sự kiện cần tối thiểu 1 bảng thi đấu (BR-33).",
+		removeBoardMinHint: "Sự kiện cần tối thiểu 1 bảng thi đấu.",
 		removeBoardLockedHint:
-			"Không thể bỏ bảng đã có vận động viên khi giải đã bắt đầu (BR-36).",
+			"Không thể bỏ bảng đã có vận động viên khi giải đã bắt đầu.",
 		boardCardTitle: (index: number) => `Bảng #${index + 1}`,
 		participantsBadge: (count: number) => `${count} VĐV`,
 		nameLabel: "Tên bảng thi đấu",
@@ -446,8 +450,8 @@ export const adminCopy = {
 		sexFilterLabel: "Lọc giới tính",
 		sexFilters: {
 			all: "Tất cả giới tính",
-			M: "Nam (M)",
-			F: "Nữ (F)",
+			M: "Nam",
+			F: "Nữ",
 		} satisfies Record<BoardSexFilter, string>,
 		goalKmLabel: "Mục tiêu hoàn thành (km)",
 		goalKmTeamPlaceholder: "Bắt buộc > 0 (VD: 800)",
@@ -455,16 +459,16 @@ export const adminCopy = {
 		goalDaysLabel: "Số ngày hợp lệ tối thiểu",
 		goalDaysPlaceholder: "Để trống = theo luật chung",
 		teamBoardHelp:
-			"Bảng đồng đội luôn áp dụng cho tất cả giới tính, bắt buộc đặt mục tiêu km tổng đội (> 0) và yêu cầu tối thiểu 2 đội thi đấu (BR-34).",
+			"Bảng đồng đội luôn áp dụng cho tất cả giới tính, bắt buộc đặt mục tiêu km tổng đội (> 0) và yêu cầu tối thiểu 2 đội thi đấu.",
 		individualBoardHelp:
 			"Để trống mục tiêu km hoặc số ngày nếu muốn dùng ngưỡng hoàn thành mặc định trong tab Cấu hình luật.",
 		teamsHeading: "Danh sách đội thi đấu",
 		teamsDescription:
-			"Bắt buộc tối thiểu 2 đội không trùng tên khi có bảng thi đấu đồng đội. Vận động viên chọn đội trước hạn khoá đội (BR-01).",
+			"Bắt buộc tối thiểu 2 đội không trùng tên khi có bảng thi đấu đồng đội. Vận động viên chọn đội trước hạn khoá đội.",
 		addTeamCta: "Thêm đội",
 		removeTeamCta: "Bỏ đội",
 		removeTeamLockedHint:
-			"Không thể bỏ đội đã có thành viên sau khi sự kiện bắt đầu (BR-36).",
+			"Không thể bỏ đội đã có thành viên sau khi sự kiện bắt đầu.",
 		teamNameLabel: (index: number) => `Tên đội #${index + 1}`,
 		teamNamePlaceholder: "VD: Đội Tia Chớp",
 		captainIdLabel: (index: number) => `Mã người dùng đội trưởng #${index + 1}`,
@@ -474,23 +478,23 @@ export const adminCopy = {
 				? `${memberCount} thành viên · Đội trưởng: ${captainName}`
 				: `${memberCount} thành viên`,
 		validation: {
-			minOneBoard: "Sự kiện phải có ít nhất 1 bảng thi đấu (BR-33).",
+			minOneBoard: "Sự kiện phải có ít nhất 1 bảng thi đấu.",
 			boardNameMin: (idx: number) =>
 				`Bảng #${idx + 1}: Tên bảng phải từ 3 đến 80 ký tự.`,
 			boardNameDuplicate: (idx: number) =>
-				`Bảng #${idx + 1}: Tên bảng không được trùng lặp trong cùng sự kiện (BR-33).`,
+				`Bảng #${idx + 1}: Tên bảng không được trùng lặp trong cùng sự kiện.`,
 			teamBoardGoalKm: (idx: number) =>
-				`Bảng #${idx + 1}: Bảng đồng đội bắt buộc có mục tiêu km lớn hơn 0 (BR-34).`,
+				`Bảng #${idx + 1}: Bảng đồng đội bắt buộc có mục tiêu km lớn hơn 0.`,
 			goalKmInvalid: (idx: number) =>
 				`Bảng #${idx + 1}: Mục tiêu km phải là số không âm hợp lệ.`,
 			goalDaysInvalid: (idx: number) =>
 				`Bảng #${idx + 1}: Số ngày mục tiêu phải là số nguyên không âm.`,
 			minTwoTeams:
-				"Sự kiện có bảng đồng đội bắt buộc phải khai báo ít nhất 2 đội thi đấu (BR-34).",
+				"Sự kiện có bảng đồng đội bắt buộc phải khai báo ít nhất 2 đội thi đấu.",
 			teamNameRequired: (idx: number) =>
 				`Đội #${idx + 1}: Vui lòng nhập tên đội (1–80 ký tự).`,
 			teamNameDuplicate: (idx: number) =>
-				`Đội #${idx + 1}: Tên đội bị trùng lặp trong cùng sự kiện (BR-34).`,
+				`Đội #${idx + 1}: Tên đội bị trùng lặp trong cùng sự kiện.`,
 			captainIdInvalid: (idx: number) =>
 				`Đội #${idx + 1}: Mã người dùng đội trưởng phải là số nguyên dương.`,
 		},
@@ -498,9 +502,9 @@ export const adminCopy = {
 	rulesTab: {
 		resetDefaultCta: "Khôi phục mặc định UpRace",
 		resetDefaultDoneToast: "Đã khôi phục bộ luật mặc định chuẩn UpRace.",
-		toggleJsonShow: "Hiện xem trước JSON",
-		toggleJsonHide: "Thu gọn JSON",
-		jsonPreviewTitle: "Xem trước cấu hình JSON trực tiếp",
+		toggleJsonShow: "Hiện dữ liệu cấu hình chi tiết",
+		toggleJsonHide: "Thu gọn cấu hình chi tiết",
+		jsonPreviewTitle: "Chi tiết cấu hình thể lệ",
 		jsonPreviewSubtitle:
 			"Tự động đồng bộ theo biểu mẫu và kiểm tra tính hợp lệ trước khi lưu.",
 		sec1Title: "1. Ngưỡng cự ly, tốc độ (Pace) & Nguồn ghi nhận",
@@ -547,7 +551,13 @@ export const adminCopy = {
 		sec3Title: "3. Chống gian lận & Điểm nghi vấn vận động viên",
 		sec3Desc:
 			"Máy chỉ gắn cờ gợi ý và tạm giữ bài bất thường để Ban Tổ Chức quyết định, tuyệt đối không tự động chặn tài khoản.",
-		maxSpeedKmhLabel: "Tốc độ tối đa cho phép (km/h)",
+		maxSpeedKmhLabel: "Tốc độ tức thời đưa vào chờ duyệt (km/h)",
+		maxSpeedKmhHint:
+			"Vượt mức này, bài chờ BTC duyệt. Hệ thống không loại thẳng chỉ vì một điểm tốc độ.",
+		homeAreaLabel: "Vùng xuất phát của CLB",
+		homeAreaHint: (radiusKm: number) =>
+			`Bài xuất phát cách tâm vùng quá ${radiusKm} km bị cộng điểm nghi vấn.`,
+		homeAreaRemove: "Bỏ vùng xuất phát",
 		hrCheckModeLabel: "Chính sách kiểm tra nhịp tim",
 		hrCheckModeOptions: {
 			off: "Tắt bắt buộc (chỉ dùng làm tín hiệu tham khảo)",
@@ -559,7 +569,7 @@ export const adminCopy = {
 		suspectAtLabel: "Ngưỡng điểm vào diện Nghi vấn cao",
 		holdNewLabel: "Tạm giữ hoạt động mới khi vào diện Nghi vấn cao",
 		holdNewHelp:
-			"Khi bật, bài chạy mới của vận động viên nghi vấn cao sẽ vào hàng chờ duyệt thay vì cộng điểm ngay.",
+			"Khi bật, bài chạy mới của vận động viên nghi vấn cao sẽ chuyển sang chờ duyệt thay vì cộng điểm ngay.",
 		sec4Title: "4. Quyền hiển thị Nhật ký & Bảng xếp hạng",
 		sec4Desc:
 			"Kiểm soát phạm vi chia sẻ dữ liệu tổng hợp theo quy định bảo mật của CLB.",
@@ -572,8 +582,7 @@ export const adminCopy = {
 		leaderboardVisibilityLabel: "Phạm vi xem bảng xếp hạng",
 		leaderboardOptions: {
 			members: "Toàn bộ thành viên CLB đã đăng nhập và đồng ý điều khoản",
-			self_only:
-				"Cá nhân hoá (self_only) — Mỗi VĐV chỉ thấy hạng & số liệu của chính mình",
+			self_only: "Cá nhân hoá — Mỗi VĐV chỉ thấy hạng & số liệu của chính mình",
 		} satisfies Record<LeaderboardVisibility, string>,
 		validation: {
 			paceFormat: "Định dạng Pace không hợp lệ (nhập dạng mm:ss, ví dụ 03:30).",
@@ -589,10 +598,10 @@ export const adminCopy = {
 		},
 	},
 	reviewTab: {
-		heading: "Hàng chờ duyệt hoạt động",
+		heading: "Danh sách hoạt động chờ duyệt",
 		description:
-			"Danh sách các hoạt động có tín hiệu bất thường chờ Ban Tổ Chức đối soát thủ công (BR-14).",
-		emptyHeading: "Hàng chờ duyệt đang trống",
+			"Danh sách các hoạt động có dấu hiệu bất thường chờ Ban Tổ Chức đối soát thủ công.",
+		emptyHeading: "Không còn hoạt động chờ duyệt",
 		emptyDescription:
 			"Tất cả hoạt động cần kiểm tra trong sự kiện này đã được xử lý.",
 		columns: {
@@ -611,12 +620,12 @@ export const adminCopy = {
 			rejectTitle: (id: number) => `Từ chối hoạt động #${id}`,
 			approveConsequences: [
 				"Hoạt động được tính vào bảng xếp hạng cá nhân và tổng quãng đường đội.",
-				"Quyết định này ghi đè kết quả tự động và được giữ nguyên khi chấm lại giải (BR-14).",
+				"Quyết định này ghi đè kết quả tự động và được giữ nguyên khi chấm lại giải.",
 				"Vận động viên nhìn thấy lý do phê duyệt trong chi tiết hoạt động của mình.",
 			],
 			rejectConsequences: [
 				"Hoạt động bị loại khỏi bảng xếp hạng, quãng đường quy đổi về 0 km.",
-				"Quyết định này ghi đè kết quả tự động và được giữ nguyên khi chấm lại giải (BR-14).",
+				"Quyết định này ghi đè kết quả tự động và được giữ nguyên khi chấm lại giải.",
 				"Vận động viên nhìn thấy lý do từ chối trong nhật ký cá nhân.",
 			],
 			approvePresets: [
@@ -698,8 +707,8 @@ export const adminCopy = {
 		description:
 			"Chi tiết điểm nghi vấn, lịch sử thay đổi thuộc tính hoạt động và dòng thời gian từng bài tập.",
 		resyncCta: "Đồng bộ lại VĐV",
-		resyncingCta: "Đang xếp hàng đồng bộ...",
-		resyncSuccessToast: "Đã đưa yêu cầu đồng bộ lại hoạt động vào hàng chờ.",
+		resyncingCta: "Đang đồng bộ...",
+		resyncSuccessToast: "Đang đồng bộ lại hoạt động từ Strava.",
 		blockCta: "Chặn VĐV",
 		deleteUserCta: "Xoá tài khoản",
 		deletedBadge: "Đã xoá / ngắt kết nối",
@@ -776,9 +785,9 @@ export const adminCopy = {
 		successToast: (name: string) => `Đã chặn vận động viên "${name}".`,
 	},
 	blocksAppealsTab: {
-		appealsHeading: "Hàng chờ đơn kháng nghị",
+		appealsHeading: "Danh sách đơn kháng nghị",
 		appealsSubtitle:
-			"Quy tắc độc lập (BR-20): Quản trị viên ban hành lệnh chặn không được tự duyệt kháng nghị của chính lệnh chặn đó.",
+			"Quy tắc độc lập: Quản trị viên ban hành lệnh chặn không được tự duyệt kháng nghị của chính lệnh chặn đó.",
 		appealStatusFilterLabel: "Trạng thái đơn kháng nghị",
 		appealStatusOptions: {
 			open: "Đang chờ xử lý",
@@ -797,7 +806,7 @@ export const adminCopy = {
 		appealInternalNotePrefix: "Ghi chú chặn nội bộ:",
 		appealResolutionPrefix: "Kết luận xử lý:",
 		sameAdminDisabledHint:
-			"Quy tắc 2 quản trị viên (BR-20): Bạn là người đã tạo lệnh chặn này nên cần một quản trị viên khác xem xét và chấp nhận kháng nghị.",
+			"Quy tắc 2 quản trị viên: Bạn là người đã tạo lệnh chặn này nên cần một quản trị viên khác xem xét và chấp nhận kháng nghị.",
 		acceptAppealCta: "Chấp nhận & Gỡ chặn",
 		rejectAppealCta: "Giữ nguyên chặn",
 		blocksHeading: "Danh sách lệnh chặn vận động viên",
@@ -828,7 +837,7 @@ export const adminCopy = {
 			acceptAppealConsequences: [
 				"Đóng đơn kháng nghị với kết quả Chấp nhận và gỡ hiệu lực chặn ngay lập tức.",
 				"Hệ thống tự động chấm lại hoạt động để khôi phục thứ hạng cá nhân và điểm đồng đội.",
-				"Yêu cầu quản trị viên xử lý khác với quản trị viên đã chặn ban đầu (BR-20).",
+				"Yêu cầu quản trị viên xử lý khác với quản trị viên đã chặn ban đầu.",
 			],
 			acceptAppealPresets: [
 				"Giải trình và dữ liệu thiết bị bổ sung của vận động viên hợp lệ, chấp nhận gỡ chặn.",
@@ -864,9 +873,9 @@ export const adminCopy = {
 				`Đã gỡ chặn và chấm lại điểm cho "${name}".`,
 			deleteUserTitle: (name: string) => `Xoá & ẩn danh tài khoản "${name}"`,
 			deleteUserConsequences: [
-				"Xoá cứng ngay lập tức khoá kết nối Strava (đồng thời gửi yêu cầu huỷ uỷ quyền tới Strava), mọi phiên đăng nhập, tiến trình đồng bộ và toàn bộ hoạt động chạy bộ.",
+				"Xoá ngay lập tức liên kết Strava (đồng thời gửi yêu cầu huỷ uỷ quyền tới Strava), mọi phiên đăng nhập và toàn bộ hoạt động chạy bộ.",
 				"Xoá tên thật, ảnh đại diện, giới tính; chấm về 0 km và ẩn khỏi các giải chưa chốt; giải đã chốt chỉ giữ tên ẩn danh “VĐV đã rời”.",
-				"Giữ hồ sơ chặn/kháng nghị (nếu có) và mã băm một chiều để ngăn tạo lại tài khoản lách kỷ luật; ghi vào sổ cái bất biến.",
+				"Giữ hồ sơ chặn/kháng nghị (nếu có) và mã định danh ẩn danh bảo mật để ngăn tạo lại tài khoản lách kỷ luật; lưu vết trong nhật ký quyết định.",
 			],
 			deleteUserPresets: [
 				"Xoá tài khoản và dữ liệu Strava theo yêu cầu trực tiếp từ vận động viên.",
@@ -880,11 +889,11 @@ export const adminCopy = {
 	auditTab: {
 		heading: "Nhật ký quyết định",
 		description:
-			"Sổ cái bất biến ghi nhận toàn bộ thao tác phê duyệt và vận hành trên sự kiện (chỉ thêm mới, không bao giờ sửa hoặc xoá).",
+			"Lưu trữ toàn bộ lịch sử phê duyệt và vận hành trên sự kiện (chỉ ghi thêm mới, không ai có thể sửa hoặc xoá).",
 		actionFilterLabel: "Lọc theo hành động",
 		actionFilterAll: "Tất cả hành động",
 		targetFilterLabel: "Lọc theo mã đối tượng",
-		targetFilterPlaceholder: "VD: 42 hoặc activity:42",
+		targetFilterPlaceholder: "Nhập mã hoạt động hoặc mã thành viên (vd: 42)...",
 		clearFiltersCta: "Đặt lại bộ lọc",
 		emptyHeading: "Chưa có bản ghi nhật ký nào",
 		emptyDescription:
@@ -953,7 +962,7 @@ export const adminCopy = {
 			running: "Đang diễn ra",
 			grace: "Ân hạn đồng bộ",
 			exported: "Đã xuất tệp",
-			queued: "Đã xếp hàng đồng bộ",
+			queued: "Đang đồng bộ",
 			removed: "Đã rút khỏi giải",
 			deleted: "Đã xoá & ẩn danh",
 			matched: "Khớp hoàn toàn",
@@ -1028,9 +1037,9 @@ export const adminCopy = {
 			manualTag: "Nhập tay",
 			trainerTag: "Trong nhà",
 			resyncSuggestionCta: "Đồng bộ lại VĐV",
-			resyncingCta: "Đang xếp hàng...",
+			resyncingCta: "Đang đồng bộ...",
 			resyncSuccessToast: (name: string) =>
-				`Đã xếp hàng đồng bộ lại hoạt động cho ${name}.`,
+				`Đang đồng bộ lại hoạt động cho ${name}.`,
 		},
 	},
 } as const;

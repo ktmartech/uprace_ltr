@@ -165,7 +165,7 @@ describe("T4.7 — computeSuspicion() hàm thuần & hold_new trong evaluate() (
 			id: 204,
 			start_at: WED_MORNING_START + 14_000,
 			previous_sport_types: ["Ride"],
-			max_speed: 15, // > 12 m/s -> SPEED_IMPOSSIBLE
+			metrics: { peak_speed_60s: 9 }, // > 8 m/s -> SPEED_IMPOSSIBLE
 			flagged: true, // +30 risk
 		});
 		const evalMax = evaluate({
@@ -382,23 +382,23 @@ describe("T4.7 — computeSuspicion() hàm thuần & hold_new trong evaluate() (
 		const oldReview = makeActivity({
 			id: 510,
 			start_at: t0 - 9 * DAY_S,
-			max_speed: 8, // 28.8 km/h > 25 km/h -> MAX_SPEED (directReview, 0 soft points)
+			max_speed: 9.5, // 34.2 km/h > 32 km/h -> MAX_SPEED (directReview, 0 soft points)
 		});
 		const rev1 = makeActivity({
 			id: 511,
 			start_at: t0 - 5 * DAY_S,
-			max_speed: 8,
+			max_speed: 9.5,
 		});
 		const rev2 = makeActivity({
 			id: 512,
 			start_at: t0 - 3 * DAY_S,
-			max_speed: 8,
+			max_speed: 9.5,
 			stream_hash: "self_dup_hash",
 		});
 		const rev3 = makeActivity({
 			id: 513,
 			start_at: t0 - 1 * DAY_S,
-			max_speed: 8,
+			max_speed: 9.5,
 		});
 		const selfDup2 = makeActivity({
 			id: 514,
@@ -584,7 +584,7 @@ describe("T4.7 — computeSuspicion() hàm thuần & hold_new trong evaluate() (
 			start_at: WED_MORNING_START + DAY_S,
 			first_seen_at: flaggedAt,
 			previous_sport_types: ["Ride"], // RETYPED +40
-			max_speed: 14, // SPEED_IMPOSSIBLE +30 => tổng 70 >= 60 tại flaggedAt
+			metrics: { peak_speed_60s: 9 }, // SPEED_IMPOSSIBLE +30 => tổng 70 >= 60 tại flaggedAt
 		});
 		const outAutoInferred = evaluate({
 			event: makeEvent(),

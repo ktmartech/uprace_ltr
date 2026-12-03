@@ -106,7 +106,7 @@ export function makeParticipant(
 
 /**
  * Mặc định tạo hoạt động chạy bộ ngoài trời hợp lệ 5 km trong 30 phút (pace 6:00/km) bằng đồng hồ Garmin,
- * xuất phát tại TP.HCM (trong bán kính `home_area` mặc định 80 km để `risk_score = 0`).
+ * xuất phát tại TP.HCM (`home_area` mặc định để trống nên `risk_score = 0`).
  */
 export function makeActivity(
 	overrides: Partial<RuleActivityInput> = {},
