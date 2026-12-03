@@ -194,9 +194,17 @@ export const appCsrf: MiddlewareHandler<AppEnvConfig> = async (c, next) => {
 	}
 };
 
-export const appEtag: MiddlewareHandler<AppEnvConfig> = etag({
+const honoEtag = etag({
 	retainedHeaders: [...RETAINED_304_HEADERS, "x-request-id"],
 });
+
+export const appEtag: MiddlewareHandler<AppEnvConfig> = async (c, next) => {
+	if (c.req.path === "/api/ops" || c.req.path.startsWith("/api/ops/")) {
+		await next();
+		return;
+	}
+	await honoEtag(c, next);
+};
 
 function mapHttpExceptionStatus(status: number): {
 	code: ErrorCode;

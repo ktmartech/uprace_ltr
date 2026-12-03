@@ -13,7 +13,8 @@ INSERT INTO users (
   sex,
   role,
   status,
-  consent_at
+  consent_at,
+  consent_version
 ) VALUES (
   900001,
   'Admin',
@@ -23,12 +24,15 @@ INSERT INTO users (
   'M',
   'admin',
   'active',
-  unixepoch()
+  unixepoch(),
+  3
 )
 ON CONFLICT(strava_athlete_id) DO UPDATE SET
   display_name = excluded.display_name,
   role = 'admin',
   status = 'active',
+  consent_at = COALESCE(users.consent_at, excluded.consent_at),
+  consent_version = 3,
   updated_at = unixepoch();
 
 -- 2. Sự kiện mẫu đang chạy (cấu hình luật chuẩn theo docs/06 §2)

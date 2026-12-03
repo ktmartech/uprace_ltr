@@ -19,6 +19,7 @@ const indexHtmlPath = resolve(publicDir, "index.html");
 export const TEST_SESSION_SECRET = "test-session-secret-playwright-e2e";
 export const TEST_STRAVA_SUBSCRIPTION_ID = 999_001;
 export const TEST_WEBHOOK_PATH_SECRET = "e2e_webhook_secret_token_12345";
+export const TEST_OPS_TOKEN = "test-ops-secret-token-playwright-e2e";
 
 const RETRYABLE_RM_CODES = new Set(["EBUSY", "EPERM", "EACCES", "ENOTEMPTY"]);
 
@@ -273,6 +274,8 @@ function spawnWranglerDev(
 			`STRAVA_WEBHOOK_PATH_SECRET:${TEST_WEBHOOK_PATH_SECRET}`,
 			"--var",
 			`SESSION_SECRET:${TEST_SESSION_SECRET}`,
+			"--var",
+			`OPS_TOKEN:${TEST_OPS_TOKEN}`,
 			"--var",
 			"TOKEN_ENC_KEY:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 			"--var",

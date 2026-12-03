@@ -23,6 +23,7 @@ interface EnvSnapshot {
 	readonly ADMIN_ATHLETE_IDS: unknown;
 	readonly STRAVA_SUBSCRIPTION_ID: unknown;
 	readonly STRAVA_WEBHOOK_PATH_SECRET: unknown;
+	readonly OPS_TOKEN: unknown;
 	readonly DB: unknown;
 	readonly config: EnvConfig;
 }
@@ -46,6 +47,7 @@ function isSameEnvSnapshot(
 		snapshot.ADMIN_ATHLETE_IDS === raw.ADMIN_ATHLETE_IDS &&
 		snapshot.STRAVA_SUBSCRIPTION_ID === raw.STRAVA_SUBSCRIPTION_ID &&
 		snapshot.STRAVA_WEBHOOK_PATH_SECRET === raw.STRAVA_WEBHOOK_PATH_SECRET &&
+		snapshot.OPS_TOKEN === raw.OPS_TOKEN &&
 		snapshot.DB === raw.DB
 	);
 }
@@ -119,6 +121,7 @@ export function validateEnvOnce(rawEnv: unknown): EnvValidationResult {
 		ADMIN_ATHLETE_IDS: record.ADMIN_ATHLETE_IDS,
 		STRAVA_SUBSCRIPTION_ID: record.STRAVA_SUBSCRIPTION_ID,
 		STRAVA_WEBHOOK_PATH_SECRET: record.STRAVA_WEBHOOK_PATH_SECRET,
+		OPS_TOKEN: record.OPS_TOKEN,
 		DB: record.DB,
 		config: parsed.data,
 	};

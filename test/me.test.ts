@@ -216,10 +216,18 @@ describe("shared/me schemas", () => {
 		expect(patchMeSchema.safeParse({ sex: "M" }).success).toBe(true);
 	});
 
-	it("is exported from the shared barrel and has consent copy", () => {
+	it("is exported from the shared barrel and has v3 consent copy with zero internal code/table leaks [BR-25]", () => {
 		expect(sharedBarrel.meResponseSchema).toBe(meResponseSchema);
+		expect(CONSENT_VERSION).toBe(3);
 		expect(CONSENT_COPY_VI.visible.length).toBeGreaterThan(0);
 		expect(CONSENT_COPY_VI.neverVisible.join(" ")).toContain("Bản đồ");
+		expect(CONSENT_COPY_VI.note).toContain("nhật ký kiểm tra bất biến");
+		expect(CONSENT_COPY_VI.note).toContain("14 ngày");
+		expect(CONSENT_COPY_VI.note).toContain("30 ngày");
+		expect(CONSENT_COPY_VI.note).toContain("VĐV đã rời");
+		expect(JSON.stringify(CONSENT_COPY_VI)).not.toMatch(
+			/view_private_activity|audit_logs|Cloudflare|\bD1\b|BR-\d+/i,
+		);
 	});
 });
 
@@ -423,6 +431,54 @@ describe("POST /api/me/consent", () => {
 			.bind(userId)
 			.first<{ consent_version: number }>();
 		expect(row?.consent_version).toBe(CONSENT_VERSION);
+	});
+
+	it("[BR-25] re-prompts a user on consent_version = 2 (consent_at: null on GET /api/me and 403 CONSENT_REQUIRED on protected routes) until POST /api/me/consent upgrades users.consent_version = 3 [docs/21 T5.4]", async () => {
+		const nowSec = 1_796_200_000;
+		const app = buildApp({ now: () => nowSec });
+		const { id: userId } = await seedUser({
+			consentAt: 1_790_000_000,
+			consentVersion: 2,
+		});
+		await seedEvent({ nowSec });
+		const cookie = await signIn(app, userId);
+
+		// 1. GET /api/me returns consent_at: null when user is still on v2
+		const meBefore = meResponseSchema.parse(
+			await (await call(app, "GET", "/api/me", { cookie })).json(),
+		);
+		expect(meBefore.consent_at).toBeNull();
+
+		// 2. Protected routes enforce CONSENT_VERSION = 3 and return 403 CONSENT_REQUIRED
+		await expectError(
+			await call(app, "GET", "/api/events", { cookie }),
+			403,
+			"CONSENT_REQUIRED",
+		);
+		await expectError(
+			await call(app, "POST", "/api/me/resync", { cookie }),
+			403,
+			"CONSENT_REQUIRED",
+		);
+
+		// 3. POST /api/me/consent upgrades users.consent_version = 3 and unlocks protected routes
+		const consentRes = await call(app, "POST", "/api/me/consent", { cookie });
+		expect(consentRes.status).toBe(200);
+		const meAfter = meResponseSchema.parse(await consentRes.json());
+		expect(meAfter.consent_at).toBe(nowSec);
+
+		const dbUser = await env.DB.prepare(
+			"SELECT consent_at, consent_version FROM users WHERE id = ?1",
+		)
+			.bind(userId)
+			.first<{ consent_at: number; consent_version: number }>();
+		expect(dbUser).toEqual({
+			consent_at: nowSec,
+			consent_version: 3,
+		});
+
+		const eventsRes = await call(app, "GET", "/api/events", { cookie });
+		expect(eventsRes.status).toBe(200);
 	});
 
 	it("requires authentication", async () => {

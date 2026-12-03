@@ -1,7 +1,7 @@
 import type { MeResponse, MyBlockItem } from "@shared/me";
 import { Ban, CircleAlert, CircleCheck, LogOut, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { Navigate, useNavigate } from "react-router";
+import { Link, Navigate, useNavigate } from "react-router";
 import { useConsentDialog } from "@/components/ConsentContext";
 import { AppealDialog } from "@/components/events/AppealDialog";
 import { formatBlockExpiry } from "@/components/events/BlockedBanner";
@@ -93,6 +93,13 @@ function ActiveBlockCard({
 						) : (
 							<span>{meEventCopy.meBlocks.permanentNote}</span>
 						)}
+						{" · "}
+						<Link
+							to="/help"
+							className="font-semibold text-danger-text underline underline-offset-4 hover:opacity-80"
+						>
+							{meEventCopy.blocked.helpLink}
+						</Link>
 					</p>
 				</div>
 			</div>
@@ -195,9 +202,19 @@ function Profile({ me }: { me: MeResponse }) {
 					{me.sex ? copy.me.sex[me.sex] : copy.me.sex.unknown}
 				</Row>
 				<Row label={copy.me.scopeLabel}>
-					<StatusText ok={me.scope_ok}>
-						{me.scope_ok ? copy.me.scopeOk : copy.me.scopeMissing}
-					</StatusText>
+					<div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+						<StatusText ok={me.scope_ok}>
+							{me.scope_ok ? copy.me.scopeOk : copy.me.scopeMissing}
+						</StatusText>
+						{!me.scope_ok && (
+							<Link
+								to="/help"
+								className="text-xs font-semibold text-brand-text underline underline-offset-4 hover:opacity-80"
+							>
+								{copy.me.scopeHelpLink}
+							</Link>
+						)}
+					</div>
 				</Row>
 				<Row label={copy.me.consentLabel}>
 					<StatusText ok={me.consent_at !== null}>

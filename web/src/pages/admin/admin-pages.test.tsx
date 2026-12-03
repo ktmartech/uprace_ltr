@@ -4,6 +4,8 @@ import type {
 	AdminEventDetail,
 	AdminEventListItem,
 	AdminEventsListResponse,
+	AdminReconciliationResponse,
+	AdminStravaCheckResponse,
 	ReviewQueueResponse,
 	SuspectsListResponse,
 } from "@shared/admin";
@@ -292,8 +294,8 @@ describe("AdminRouteGuard (bundle gate & RBAC)", () => {
 
 		await waitFor(() => {
 			expect(router.state.location.pathname).toBe("/");
+			expect(screen.getByTestId("home-route")).toBeInTheDocument();
 		});
-		expect(screen.getByTestId("home-route")).toBeInTheDocument();
 		const adminCalls = api.calls.filter((c) => c.path.startsWith("/api/admin"));
 		expect(adminCalls).toHaveLength(0);
 	});
@@ -901,5 +903,275 @@ describe("AdminEventPage (chuyển tab khi lỗi kiểm tra & BR-20 kháng ngh�
 		expect(
 			await screen.findByText("Trùng mã tuyến đường với tài khoản khác."),
 		).toBeInTheDocument();
+	});
+
+	it("[BR-11][BR-30] T5.1 ReconciliationTab renders reason breakdown chips, highlights unexplained rows with warn status, opens RiskDrawer, and runs Strava direct check", async () => {
+		const user = userEvent.setup();
+		api.me = adminUser;
+		const stravaCheckCalls: number[] = [];
+
+		const reconciliationData: AdminReconciliationResponse = {
+			event_id: 10,
+			summary: {
+				participants_count: 2,
+				discrepancy_count: 2,
+				unexplained_count: 1,
+				total_strava_km: 56.7,
+				total_valid_km: 30,
+				total_points_km: 34,
+			},
+			items: [
+				{
+					user_id: 31,
+					display_name: "Trần Thanh Tùng",
+					user_status: "active",
+					team_id: 1,
+					team_name: "Đội Bình Minh",
+					blocked: false,
+					strava_km: 17.5,
+					valid_km: 10,
+					points_km: 10,
+					delta_km: 7.5,
+					unexplained_km: 7.5,
+					unexplained: true,
+					counts: {
+						total: 2,
+						valid: 1,
+						review: 0,
+						rejected: 0,
+						duplicate: 0,
+						unevaluated: 1,
+					},
+					breakdown: [],
+				},
+				{
+					user_id: 32,
+					display_name: "Lê Thu Thảo",
+					user_status: "active",
+					team_id: 2,
+					team_name: "Đội Tia Chớp",
+					blocked: false,
+					strava_km: 39.2,
+					valid_km: 20,
+					points_km: 24,
+					delta_km: 19.2,
+					unexplained_km: 0,
+					unexplained: false,
+					counts: {
+						total: 5,
+						valid: 2,
+						review: 0,
+						rejected: 2,
+						duplicate: 1,
+						unevaluated: 0,
+					},
+					breakdown: [
+						{ code: "LATE_SYNC", km: 8.2, count: 1 },
+						{ code: "DUPLICATE_OF", km: 6, count: 1 },
+						{ code: "MANUAL", km: 5, count: 1 },
+					],
+				},
+			],
+		};
+
+		server.use(
+			http.get("*/api/admin/events/:id", () =>
+				HttpResponse.json(makeAdminEventDetail({ id: 10 })),
+			),
+			http.get("*/api/admin/events/:id/reconciliation", () =>
+				HttpResponse.json(reconciliationData),
+			),
+			http.post(
+				"*/api/admin/events/:id/reconciliation/:userId/strava-check",
+				({ params }) => {
+					const uid = Number(params.userId);
+					stravaCheckCalls.push(uid);
+					const body: AdminStravaCheckResponse =
+						uid === 31
+							? {
+									event_id: 10,
+									user_id: 31,
+									checked_count: 4,
+									pages_checked: 1,
+									stopped_by_quota: false,
+									missing_activities: [
+										{
+											id: 123456789,
+											sport_type: "Run",
+											start_at: 1_795_500_000,
+											distance_km: 7.5,
+											moving_time_s: 2250,
+											manual: false,
+											trainer: false,
+										},
+									],
+								}
+							: {
+									event_id: 10,
+									user_id: 32,
+									checked_count: 0,
+									pages_checked: 0,
+									stopped_by_quota: true,
+									missing_activities: [],
+								};
+					return HttpResponse.json(body);
+				},
+			),
+			http.get("*/api/admin/users/:id/risk", ({ params }) =>
+				HttpResponse.json({
+					user: {
+						id: Number(params.id),
+						display_name: "Trần Thanh Tùng",
+						avatar_url: null,
+						team_id: 1,
+						team_name: "Đội Bình Minh",
+						points_km: 10,
+						total_km: 10,
+						is_blocked: false,
+					},
+					suspicion: {
+						score: 0,
+						level: "ok",
+						reasons: [],
+						review_status: "open",
+						cleared_patterns: {},
+						admin_note: null,
+						first_flagged_at: null,
+						reviewed_at: null,
+					},
+					activities: [],
+					changes: [],
+				}),
+			),
+		);
+
+		renderAdminApp("/admin/events/10?tab=reconciliation");
+
+		expect(
+			await screen.findByRole("heading", {
+				name: adminCopy.reconciliationTab.heading,
+			}),
+		).toBeInTheDocument();
+
+		// Liên kết xuất CSV đối soát
+		expect(
+			screen.getByRole("link", {
+				name: adminCopy.reconciliationTab.exportCsvCta,
+			}),
+		).toHaveAttribute("href", "/api/admin/events/10/reconciliation.csv");
+
+		// Cờ chưa giải thích tô màu cảnh báo (StatusPill warn) + các chip phân rã lý do
+		expect(
+			screen.getByText(adminCopy.reconciliationTab.unexplainedBadge("7.5")),
+		).toBeInTheDocument();
+		expect(screen.getByText("LATE_SYNC: 8.2 km")).toBeInTheDocument();
+		expect(screen.getByText("DUPLICATE_OF: 6.0 km")).toBeInTheDocument();
+		expect(screen.getByText("MANUAL: 5.0 km")).toBeInTheDocument();
+
+		// Gọi Đối chiếu Strava cho VĐV 31 -> hiện hoạt động thiếu + nút gợi ý Đồng bộ lại VĐV
+		await user.click(
+			screen.getByRole("button", { name: "Đối chiếu Strava Trần Thanh Tùng" }),
+		);
+		expect(
+			await screen.findByText(/Phát hiện 1\/4 hoạt động có trên Strava/i),
+		).toBeInTheDocument();
+		expect(screen.getByText(/#123456789 · Run · 7\.5 km/)).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", {
+				name: adminCopy.reconciliationTab.stravaCheck.resyncSuggestionCta,
+			}),
+		).toBeInTheDocument();
+
+		// Gọi Đối chiếu Strava cho VĐV 32 -> hiện thông báo tạm dừng ở ngưỡng 80% hạn mức Strava
+		await user.click(
+			screen.getByRole("button", { name: "Đối chiếu Strava Lê Thu Thảo" }),
+		);
+		expect(
+			await screen.findByText(
+				adminCopy.reconciliationTab.stravaCheck.stoppedByQuotaZero,
+			),
+		).toBeInTheDocument();
+		expect(stravaCheckCalls).toEqual([31, 32]);
+
+		// Bộ lọc "Chưa giải thích" chỉ giữ lại dòng Trần Thanh Tùng
+		await user.click(screen.getByRole("button", { name: /Chưa giải thích/i }));
+		expect(screen.getByText("Trần Thanh Tùng")).toBeInTheDocument();
+		expect(screen.queryByText("Lê Thu Thảo")).not.toBeInTheDocument();
+
+		// WCAG 4.1.2: không có `<button>` hoặc `<a>` lồng bên trong `<tr[tabindex]>` hay `[role="button"]`
+		const table = screen.getByRole("table", {
+			name: adminCopy.reconciliationTab.tableAriaLabel,
+		});
+		expect(
+			table.querySelectorAll(
+				'tr[tabindex] button, tr[tabindex] a, [role="button"] button, [role="button"] a',
+			),
+		).toHaveLength(0);
+
+		// Bấm trực tiếp tên VĐV hoặc nút Chi tiết đều mở RiskDrawer
+		await user.click(screen.getByRole("button", { name: "Trần Thanh Tùng" }));
+		expect(
+			await screen.findByText(/Hồ sơ rủi ro: Trần Thanh Tùng/i),
+		).toBeInTheDocument();
+		await user.keyboard("{Escape}");
+
+		await user.click(
+			screen.getByRole("button", { name: "Chi tiết Trần Thanh Tùng" }),
+		);
+		expect(
+			await screen.findByText(/Hồ sơ rủi ro: Trần Thanh Tùng/i),
+		).toBeInTheDocument();
+	});
+
+	it("[BR-25] RulesFormTab exposes members and self_only leaderboard visibility options (never unauthenticated public) and saves rules_json cleanly", async () => {
+		const user = userEvent.setup();
+		api.me = adminUser;
+		let patchedBody: Record<string, unknown> | null = null;
+
+		server.use(
+			http.get("*/api/admin/events/:id", () =>
+				HttpResponse.json(makeAdminEventDetail({ id: 10 })),
+			),
+			http.patch("*/api/admin/events/:id", async ({ request }) => {
+				patchedBody = (await request.json()) as Record<string, unknown>;
+				const nextRules = structuredClone(DEFAULT_RULES);
+				nextRules.leaderboard.visibility = "self_only";
+				nextRules.activity_log.visibility = "off";
+				return HttpResponse.json(
+					makeAdminEventDetail({ id: 10, rules: nextRules }),
+				);
+			}),
+			http.put("*/api/admin/events/:id/boards", () =>
+				HttpResponse.json(makeAdminEventDetail({ id: 10 })),
+			),
+		);
+
+		renderAdminApp("/admin/events/10?tab=rules");
+
+		const lbSelect = (await screen.findByLabelText(
+			adminCopy.rulesTab.leaderboardVisibilityLabel,
+		)) as HTMLSelectElement;
+		const optionValues = Array.from(lbSelect.options).map((o) => o.value);
+		expect(optionValues).toEqual(["members", "self_only"]);
+
+		const actSelect = screen.getByLabelText(
+			adminCopy.rulesTab.activityLogVisibilityLabel,
+		);
+		await user.selectOptions(actSelect, "off");
+		await user.selectOptions(lbSelect, "self_only");
+
+		await user.click(
+			screen.getByRole("button", {
+				name: adminCopy.eventPage.saveBar.saveChangesCta,
+			}),
+		);
+
+		await waitFor(() => {
+			expect(patchedBody).not.toBeNull();
+		});
+		const savedRules = (patchedBody as { rules?: typeof DEFAULT_RULES } | null)
+			?.rules;
+		expect(savedRules?.leaderboard.visibility).toBe("self_only");
+		expect(savedRules?.activity_log.visibility).toBe("off");
 	});
 });

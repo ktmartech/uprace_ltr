@@ -13,7 +13,11 @@ import {
 	type MyProgress,
 	myProgressSchema,
 } from "@shared/me";
-import { parseRules, type Rules } from "@shared/rules";
+import {
+	extractEnabledSportTypes,
+	parseRules,
+	type Rules,
+} from "@shared/rules";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import type { z } from "zod";
 import { type AuthUser, requireAuth } from "../auth/session";
@@ -81,6 +85,10 @@ interface MeBackfillDbRow {
 interface MeDailyPointsDbRow {
 	date: string;
 	points_km: number;
+}
+
+interface MeStravaKmDbRow {
+	strava_km: number | null;
 }
 
 const ME_PARTICIPANT_SQL = `
@@ -194,6 +202,37 @@ WHERE ar.event_id = ?1
 	AND a.deleted_at IS NULL
 GROUP BY ar.local_date
 `;
+
+const MAX_DIRECT_SPORT_BINDS = 90;
+
+/**
+ * Tính tổng km trên Strava cùng môn trong cửa sổ sự kiện của chính VĐV (`GET /api/events/:slug/me`, T5.1).
+ * Luôn đi qua `idx_activities_user_start(user_id, start_at)`, 0 quét toàn bảng, giữ ≤ 93 biến bind D1.
+ */
+export function buildMeStravaKmSql(sportCount: number): string {
+	const sportClause =
+		sportCount <= MAX_DIRECT_SPORT_BINDS
+			? `a.sport_type IN (${Array.from(
+					{ length: sportCount },
+					(_, idx) => `?${idx + 4}`,
+				).join(", ")})`
+			: "a.sport_type IN (SELECT value FROM json_each(?4))";
+	return `
+SELECT COALESCE(SUM(MAX(a.distance_m, 0)), 0) / 1000.0 AS strava_km
+FROM activities a INDEXED BY idx_activities_user_start
+WHERE a.user_id = ?1
+	AND a.start_at >= ?2
+	AND a.start_at <= ?3
+	AND a.deleted_at IS NULL
+	AND ${sportClause}
+`;
+}
+
+function bindSportTypesArgs(enabledSports: readonly string[]): string[] {
+	return enabledSports.length <= MAX_DIRECT_SPORT_BINDS
+		? [...enabledSports]
+		: [JSON.stringify(enabledSports)];
+}
 
 const noStoreHeader: MiddlewareHandler<AppEnvConfig> = async (c, next) => {
 	c.header("Cache-Control", "private, no-store");
@@ -641,18 +680,31 @@ export function createLeaderboardRoutes(
 		const windowStart = windowDates[0] ?? refDate;
 		const windowEnd = windowDates[windowDates.length - 1] ?? refDate;
 
-		const [statsRes, rankRes, reviewRes, backfillRes, dailyRes] =
-			await db.batch([
-				db.prepare(ME_STATS_SQL).bind(event.id, user.id),
+		const enabledSports = extractEnabledSportTypes(rules);
+		const batchStmts: D1PreparedStatement[] = [
+			db.prepare(ME_STATS_SQL).bind(event.id, user.id),
+			db.prepare(ME_TRUE_RANK_SQL).bind(event.id, user.id, isFinalized, nowSec),
+			db.prepare(ME_REVIEW_COUNT_SQL).bind(event.id, user.id),
+			db.prepare(ME_BACKFILL_STATUS_SQL).bind(user.id),
+			db
+				.prepare(ME_DAILY_WINDOW_SQL)
+				.bind(event.id, user.id, windowStart, windowEnd),
+		];
+		if (enabledSports.length > 0) {
+			batchStmts.push(
 				db
-					.prepare(ME_TRUE_RANK_SQL)
-					.bind(event.id, user.id, isFinalized, nowSec),
-				db.prepare(ME_REVIEW_COUNT_SQL).bind(event.id, user.id),
-				db.prepare(ME_BACKFILL_STATUS_SQL).bind(user.id),
-				db
-					.prepare(ME_DAILY_WINDOW_SQL)
-					.bind(event.id, user.id, windowStart, windowEnd),
-			]);
+					.prepare(buildMeStravaKmSql(enabledSports.length))
+					.bind(
+						user.id,
+						event.start_at,
+						event.end_at,
+						...bindSportTypesArgs(enabledSports),
+					),
+			);
+		}
+
+		const [statsRes, rankRes, reviewRes, backfillRes, dailyRes, stravaKmRes] =
+			await db.batch(batchStmts);
 
 		const statsRow = (statsRes?.results[0] ?? null) as MeStatsDbRow | null;
 		const rankRow = (rankRes?.results[0] ?? null) as MeRankDbRow | null;
@@ -661,6 +713,8 @@ export function createLeaderboardRoutes(
 		const backfillRow = (backfillRes?.results[0] ??
 			null) as MeBackfillDbRow | null;
 		const dailyRows = (dailyRes?.results ?? []) as MeDailyPointsDbRow[];
+		const stravaKmRow = (stravaKmRes?.results[0] ??
+			null) as MeStravaKmDbRow | null;
 
 		// BR-15: giải đã chốt (`isFinalized === 1`) giữ nguyên trạng thái `statsRow.blocked` lúc chốt, không để `user_blocks` mới phát sinh sau chốt làm mất hạng cũ
 		const isBlocked =
@@ -693,6 +747,7 @@ export function createLeaderboardRoutes(
 			team_name: event.has_teams === 1 ? (participant.team_name ?? null) : null,
 			points_km: roundKm(Number(statsRow?.points_km ?? 0)),
 			total_km: roundKm(Number(statsRow?.total_km ?? 0)),
+			strava_km: Math.max(0, roundKm(Number(stravaKmRow?.strava_km ?? 0))),
 			valid_days: Number(statsRow?.valid_days ?? 0),
 			valid_activities: Number(statsRow?.valid_activities ?? 0),
 			review_activities: Number(reviewRow?.review_count ?? 0),

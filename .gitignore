@@ -13,3 +13,10 @@ dist/
 
 # Claude Code command history (may contain secrets)
 .claude/command-history.log
+
+# Encrypted D1 backup artifacts & temporary SQL dumps (T5.3)
+*.sql.enc
+*.sql.enc.sha256
+backup*.sql
+restored*.sql
+dump*.sql

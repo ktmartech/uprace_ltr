@@ -1,8 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import type { EventsListResponse } from "@shared/events";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
 import { useState } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
@@ -21,7 +23,7 @@ import {
 import { copy } from "@/copy";
 import { eventsCopy } from "@/copy/events";
 import { renderApp } from "@/test/render";
-import { api, member } from "@/test/server";
+import { api, member, server } from "@/test/server";
 
 function StatusHarness() {
 	const { setStatus } = useLiveStatus();
@@ -118,6 +120,15 @@ describe("Application Shell (T3.11b)", () => {
 				name: copy.shell.mobileNav.mine,
 			}),
 		).toBeInTheDocument();
+
+		// Sprint 4/5: chân trang có đủ liên kết Hướng dẫn & FAQ (/help) cạnh Quyền riêng tư (/privacy).
+		const footer = screen.getByRole("contentinfo");
+		expect(
+			within(footer).getByRole("link", { name: copy.nav.help }),
+		).toHaveAttribute("href", "/help");
+		expect(
+			within(footer).getByRole("link", { name: copy.nav.privacy }),
+		).toHaveAttribute("href", "/privacy");
 
 		// Sprint 4: hiển thị Nhật ký hoạt động cho thành viên, nhưng ẩn Quản lý sự kiện (chỉ admin), thanh demo mockup và thông tin hạ tầng nội bộ.
 		expect(
@@ -251,6 +262,109 @@ describe("Application Shell (T3.11b)", () => {
 			}),
 		).toBeInTheDocument();
 	});
+
+	it("keeps /me separate from myProgress nav state and resolves default active event slug when outside /events/:slug", async () => {
+		api.me = { ...member, role: "admin", consent_at: 1_796_000_000 };
+
+		// 1. Khi chưa có sự kiện nào: /me không làm sáng tab Tiến độ của tôi và fallback về /events (không trỏ nhầm /me)
+		const emptyProfile = renderApp("/me");
+		expect(
+			await screen.findByRole("heading", { name: member.display_name }),
+		).toBeInTheDocument();
+
+		const emptyDesktopNav = screen.getByRole("navigation", {
+			name: copy.shell.desktopNavLabel,
+		});
+		const myProgressEmptyLink = within(emptyDesktopNav).getByRole("link", {
+			name: copy.shell.desktopNav.myProgress,
+		});
+		expect(myProgressEmptyLink).not.toHaveAttribute("aria-current");
+		expect(myProgressEmptyLink).toHaveAttribute("href", "/events");
+		expect(
+			within(screen.getByRole("banner")).getByRole("link", {
+				name: member.display_name,
+			}),
+		).toHaveAttribute("aria-current", "page");
+		emptyProfile.unmount();
+
+		// 2. Khi CLB có giải đang chạy: tự động nối BXH & Tiến độ của tôi vào giải đang chạy (ưu tiên giải đã tham gia)
+		server.use(
+			http.get("*/api/events", () => {
+				const body: EventsListResponse = {
+					events: [
+						{
+							slug: "giai-chua-tham-gia",
+							name: "Giải Chưa Tham Gia",
+							category: "challenge",
+							status: "running",
+							start_at: 1_795_000_000,
+							end_at: 1_797_000_000,
+							registration_open_at: 1_794_500_000,
+							grace_hours: 72,
+							timezone: "Asia/Ho_Chi_Minh",
+							has_teams: false,
+							team_lock_at: null,
+							participant_count: 5,
+							joined: false,
+							my_team_id: null,
+						},
+						{
+							slug: "giai-dang-chay",
+							name: "Giải Đang Chạy",
+							category: "challenge",
+							status: "running",
+							start_at: 1_795_000_000,
+							end_at: 1_797_000_000,
+							registration_open_at: 1_794_500_000,
+							grace_hours: 72,
+							timezone: "Asia/Ho_Chi_Minh",
+							has_teams: false,
+							team_lock_at: null,
+							participant_count: 10,
+							joined: true,
+							my_team_id: null,
+						},
+					],
+				};
+				return HttpResponse.json(body);
+			}),
+		);
+
+		const adminView = renderApp("/admin/events");
+		await waitFor(() => {
+			const nav = screen.getByRole("navigation", {
+				name: copy.shell.desktopNavLabel,
+			});
+			expect(
+				within(nav).getByRole("link", {
+					name: copy.shell.desktopNav.myProgress,
+				}),
+			).toHaveAttribute("href", "/events/giai-dang-chay/me");
+			expect(
+				within(nav).getByRole("link", {
+					name: copy.shell.desktopNav.leaderboard,
+				}),
+			).toHaveAttribute("href", "/events/giai-dang-chay/leaderboard");
+		});
+		adminView.unmount();
+
+		// 3. Khi đang ở /activities?event=<slug>: giữ nguyên ngữ cảnh <slug> cho menu
+		const logView = renderApp("/activities?event=giai-chua-tham-gia");
+		const logNav = await screen.findByRole("navigation", {
+			name: copy.shell.desktopNavLabel,
+		});
+		expect(
+			within(logNav).getByRole("link", {
+				name: copy.shell.desktopNav.myProgress,
+			}),
+		).toHaveAttribute("href", "/events/giai-chua-tham-gia/me");
+		expect(
+			within(logNav).getByRole("link", {
+				name: copy.shell.desktopNav.leaderboard,
+			}),
+		).toHaveAttribute("href", "/events/giai-chua-tham-gia/leaderboard");
+		logView.unmount();
+	});
 });
 
 describe("LiveStatusContext indicator", () => {
@@ -363,5 +477,30 @@ describe("UI Primitives (T3.11a)", () => {
 		}
 
 		expect(offenders).toEqual([]);
+	});
+
+	it("keeps eager web/src/copy.ts free of lazy-route copy imports and forbids @shared/index barrel imports in web/src (bundle hygiene)", () => {
+		const rootCandidate = resolve(process.cwd(), "web/src");
+		const srcDir = existsSync(rootCandidate)
+			? rootCandidate
+			: resolve(process.cwd(), "src");
+
+		const eagerCopyContent = readFileSync(resolve(srcDir, "copy.ts"), "utf8");
+		expect(eagerCopyContent).not.toMatch(
+			/from\s+["']@\/copy\/(?:privacy|help|events|leaderboard|me-event|activities|admin)["']/,
+		);
+
+		const entries = readdirSync(srcDir, { recursive: true }).map((entry) =>
+			String(entry),
+		);
+		const barrelImporters: string[] = [];
+		for (const rel of entries) {
+			if (!rel.endsWith(".ts") && !rel.endsWith(".tsx")) continue;
+			const content = readFileSync(resolve(srcDir, rel), "utf8");
+			if (/from\s+["']@shared(?:\/index)?["']/.test(content)) {
+				barrelImporters.push(rel);
+			}
+		}
+		expect(barrelImporters).toEqual([]);
 	});
 });

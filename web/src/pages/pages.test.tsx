@@ -1,9 +1,13 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { copy } from "@/copy";
+import { helpCopy } from "@/copy/help";
+import { meEventCopy } from "@/copy/me-event";
+import { privacyCopy } from "@/copy/privacy";
 import { renderApp } from "@/test/render";
-import { api, member } from "@/test/server";
+import { api, member, server } from "@/test/server";
 
 describe("Trang khách (/)", () => {
 	it("shows the intro and the official Connect with Strava button linking to /auth/strava", async () => {
@@ -23,13 +27,19 @@ describe("Trang khách (/)", () => {
 		).toHaveAttribute("href", "/privacy");
 	});
 
-	it("shows the 'Powered by Strava' logo in the footer", async () => {
+	it("shows the 'Powered by Strava' logo and links to /help & /privacy in the footer", async () => {
 		renderApp("/");
 		const footer = await screen.findByRole("contentinfo");
 		const logo = within(footer).getByRole("img", {
 			name: copy.common.poweredByStrava,
 		});
 		expect(logo.getAttribute("src")).toMatch(/api_logo_pwrdBy_strava/);
+		expect(
+			within(footer).getByRole("link", { name: copy.nav.help }),
+		).toHaveAttribute("href", "/help");
+		expect(
+			within(footer).getByRole("link", { name: copy.nav.privacy }),
+		).toHaveAttribute("href", "/privacy");
 		// Dòng ghi công đứng cạnh, không thay thế logo Strava bắt buộc.
 		expect(within(footer).getByText(copy.common.credit)).toBeInTheDocument();
 	});
@@ -38,10 +48,17 @@ describe("Trang khách (/)", () => {
 		["access_denied", copy.authError.access_denied],
 		["scope_missing", copy.authError.scope_missing],
 		["something_else", copy.authError.unknown],
-	] as const)("explains ?auth_error=%s", async (code, message) => {
-		renderApp(`/?auth_error=${code}`);
-		expect(await screen.findByRole("alert")).toHaveTextContent(message);
-	});
+	] as const)(
+		"explains ?auth_error=%s and links the error banner to /help",
+		async (code, message) => {
+			renderApp(`/?auth_error=${code}`);
+			const alert = await screen.findByRole("alert");
+			expect(alert).toHaveTextContent(message);
+			expect(
+				within(alert).getByRole("link", { name: copy.home.authErrorHelpLink }),
+			).toHaveAttribute("href", "/help");
+		},
+	);
 
 	it("shows no error banner without ?auth_error", async () => {
 		renderApp("/");
@@ -164,6 +181,50 @@ describe("Consent sau lần đăng nhập đầu", () => {
 		await screen.findByRole("heading", { name: member.display_name });
 		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 	});
+
+	it("[BR-25] clicking '/privacy' link inside ConsentDialog closes the modal so /privacy is unobstructed, and direct /privacy visit does not ambush-open the modal", async () => {
+		const user = userEvent.setup();
+		api.me = { ...member, consent_at: null };
+		const firstRender = renderApp("/events");
+
+		const dialog = await screen.findByRole("dialog");
+		await user.click(
+			within(dialog).getByRole("link", { name: copy.consent.privacyLink }),
+		);
+
+		await waitFor(() =>
+			expect(firstRender.router.state.location.pathname).toBe("/privacy"),
+		);
+		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+		expect(
+			await screen.findByRole("heading", { name: privacyCopy.title }),
+		).toBeInTheDocument();
+		firstRender.unmount();
+
+		// Direct /privacy navigation while signed-in & unconsented keeps policy readable without modal backdrop,
+		// and provides an inline CTA to open ConsentDialog and accept v3 right after reading.
+		renderApp("/privacy");
+		expect(
+			await screen.findByRole("heading", { name: privacyCopy.title }),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+		await user.click(
+			await screen.findByRole("button", {
+				name: privacyCopy.pendingConsentCta,
+			}),
+		);
+		const reopened = await screen.findByRole("dialog");
+		await user.click(
+			within(reopened).getByRole("button", { name: copy.consent.accept }),
+		);
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+		);
+		expect(
+			screen.queryByRole("button", { name: privacyCopy.pendingConsentCta }),
+		).not.toBeInTheDocument();
+	});
 });
 
 describe("Trang /me", () => {
@@ -200,6 +261,9 @@ describe("Trang /me", () => {
 		expect(
 			screen.getByRole("link", { name: copy.me.reconnect }),
 		).toHaveAttribute("href", "/auth/strava");
+		expect(
+			screen.getByRole("link", { name: copy.me.scopeHelpLink }),
+		).toHaveAttribute("href", "/help");
 		// Không có ảnh đại diện trong nội dung chính (logo Strava ở footer không tính).
 		expect(within(screen.getByRole("main")).queryByRole("img")).toBeNull();
 	});
@@ -228,13 +292,208 @@ describe("Trang /me", () => {
 	});
 });
 
-describe("Trang khác", () => {
-	it("renders the privacy page with the consent data lists", async () => {
+describe("Trang /privacy & /help (T5.4)", () => {
+	it("[BR-16] [BR-25] [BR-27] renders the official Privacy Policy page with all 7 sections, 14-day backup retention, BTC immutable audit disclosure, anonymized 'VĐV đã rời', and zero internal tech/table leaks", async () => {
 		renderApp("/privacy");
+
+		const article = await screen.findByRole("article", {
+			name: privacyCopy.title,
+		});
+		expect(article).toBeInTheDocument();
 		expect(
-			await screen.findByRole("heading", { name: copy.privacy.title }),
+			within(article).getByRole("navigation", { name: privacyCopy.tocLabel }),
 		).toBeInTheDocument();
-		expect(screen.getByText(copy.privacy.revoke)).toBeInTheDocument();
+
+		for (const sec of Object.values(privacyCopy.sections)) {
+			expect(
+				within(article).getByRole("heading", { name: sec.heading }),
+			).toBeInTheDocument();
+		}
+
+		expect(article).toHaveTextContent(/không bán dữ liệu/i);
+		expect(article).toHaveTextContent(/AI\/ML/);
+		expect(article).toHaveTextContent(/chế độ chỉ xem cá nhân/i);
+		expect(article).toHaveTextContent(/tắt nhật ký chung/i);
+		expect(article).toHaveTextContent(/Only Me/);
+		expect(article).toHaveTextContent(/nhật ký kiểm tra bất biến/i);
+		expect(article).toHaveTextContent(/14 ngày/);
+		expect(article).toHaveTextContent(/Strava API Policy §7\.4/);
+		expect(article).toHaveTextContent(/VĐV đã rời/);
+		expect(screen.getByText(privacyCopy.revoke)).toBeInTheDocument();
+
+		// Tuân thủ quy ước ef7a236: không lộ tên bảng/cột nội bộ, mã BR hay hạ tầng kỹ thuật ra giao diện người dùng
+		expect(article.textContent).not.toMatch(
+			/Cloudflare|\bD1\b|Durable Objects|audit_logs|view_private_activity|INSERT-only|PBKDF2|BR-\d+|leaderboard\.visibility|activity_log\.visibility/i,
+		);
+
+		expect(
+			within(article).getByRole("link", {
+				name: privacyCopy.sections.contact.helpCta,
+			}),
+		).toHaveAttribute("href", "/help");
+		expect(
+			within(article).getByRole("link", {
+				name: privacyCopy.sections.contact.profileCta,
+			}),
+		).toHaveAttribute("href", "/me");
+	});
+
+	it("[BR-16] [BR-20] [BR-26] [BR-27] renders lazy /help with Strava connection, searchable/grouped Vietnamese reason codes (zero points leaked), 7-day resync, independent appeals, Only Me privacy, and account deletion", async () => {
+		const user = userEvent.setup();
+		renderApp("/help");
+
+		const article = await screen.findByRole("article", {
+			name: helpCopy.title,
+		});
+		expect(article).toHaveTextContent("Xem dữ liệu về các hoạt động của bạn");
+		expect(article).toHaveTextContent("Đồng bộ lại 7 ngày");
+		expect(article).toHaveTextContent("10 phút");
+		expect(article).toHaveTextContent("Km được tính");
+		expect(article).toHaveTextContent("Quản trị viên thứ hai");
+		expect(article).toHaveTextContent("Only Me");
+		expect(article).toHaveTextContent("Hoạt động riêng tư");
+		expect(article).toHaveTextContent("XOA TAI KHOAN");
+
+		// Tuân thủ quy ước ef7a236: không lộ mã BR nội bộ, tên bảng hay mã lỗi HTTP thô trong văn bản hướng dẫn
+		expect(article.textContent).not.toMatch(
+			/Cloudflare|\bD1\b|audit_logs|view_private_activity|BR-\d+|RESYNC_TOO_SOON|scope_missing|access_denied|activity:read_all/i,
+		);
+
+		// Bảng mã lý do đầy đủ, phân nhóm rõ ràng và có aria-label ngữ nghĩa trên từng bảng
+		expect(
+			within(article).getByRole("table", {
+				name: helpCopy.reasons.groups.reject.title,
+			}),
+		).toBeInTheDocument();
+		for (const code of [
+			"MANUAL",
+			"PACE_TOO_SLOW",
+			"LATE_SYNC",
+			"DUPLICATE_OF",
+			"DAILY_CAP",
+			"SPLIT_TOO_FAST",
+		]) {
+			expect(within(article).getByText(code)).toBeInTheDocument();
+		}
+
+		// Kiểm tra bảo mật rule 07: KHÔNG lộ trường/cột điểm rủi ro (risk_score / points) trên trang /help
+		const reasonsSection = article.querySelector("#muc-ma-ly-do");
+		expect(reasonsSection).not.toBeNull();
+		expect(reasonsSection?.textContent).not.toMatch(/risk_score|points/i);
+
+		// Lọc theo nhóm "Chờ duyệt" -> ẩn MANUAL, giữ SPLIT_TOO_FAST
+		await user.click(
+			within(article).getByRole("radio", {
+				name: new RegExp(helpCopy.reasons.filters.review),
+			}),
+		);
+		expect(within(article).queryByText("MANUAL")).not.toBeInTheDocument();
+		expect(within(article).getByText("SPLIT_TOO_FAST")).toBeInTheDocument();
+
+		// Lọc lại "Tất cả mã" và tìm kiếm theo từ khoá "DAILY_CAP"
+		await user.click(
+			within(article).getByRole("radio", {
+				name: new RegExp(helpCopy.reasons.filters.all),
+			}),
+		);
+		const searchInput = within(article).getByRole("searchbox", {
+			name: helpCopy.reasons.searchAriaLabel,
+		});
+		await user.type(searchInput, "DAILY_CAP");
+		expect(within(article).getByText("DAILY_CAP")).toBeInTheDocument();
+		expect(within(article).queryByText("MANUAL")).not.toBeInTheDocument();
+
+		// Tìm từ khoá không tồn tại -> hiển thị trạng thái rỗng và nút xoá tìm kiếm
+		await user.clear(searchInput);
+		await user.type(searchInput, "MA_KHONG_TON_TAI_XYZ");
+		expect(
+			within(article).getByText(helpCopy.reasons.emptySearch),
+		).toBeInTheDocument();
+		await user.click(
+			within(article).getByRole("button", {
+				name: helpCopy.reasons.clearSearch,
+			}),
+		);
+		expect(within(article).getByText("MANUAL")).toBeInTheDocument();
+	});
+
+	it("[BR-19] links blocked banner, backfill failure banner, and resync error banner to /help", async () => {
+		const user = userEvent.setup();
+		api.me = {
+			...member,
+			consent_at: 1_796_000_000,
+			blocks: [
+				{
+					id: 9,
+					scope: "event",
+					event_slug: "uprace-clb",
+					event_name: "Giải Chạy Nội Bộ CLB",
+					reason_public: "Đang đối chiếu thiết bị",
+					expires_at: null,
+					appeal_status: null,
+				},
+			],
+		};
+
+		server.use(
+			http.get("*/api/events/:slug/me", () =>
+				HttpResponse.json({
+					joined: true,
+					team_id: 42,
+					team_name: "Đội Tiên Phong",
+					points_km: 12,
+					total_km: 12,
+					strava_km: 12,
+					valid_days: 2,
+					valid_activities: 2,
+					review_activities: 0,
+					target_km: 60,
+					target_days: 12,
+					km_basis: "total_km",
+					rank: null,
+					finished: false,
+					blocked: {
+						reason_public: "Đang đối chiếu thiết bị",
+						expires_at: null,
+					},
+					backfill_status: "failed",
+					daily: [],
+				}),
+			),
+			http.post("*/api/me/resync", () =>
+				HttpResponse.json(
+					{
+						error: {
+							code: "RESYNC_TOO_SOON",
+							message: "Wait before syncing again",
+						},
+					},
+					{ status: 429 },
+				),
+			),
+		);
+
+		renderApp("/events/uprace-clb/me");
+
+		expect(
+			await screen.findByText(meEventCopy.progress.backfillFailed),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("link", { name: meEventCopy.progress.backfillHelpLink }),
+		).toHaveAttribute("href", "/help");
+		expect(
+			screen.getByRole("link", { name: meEventCopy.blocked.helpLink }),
+		).toHaveAttribute("href", "/help");
+
+		await user.click(
+			screen.getByRole("button", { name: meEventCopy.resync.cta }),
+		);
+		expect(
+			await screen.findByText(meEventCopy.resync.rateLimitMessage),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("link", { name: meEventCopy.resync.helpLink }),
+		).toHaveAttribute("href", "/help");
 	});
 
 	it("renders a not-found page for unknown routes", async () => {

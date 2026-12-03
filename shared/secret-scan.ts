@@ -18,9 +18,9 @@ export interface SecretFinding {
 	masked: string;
 }
 
-/** File không bao giờ được commit (chứa secret thật theo quy ước dự án). */
+/** File không bao giờ được commit (chứa secret thật hoặc bản sao lưu/dump DB theo quy ước dự án). */
 const FORBIDDEN_FILE =
-	/(^|\/)(\.dev\.vars|\.env(\.[^/]*)?|[^/]*\.pem|[^/]*\.key)$/;
+	/(^|\/)(\.dev\.vars|\.env(\.[^/]*)?|[^/]*\.pem|[^/]*\.key|[^/]*\.sql\.enc(\.sha256)?|(?:backup|restored?|dump)[^/]*\.sql)$/i;
 const ALLOWED_FILE = /(^|\/)(\.dev\.vars\.example|\.env\.example)$/;
 
 /** Tiền tố token đã biết. */
@@ -40,13 +40,17 @@ const TOKEN_PATTERNS: { rule: string; re: RegExp }[] = [
  * code như `client_secret: this.clientSecret` không phải secret.
  */
 const SECRET_NAMES =
-	"STRAVA_CLIENT_SECRET|STRAVA_VERIFY_TOKEN|STRAVA_WEBHOOK_PATH_SECRET|ATHLETE_HASH_KEY|SESSION_SECRET|TOKEN_ENC_KEY|CLOUDFLARE_API_TOKEN|client_secret|refresh_token|access_token";
+	"STRAVA_CLIENT_SECRET|STRAVA_VERIFY_TOKEN|STRAVA_WEBHOOK_PATH_SECRET|ATHLETE_HASH_KEY|SESSION_SECRET|TOKEN_ENC_KEY|OPS_TOKEN|BACKUP_PASSPHRASE|CLOUDFLARE_API_TOKEN|client_secret|refresh_token|access_token";
+const SECRET_VALUE_BODY =
+	"[A-Za-z0-9+/_\\-.=!@#%^&*~][A-Za-z0-9+/_\\-.=!@#%^&*~$]{15,}";
 const QUOTED_ASSIGNMENT = new RegExp(
-	String.raw`\b(${SECRET_NAMES})\b["']?\s*[:=]\s*(["'\`])([A-Za-z0-9+/_\-.=]{16,})\2`,
+	String.raw`\b(${SECRET_NAMES})\b["']?\s*[:=]\s*(["'\`])(${SECRET_VALUE_BODY})\2`,
 	"gi",
 );
+const QUOTED_PASSPHRASE_WITH_SPACES =
+	/\b(BACKUP_PASSPHRASE)\b["']?\s*[:=]\s*(["'`])((?!\2)[\x21-\x7e](?:(?!\2)[\x20-\x7e]){14,}(?!\2)[\x21-\x7e])\2/gi;
 const ENV_LINE_ASSIGNMENT = new RegExp(
-	String.raw`^\s*(?:export\s+)?(${SECRET_NAMES})\s*=\s*([A-Za-z0-9+/_\-.=]{16,})\s*$`,
+	String.raw`^\s*(?:export\s+)?(${SECRET_NAMES})\s*=\s*(${SECRET_VALUE_BODY})\s*$`,
 	"gi",
 );
 
@@ -87,6 +91,9 @@ export function findSecretLeaks(files: ScannedFile[]): SecretFinding[] {
 			}
 			const assignments = [
 				...[...text.matchAll(QUOTED_ASSIGNMENT)].map((m) => [m[1], m[3]]),
+				...[...text.matchAll(QUOTED_PASSPHRASE_WITH_SPACES)]
+					.filter((m) => (m[3] ?? "").includes(" "))
+					.map((m) => [m[1], m[3]]),
 				...[...text.matchAll(ENV_LINE_ASSIGNMENT)].map((m) => [m[1], m[2]]),
 			];
 			for (const [name = "", value = ""] of assignments) {

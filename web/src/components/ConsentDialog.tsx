@@ -1,5 +1,7 @@
 import { CONSENT_COPY_VI } from "@shared/me";
 import { Check, EyeOff } from "lucide-react";
+import type { MouseEvent } from "react";
+import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -15,6 +17,16 @@ export interface ConsentDialogProps {
 	onOpenChange: (open: boolean) => void;
 }
 
+function isPlainLeftClick(event: MouseEvent<HTMLAnchorElement>): boolean {
+	return (
+		event.button === 0 &&
+		!event.metaKey &&
+		!event.ctrlKey &&
+		!event.shiftKey &&
+		!event.altKey
+	);
+}
+
 /**
  * Hộp thoại consent (rule 07, docs/13): nêu rõ dữ liệu người khác thấy / không bao giờ thấy.
  * Chỉ gọi `POST /api/me/consent` khi người dùng bấm đồng ý.
@@ -24,6 +36,12 @@ export function ConsentDialog({ open, onOpenChange }: ConsentDialogProps) {
 
 	const accept = () => {
 		consent.mutate(undefined, { onSuccess: () => onOpenChange(false) });
+	};
+
+	const handlePrivacyNavigate = (event: MouseEvent<HTMLAnchorElement>) => {
+		if (isPlainLeftClick(event)) {
+			onOpenChange(false);
+		}
 	};
 
 	return (
@@ -63,6 +81,16 @@ export function ConsentDialog({ open, onOpenChange }: ConsentDialogProps) {
 						</li>
 					))}
 				</ul>
+
+				<p className="mt-4 text-xs text-ink-muted">
+					<Link
+						to="/privacy"
+						onClick={handlePrivacyNavigate}
+						className="font-medium text-brand-text underline underline-offset-4 hover:opacity-80"
+					>
+						{copy.consent.privacyLink}
+					</Link>
+				</p>
 
 				{consent.isError && (
 					<p

@@ -5,6 +5,9 @@ export {
 	decodeBase64Strict,
 	type EnvConfig,
 	envSchema,
+	isValidOpsToken,
+	OPS_TOKEN_MAX_LENGTH,
+	OPS_TOKEN_MIN_LENGTH,
 	TOKEN_ENC_KEY_BYTES,
 	tokenEncKeySchema,
 } from "./env";
@@ -41,7 +44,19 @@ export {
 	ruleSummaryItemSchema,
 	rulesReadable,
 } from "./events";
-export { type HealthResponse, healthResponseSchema } from "./health";
+export {
+	type HealthResponse,
+	healthResponseSchema,
+	OPS_HEALTH_CHECK_CODES,
+	type OpsHealthCheckCode,
+	type OpsHealthFailResponse,
+	type OpsHealthOkResponse,
+	type OpsHealthResponse,
+	opsHealthCheckCodeSchema,
+	opsHealthFailSchema,
+	opsHealthOkSchema,
+	opsHealthResponseSchema,
+} from "./health";
 export {
 	type DailyLeaderboardResponse,
 	type DailyRow,
@@ -134,6 +149,15 @@ export {
 	resyncResponseSchema,
 	sexSchema,
 } from "./me";
+export {
+	OWNER_REASON_DEFINITIONS,
+	OWNER_REASON_GUIDE,
+	type OwnerReasonGuideEntry,
+	type OwnerReasonGuideItem,
+	REASON_KINDS,
+	type ReasonKind,
+	type StaticReasonCode,
+} from "./reasons";
 export {
 	type ActivityLogRules,
 	type AntiCheatRules,

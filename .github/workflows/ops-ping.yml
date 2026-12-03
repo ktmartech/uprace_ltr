@@ -1,0 +1,120 @@
+# Cảnh báo tự động sức khoẻ vận hành (T5.2, docs/21 §5 T5.2 & §8 ý 5, docs/07 §5.1):
+# - Gọi `GET /api/ops/health` mỗi 30 phút bằng GitHub secret `OPS_TOKEN`.
+# - `503` / `401` / lỗi mạng / JSON sai → job đỏ → GitHub gửi email cảnh báo cho người theo dõi repo.
+# - Tuyệt đối KHÔNG in `OPS_TOKEN` và KHÔNG in body thô ngoài danh sách mã kiểm tra hợp lệ.
+name: Ops health ping
+
+on:
+  schedule:
+    # Mỗi 30 phút tại phút :00 và :30 UTC (60 chia hết cho 30, không lệch nhịp — cron-doctor).
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ops-ping
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    name: Check /api/ops/health
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping ops health endpoint
+        shell: bash
+        env:
+          OPS_TOKEN: ${{ secrets.OPS_TOKEN }}
+          OPS_HEALTH_URL: ${{ vars.OPS_HEALTH_URL || 'https://ltr.uprace.workers.dev/api/ops/health' }}
+        run: |
+          set -euo pipefail
+
+          BODY_FILE="$(mktemp)"
+          CURL_CFG="$(mktemp)"
+          chmod 600 "$BODY_FILE" "$CURL_CFG"
+          trap 'rm -f "$BODY_FILE" "$CURL_CFG"' EXIT
+
+          CURL_CFG="$CURL_CFG" node --input-type=commonjs -e '
+            const fs = require("node:fs");
+            const token = (process.env.OPS_TOKEN || "").trim();
+            if (token.length < 16 || token.length > 256 || /[\s\x00-\x1f\x7f]/.test(token)) {
+              console.error("::error::Missing or invalid OPS_TOKEN secret");
+              process.exit(1);
+            }
+            const rawUrl = (process.env.OPS_HEALTH_URL || "").trim();
+            let parsed;
+            try {
+              parsed = new URL(rawUrl);
+            } catch {
+              console.error("::error::Invalid OPS_HEALTH_URL configuration");
+              process.exit(1);
+            }
+            if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+              console.error("::error::OPS_HEALTH_URL must use https:// without embedded credentials");
+              process.exit(1);
+            }
+            const esc = (s) => s.replace(/\\/g, "\\\\").replace(/"/g, "\\\"");
+            const cfg = [
+              `url = "${esc(parsed.toString())}"`,
+              `header = "Authorization: Bearer ${esc(token)}"`,
+              `header = "Accept: application/json"`,
+              "",
+            ].join("\n");
+            fs.writeFileSync(process.env.CURL_CFG, cfg, { mode: 0o600 });
+          '
+
+          set +e
+          HTTP_CODE="$(curl -sS --max-time 15 --connect-timeout 10 --proto '=https' --tlsv1.2 -o "$BODY_FILE" -w '%{http_code}' --config "$CURL_CFG")"
+          CURL_EXIT=$?
+          set -e
+          rm -f "$CURL_CFG"
+
+          if [ "$CURL_EXIT" -ne 0 ]; then
+            echo "::error::Ops health network failure (curl exit ${CURL_EXIT})"
+            exit 1
+          fi
+
+          HTTP_CODE="$HTTP_CODE" BODY_FILE="$BODY_FILE" node --input-type=commonjs -e '
+            const fs = require("node:fs");
+            const status = Number(process.env.HTTP_CODE || "0");
+            const stat = fs.statSync(process.env.BODY_FILE);
+            if (stat.size > 4096) {
+              console.error(`::error::Ops health failed: HTTP ${status} (response too large)`);
+              process.exit(1);
+            }
+            const raw = fs.readFileSync(process.env.BODY_FILE, "utf8");
+            let data;
+            try {
+              data = JSON.parse(raw);
+            } catch {
+              console.error(`::error::Ops health failed: HTTP ${status} (invalid JSON)`);
+              process.exit(1);
+            }
+            if (
+              status === 200 &&
+              data !== null &&
+              typeof data === "object" &&
+              !Array.isArray(data) &&
+              data.ok === true &&
+              Object.keys(data).length === 1
+            ) {
+              console.log("Ops health OK: HTTP 200");
+              process.exit(0);
+            }
+            const ALLOWED_CHECKS = new Set([
+              "webhook_backlog",
+              "cron_stale",
+              "strava_quota_high",
+              "finalize_overdue",
+            ]);
+            const safeChecks =
+              data !== null &&
+              typeof data === "object" &&
+              Array.isArray(data.checks)
+                ? data.checks.filter((c) => typeof c === "string" && ALLOWED_CHECKS.has(c))
+                : [];
+            const checksSuffix = safeChecks.length > 0 ? ` checks=[${safeChecks.join(",")}]` : "";
+            console.error(`::error::Ops health failed: HTTP ${status}${checksSuffix}`);
+            process.exit(1);
+          '

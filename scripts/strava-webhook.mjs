@@ -5,20 +5,29 @@
 //   STRAVA_CLIENT_ID=302438 STRAVA_CLIENT_SECRET=... pnpm strava:webhook -- delete --id <id>
 // Chỉ đọc credentials từ biến môi trường của phiên chạy; TUYỆT ĐỐI không đọc .dev.vars hay ghi secret ra file.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { AppError } from "../shared/errors.ts";
 import {
 	executeStravaWebhookCommand,
-	PROD_WEBHOOK_CALLBACK_URL,
+	PROD_STRAVA_APP_ID,
 	parseStravaWebhookCli,
+	resolveProdWebhookCallbackUrl,
 	stripWebhookPathSecret,
 	upsertWranglerSubscriptionId,
 } from "../shared/strava-webhook-cli.ts";
 import { redactWebhookPathSecret } from "../shared/webhooks.ts";
 
 async function main() {
-	const cmd = parseStravaWebhookCli(process.argv.slice(2), process.env);
+	const wranglerPath = resolve(process.cwd(), "wrangler.jsonc");
+	const initialWrangler = existsSync(wranglerPath)
+		? readFileSync(wranglerPath, "utf8")
+		: undefined;
+	const prodCallbackBaseUrl = resolveProdWebhookCallbackUrl(initialWrangler);
+
+	const cmd = parseStravaWebhookCli(process.argv.slice(2), process.env, {
+		prodCallbackBaseUrl,
+	});
 	const result = await executeStravaWebhookCommand(cmd);
 
 	if (result.action === "list") {
@@ -48,9 +57,9 @@ async function main() {
 	if (
 		cmd.action === "create" &&
 		cmd.writeWrangler &&
-		stripWebhookPathSecret(cmd.callbackUrl) === PROD_WEBHOOK_CALLBACK_URL
+		(stripWebhookPathSecret(cmd.callbackUrl) === prodCallbackBaseUrl ||
+			cmd.clientId === PROD_STRAVA_APP_ID)
 	) {
-		const wranglerPath = resolve(process.cwd(), "wrangler.jsonc");
 		const current = readFileSync(wranglerPath, "utf8");
 		const updated = upsertWranglerSubscriptionId(
 			current,

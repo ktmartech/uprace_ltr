@@ -158,6 +158,32 @@ export interface StravaClientOptions {
 	now?: () => number;
 	sleep?: (ms: number) => Promise<void>;
 	random?: () => number;
+	logSink?: (line: string) => void;
+}
+
+function emitStravaRateLimitedLog(
+	logSink: (line: string) => void,
+	rateLimit: RateLimitInfo | null,
+): void {
+	try {
+		logSink(
+			JSON.stringify({
+				level: "warn",
+				event: "strava_rate_limited",
+				status: 429,
+				...(rateLimit !== null
+					? {
+							usage15min: rateLimit.usage15min,
+							limit15min: rateLimit.limit15min,
+							usageDaily: rateLimit.usageDaily,
+							limitDaily: rateLimit.limitDaily,
+						}
+					: {}),
+			}),
+		);
+	} catch {
+		// Không để lỗi ở logSink làm gãy luồng ném RateLimitedError
+	}
 }
 
 // Single-flight trong isolate: các lời gọi đồng thời cho cùng user dùng chung 1 lần refresh.
@@ -175,6 +201,7 @@ export class StravaClient {
 	private readonly now: () => number;
 	private readonly sleep: (ms: number) => Promise<void>;
 	private readonly random: () => number;
+	private readonly logSink: (line: string) => void;
 
 	constructor(opts: StravaClientOptions) {
 		this.db = opts.db;
@@ -186,6 +213,7 @@ export class StravaClient {
 		this.sleep =
 			opts.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
 		this.random = opts.random ?? Math.random;
+		this.logSink = opts.logSink ?? ((line) => console.warn(line));
 	}
 
 	/**
@@ -490,6 +518,7 @@ export class StravaClient {
 			}
 
 			if (res.status === 429) {
+				emitStravaRateLimitedLog(this.logSink, rateLimit);
 				await discard(res);
 				throw new RateLimitedError(rateLimit);
 			}

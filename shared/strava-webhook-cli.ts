@@ -13,6 +13,30 @@ export function stripWebhookPathSecret(url: string): string {
 	return url.replace(/(\/webhooks\/strava)\/[^/?#]+$/, "$1");
 }
 
+/** Trích `origin` HTTPS của `vars.APP_URL` từ `wrangler.jsonc` (hỗ trợ cả `workers.dev` lẫn tên miền riêng T5.12). */
+export function extractWranglerAppUrl(wranglerJsonc: string): string | null {
+	const match = /"APP_URL"\s*:\s*"([^"]+)"/.exec(wranglerJsonc);
+	const raw = match?.[1]?.trim();
+	if (!raw) {
+		return null;
+	}
+	try {
+		const parsed = new URL(raw);
+		return parsed.protocol === "https:" ? parsed.origin : null;
+	} catch {
+		return null;
+	}
+}
+
+export function resolveProdWebhookCallbackUrl(wranglerJsonc?: string): string {
+	const appOrigin = wranglerJsonc ? extractWranglerAppUrl(wranglerJsonc) : null;
+	return appOrigin ? `${appOrigin}/webhooks/strava` : PROD_WEBHOOK_CALLBACK_URL;
+}
+
+export interface ParseStravaWebhookCliOptions {
+	readonly prodCallbackBaseUrl?: string;
+}
+
 export type StravaWebhookAction = "list" | "create" | "delete";
 
 export interface StravaPushSubscription {
@@ -124,6 +148,30 @@ function validateWebhookCallbackUrl(rawUrl: string): string {
 	return parsed.toString();
 }
 
+function buildEffectiveCallbackUrl(
+	callbackUrl: string | undefined,
+	effectiveProdBaseUrl: string,
+	pathSecret: string | undefined,
+): string {
+	if (callbackUrl === undefined) {
+		return validateWebhookCallbackUrl(
+			pathSecret
+				? `${effectiveProdBaseUrl}/${pathSecret}`
+				: effectiveProdBaseUrl,
+		);
+	}
+	const validatedExplicit = validateWebhookCallbackUrl(callbackUrl);
+	// Nếu người vận hành truyền `--callback-url https://<domain>/webhooks/strava` không kèm secret trên argv
+	// nhưng đã nạp `STRAVA_WEBHOOK_PATH_SECRET` trong env → tự nối secret từ env để không lộ trên `ps aux`.
+	if (
+		pathSecret !== undefined &&
+		stripWebhookPathSecret(validatedExplicit) === validatedExplicit
+	) {
+		return validateWebhookCallbackUrl(`${validatedExplicit}/${pathSecret}`);
+	}
+	return validatedExplicit;
+}
+
 /**
  * Phân tích tham số CLI `pnpm strava:webhook -- list|create|delete` và biến môi trường của người vận hành (T2.13).
  * Chặn nhầm lẫn giữa app prod (302438) và môi trường dev.
@@ -131,6 +179,7 @@ function validateWebhookCallbackUrl(rawUrl: string): string {
 export function parseStravaWebhookCli(
 	rawArgs: readonly string[],
 	envVars: Record<string, string | undefined>,
+	options: ParseStravaWebhookCliOptions = {},
 ): ParsedStravaWebhookCommand {
 	const args = rawArgs[0] === "--" ? rawArgs.slice(1) : [...rawArgs];
 	const actionRaw = args[0];
@@ -238,46 +287,47 @@ export function parseStravaWebhookCli(
 			"STRAVA_WEBHOOK_PATH_SECRET must be 24-128 chars of [A-Za-z0-9_-]",
 		);
 	}
-	const validatedUrl = validateWebhookCallbackUrl(
-		callbackUrl ??
-			(pathSecret
-				? `${PROD_WEBHOOK_CALLBACK_URL}/${pathSecret}`
-				: PROD_WEBHOOK_CALLBACK_URL),
+	const effectiveProdBaseUrl = stripWebhookPathSecret(
+		validateWebhookCallbackUrl(
+			options.prodCallbackBaseUrl ?? PROD_WEBHOOK_CALLBACK_URL,
+		),
+	);
+	const validatedUrl = buildEffectiveCallbackUrl(
+		callbackUrl,
+		effectiveProdBaseUrl,
+		pathSecret,
 	);
 	const baseUrl = stripWebhookPathSecret(validatedUrl);
 
+	// Bảo vệ an toàn theo docs/18 §8.5 & T2.13: không gắn nhầm app dev vào prod URL hoặc gắn app prod 302438 vào tunnel dev
+	if (!allowCustomTarget) {
+		if (baseUrl === effectiveProdBaseUrl && clientId !== PROD_STRAVA_APP_ID) {
+			throw new AppError(
+				"VALIDATION_ERROR",
+				400,
+				`Production callback ${effectiveProdBaseUrl} only accepts prod Strava app ${PROD_STRAVA_APP_ID} (got ${clientId})`,
+			);
+		}
+		if (clientId === PROD_STRAVA_APP_ID && baseUrl !== effectiveProdBaseUrl) {
+			throw new AppError(
+				"VALIDATION_ERROR",
+				400,
+				`Prod Strava app ${PROD_STRAVA_APP_ID} must register ${effectiveProdBaseUrl} (use separate dev app for tunnels)`,
+			);
+		}
+	}
+
 	// Callback prod BẮT BUỘC có secret trong path (review S1): payload Strava không ký,
-	// thiếu secret thì ai biết subscription_id + athlete id cũng đốt được quota Strava.
-	if (baseUrl === PROD_WEBHOOK_CALLBACK_URL && baseUrl === validatedUrl) {
+	// thiếu secret thì ai biết subscription_id + athlete id cũng đốt được quota Strava (kể cả khi đổi tên miền riêng T5.12).
+	if (
+		(baseUrl === effectiveProdBaseUrl || clientId === PROD_STRAVA_APP_ID) &&
+		baseUrl === validatedUrl
+	) {
 		throw new AppError(
 			"VALIDATION_ERROR",
 			400,
 			"Production callback requires STRAVA_WEBHOOK_PATH_SECRET (same value as the Worker secret)",
 		);
-	}
-
-	// Bảo vệ an toàn theo docs/18 §8.5 & T2.13: không gắn nhầm app dev vào prod URL hoặc gắn app prod 302438 vào tunnel dev
-	if (!allowCustomTarget) {
-		if (
-			baseUrl === PROD_WEBHOOK_CALLBACK_URL &&
-			clientId !== PROD_STRAVA_APP_ID
-		) {
-			throw new AppError(
-				"VALIDATION_ERROR",
-				400,
-				`Production callback ${PROD_WEBHOOK_CALLBACK_URL} only accepts prod Strava app ${PROD_STRAVA_APP_ID} (got ${clientId})`,
-			);
-		}
-		if (
-			clientId === PROD_STRAVA_APP_ID &&
-			baseUrl !== PROD_WEBHOOK_CALLBACK_URL
-		) {
-			throw new AppError(
-				"VALIDATION_ERROR",
-				400,
-				`Prod Strava app ${PROD_STRAVA_APP_ID} must register ${PROD_WEBHOOK_CALLBACK_URL} (use separate dev app for tunnels)`,
-			);
-		}
 	}
 
 	return {

@@ -41,7 +41,8 @@ export const eventsCopy = {
 		reasonLabel: "Lý do công khai:",
 		reasonFallback: "Vi phạm thể lệ giải",
 		expiresLabel: (dateText: string) => `Hiệu lực đến: ${dateText}`,
-		scopeNote: "Phạm vi: Áp dụng theo quyết định của Ban Tổ Chức (BR-19).",
+		scopeNote: "Phạm vi: Áp dụng theo quyết định của Ban Tổ Chức.",
+		helpLink: "Xem quy trình kháng nghị",
 		appealCta: "Gửi kháng nghị",
 		appealOpenBadge: "Kháng nghị đang chờ xử lý",
 		appealRejectedBadge: "Kháng nghị đã bị từ chối",
@@ -50,7 +51,7 @@ export const eventsCopy = {
 	appealDialog: {
 		title: "Gửi kháng nghị tới Ban Tổ Chức",
 		description:
-			"Mỗi quyết định chặn được gửi tối đa 1 kháng nghị đang mở. Kháng nghị sẽ do một Quản trị viên độc lập xem xét (BR-20).",
+			"Mỗi quyết định chặn được gửi tối đa 1 kháng nghị đang mở. Kháng nghị sẽ do một Quản trị viên độc lập xem xét.",
 		scopeLabel: "Phạm vi chặn:",
 		scopeGlobal: "Toàn CLB (mọi sự kiện)",
 		scopeEventFallback: "Sự kiện CLB",

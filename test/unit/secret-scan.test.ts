@@ -7,18 +7,35 @@ describe("findSecretLeaks (unit)", () => {
 	const scan = (path: string, content = "") =>
 		findSecretLeaks([{ path, content }]);
 
-	it.each([".dev.vars", "web/.env", ".env.production", "keys/server.pem"])(
-		"flags forbidden file %s",
-		(path) => {
-			expect(scan(path)).toEqual([
-				{ path, line: 0, rule: "forbidden-file", masked: "" },
-			]);
-		},
-	);
+	it.each([
+		".dev.vars",
+		"web/.env",
+		".env.production",
+		"keys/server.pem",
+		"clb-race-backup-20261203T190000Z.sql.enc",
+		"tmp/clb-race-backup.sql.enc.sha256",
+		"backup.sql",
+		"restored-prod.sql",
+	])("flags forbidden file %s", (path) => {
+		expect(scan(path)).toEqual([
+			{ path, line: 0, rule: "forbidden-file", masked: "" },
+		]);
+	});
 
-	it("allows the committed example env file", () => {
+	it("allows committed schema, migration, seed SQL, and example env files", () => {
 		expect(
-			scan(".dev.vars.example", "TOKEN_ENC_KEY=\nSESSION_SECRET=\n"),
+			findSecretLeaks([
+				{
+					path: ".dev.vars.example",
+					content: "TOKEN_ENC_KEY=\nSESSION_SECRET=\n",
+				},
+				{ path: "docs/schema.sql", content: "CREATE TABLE users (id INT);" },
+				{
+					path: "migrations/0001_init.sql",
+					content: "CREATE TABLE events (id INT);",
+				},
+				{ path: "seed/dev.sql", content: "INSERT INTO events VALUES (1);" },
+			]),
 		).toEqual([]);
 	});
 
@@ -92,5 +109,53 @@ describe("findSecretLeaks (unit)", () => {
 			"x\r\ny\r\nCLOUDFLARE_API_TOKEN=Rk2mPq9ZtW4xYb7NcV1sLd8Hf3Gj6Ka0\r\n",
 		);
 		expect(findings.map((f) => f.line)).toEqual([3]);
+	});
+
+	it("detects OPS_TOKEN literal assignments and masks the secret (T5.2)", () => {
+		const secret = ["Qp9w", "M4kR", "8vT2", "nL6x", "B3cH", "7dF1"].join("");
+		const findings = scan(
+			"src/ops.ts",
+			`const x = { OPS_TOKEN: "${secret}" };`,
+		);
+		expect(findings).toHaveLength(1);
+		expect(findings[0]).toMatchObject({
+			path: "src/ops.ts",
+			line: 1,
+			rule: "assignment:OPS_TOKEN",
+		});
+		expect(JSON.stringify(findings)).not.toContain(secret);
+	});
+
+	it("detects BACKUP_PASSPHRASE leaks (including multi-word passphrases with spaces) while ignoring GitHub Actions secret expressions (T5.3)", () => {
+		const passphrase = ["Kp9!wM4@", "rT8#vN2$", "xL6%bC3^", "hF7&dG1*"].join(
+			"",
+		);
+		const spacedPassphrase = [
+			"horse battery",
+			"staple purple",
+			"monkey 2026!",
+		].join(" ");
+		const findings = scan(
+			"scripts/leak.sh",
+			[
+				`BACKUP_PASSPHRASE: ${"$"}{{ secrets.BACKUP_PASSPHRASE }}`,
+				"# BACKUP_PASSPHRASE=",
+				`export BACKUP_PASSPHRASE=${passphrase}`,
+				`BACKUP_PASSPHRASE="${spacedPassphrase}"`,
+			].join("\n"),
+		);
+		expect(findings).toHaveLength(2);
+		expect(findings[0]).toMatchObject({
+			path: "scripts/leak.sh",
+			line: 3,
+			rule: "assignment:BACKUP_PASSPHRASE",
+		});
+		expect(findings[1]).toMatchObject({
+			path: "scripts/leak.sh",
+			line: 4,
+			rule: "assignment:BACKUP_PASSPHRASE",
+		});
+		expect(JSON.stringify(findings)).not.toContain(passphrase);
+		expect(JSON.stringify(findings)).not.toContain(spacedPassphrase);
 	});
 });

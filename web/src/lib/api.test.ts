@@ -568,6 +568,7 @@ describe("lib/api", () => {
 					team_name: "Đội Sáng",
 					points_km: 64.5,
 					total_km: 60.0,
+					strava_km: 62.5,
 					valid_days: 12,
 					valid_activities: 12,
 					review_activities: 0,

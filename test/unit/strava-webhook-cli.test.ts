@@ -1,8 +1,10 @@
 import {
 	executeStravaWebhookCommand,
+	extractWranglerAppUrl,
 	PROD_STRAVA_APP_ID,
 	PROD_WEBHOOK_CALLBACK_URL,
 	parseStravaWebhookCli,
+	resolveProdWebhookCallbackUrl,
 	STRAVA_PUSH_SUBSCRIPTIONS_URL,
 	stripWebhookPathSecret,
 	upsertWranglerSubscriptionId,
@@ -220,5 +222,63 @@ describe("T2.13 — pnpm strava:webhook CLI parser, HTTP client & wrangler.jsonc
 		const updated = upsertWranglerSubscriptionId(inserted, 987_654);
 		expect(updated).toContain('"STRAVA_SUBSCRIPTION_ID": "987654"');
 		expect(updated).not.toContain("120475");
+	});
+
+	it("4) supports custom CLB domain migration (T5.12 / docs/22 §6.1) via wrangler APP_URL or --allow-custom-target without exposing path secret in argv", () => {
+		const customWrangler = SAMPLE_WRANGLER_JSONC.replace(
+			"https://ltr.uprace.workers.dev",
+			"https://race.clbchaybo.vn/",
+		);
+		expect(extractWranglerAppUrl(customWrangler)).toBe(
+			"https://race.clbchaybo.vn",
+		);
+		const resolvedBase = resolveProdWebhookCallbackUrl(customWrangler);
+		expect(resolvedBase).toBe("https://race.clbchaybo.vn/webhooks/strava");
+
+		// Sau khi sửa APP_URL trong wrangler.jsonc (Bước 2 docs/22 §6.1), `create` tự dùng domain mới + nối secret từ env
+		const fromWranglerCmd = parseStravaWebhookCli(["create"], prodCreateEnv, {
+			prodCallbackBaseUrl: resolvedBase,
+		});
+		expect(fromWranglerCmd).toEqual({
+			action: "create",
+			clientId: PROD_STRAVA_APP_ID,
+			clientSecret: "SUPER_SECRET_CLIENT_CANARY",
+			verifyToken: "SUPER_SECRET_VERIFY_CANARY",
+			callbackUrl: `https://race.clbchaybo.vn/webhooks/strava/${PATH_SECRET}`,
+			writeWrangler: true,
+		});
+
+		// Khi truyền --allow-custom-target --callback-url không kèm secret trên argv, CLI tự nối STRAVA_WEBHOOK_PATH_SECRET từ env
+		const explicitDomainCmd = parseStravaWebhookCli(
+			[
+				"--",
+				"create",
+				"--allow-custom-target",
+				"--callback-url",
+				"https://race.clbchaybo.vn/webhooks/strava",
+			],
+			prodCreateEnv,
+		);
+		expect(explicitDomainCmd).toEqual({
+			action: "create",
+			clientId: PROD_STRAVA_APP_ID,
+			clientSecret: "SUPER_SECRET_CLIENT_CANARY",
+			verifyToken: "SUPER_SECRET_VERIFY_CANARY",
+			callbackUrl: `https://race.clbchaybo.vn/webhooks/strava/${PATH_SECRET}`,
+			writeWrangler: true,
+		});
+
+		// App prod 302438 dùng --allow-custom-target nhưng quên đặt STRAVA_WEBHOOK_PATH_SECRET vẫn bị chặn tuyệt đối
+		expect(() =>
+			parseStravaWebhookCli(
+				[
+					"create",
+					"--allow-custom-target",
+					"--callback-url",
+					"https://race.clbchaybo.vn/webhooks/strava",
+				],
+				prodEnv,
+			),
+		).toThrow(/STRAVA_WEBHOOK_PATH_SECRET/);
 	});
 });

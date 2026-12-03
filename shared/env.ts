@@ -2,6 +2,28 @@ import { z } from "zod";
 
 const BASE64_REGEX = /^[A-Za-z0-9+/]+={0,2}$/;
 export const TOKEN_ENC_KEY_BYTES = 32;
+export const OPS_TOKEN_MIN_LENGTH = 16;
+export const OPS_TOKEN_MAX_LENGTH = 256;
+
+/**
+ * Kiểm tra `OPS_TOKEN` hợp lệ: 16..256 ký tự, không chứa khoảng trắng hay ký tự điều khiển ASCII/Unicode.
+ */
+export function isValidOpsToken(value: string): boolean {
+	if (
+		value.length < OPS_TOKEN_MIN_LENGTH ||
+		value.length > OPS_TOKEN_MAX_LENGTH ||
+		/\s/.test(value)
+	) {
+		return false;
+	}
+	for (let i = 0; i < value.length; i++) {
+		const code = value.charCodeAt(i);
+		if (code <= 0x20 || code === 0x7f) {
+			return false;
+		}
+	}
+	return true;
+}
 
 /**
  * Giải mã base64 chuẩn (canonical) sang Uint8Array bằng Web API thuần.
@@ -133,6 +155,20 @@ export const envSchema = z.object({
 		.trim()
 		.regex(/^[A-Za-z0-9_-]{24,128}$/, {
 			error: "Must be 24-128 chars of [A-Za-z0-9_-]",
+		})
+		.optional(),
+	// Secret vận hành bảo vệ `GET /api/ops/health` (T5.2, docs/03 §1, docs/07 §5.1).
+	OPS_TOKEN: z
+		.string()
+		.trim()
+		.min(OPS_TOKEN_MIN_LENGTH, {
+			error: `Must be at least ${OPS_TOKEN_MIN_LENGTH} characters`,
+		})
+		.max(OPS_TOKEN_MAX_LENGTH, {
+			error: `Must be at most ${OPS_TOKEN_MAX_LENGTH} characters`,
+		})
+		.refine(isValidOpsToken, {
+			error: "Must not contain whitespace or control characters",
 		})
 		.optional(),
 });

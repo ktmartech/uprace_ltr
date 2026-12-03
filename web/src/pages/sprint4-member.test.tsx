@@ -104,6 +104,7 @@ function makeJoinedProgress(
 		team_name: "Đội Bình Minh",
 		points_km: 42.5,
 		total_km: 36.0,
+		strava_km: 36.0,
 		valid_days: 7,
 		valid_activities: 8,
 		review_activities: 0,

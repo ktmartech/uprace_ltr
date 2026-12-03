@@ -1,3 +1,5 @@
+import type { EventSummary } from "@shared/events";
+import { useQuery } from "@tanstack/react-query";
 import { Activity, Calendar, Shield, Trophy, User } from "lucide-react";
 import {
 	lazy,
@@ -20,7 +22,7 @@ import {
 } from "@/components/StravaBrand";
 import { copy } from "@/copy";
 import { useMe } from "@/hooks/useMe";
-import { onConsentRequired } from "@/lib/api";
+import { ApiError, eventKeys, fetchEvents, onConsentRequired } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const LazyConsentDialog = lazy(async () => ({
@@ -30,6 +32,25 @@ const LazyConsentDialog = lazy(async () => ({
 const LazyAdminNavBadge = lazy(async () => ({
 	default: (await import("@/components/admin/AdminNavBadge")).AdminNavBadge,
 }));
+
+/** Chọn giải mặc định theo độ ưu tiên trạng thái (ưu tiên giải đã tham gia nếu cùng mức). */
+function pickDefaultEventSlug(events: readonly EventSummary[]): string | null {
+	const preferredStatuses: readonly EventSummary["status"][] = [
+		"running",
+		"grace",
+		"awaiting_finalize",
+		"finalized",
+	];
+	for (const status of preferredStatuses) {
+		const joined = events.find((ev) => ev.status === status && ev.joined);
+		if (joined) return joined.slug;
+		const found = events.find((ev) => ev.status === status);
+		if (found) return found.slug;
+	}
+	const anyJoined = events.find((ev) => ev.joined);
+	if (anyJoined) return anyJoined.slug;
+	return events[0]?.slug ?? null;
+}
 
 /** Rút 2 chữ cái đầu từ tên hiển thị (vd "Nguyễn Tất Thủy" → "NT", "Lan" → "LA"). */
 export function getInitials(displayName: string): string {
@@ -109,16 +130,16 @@ function ShellContent() {
 	}, []);
 
 	const signedIn = me.data ?? null;
-	const needsConsent = signedIn !== null && signedIn.consent_at === null;
+	const isPublicDocRoute = pathname === "/privacy" || pathname === "/help";
 	const canShowConsent = me.isPending || signedIn !== null;
+	const autoConsentOpen =
+		!isPublicDocRoute &&
+		signedIn !== null &&
+		signedIn.consent_at === null &&
+		dismissedUserId !== signedIn.id;
 	const shouldMountConsent =
-		canShowConsent && (needsConsent || manualConsentOpen);
-	const consentOpen =
-		canShowConsent &&
-		(manualConsentOpen ||
-			(signedIn !== null &&
-				signedIn.consent_at === null &&
-				dismissedUserId !== signedIn.id));
+		canShowConsent && (manualConsentOpen || autoConsentOpen);
+	const consentOpen = canShowConsent && (manualConsentOpen || autoConsentOpen);
 
 	const handleConsentOpenChange = useCallback(
 		(nextOpen: boolean) => {
@@ -145,17 +166,43 @@ function ShellContent() {
 
 	const searchParams = new URLSearchParams(search);
 	const tab = searchParams.get("tab");
+	const eventParamSlug = searchParams.get("event")?.trim() || null;
+	const explicitSlug = slug ?? eventParamSlug;
 	const isAdmin = signedIn?.role === "admin";
 
-	const leaderboardTo = slug ? `/events/${slug}/leaderboard` : "/events";
-	const activityLogTo = slug
-		? `/activities?event=${encodeURIComponent(slug)}`
+	const canResolveDefaultEvent =
+		explicitSlug === null &&
+		!isPublicDocRoute &&
+		!me.isPending &&
+		signedIn !== null &&
+		signedIn.consent_at !== null;
+
+	const eventsQuery = useQuery({
+		queryKey: eventKeys.list(),
+		queryFn: fetchEvents,
+		enabled: canResolveDefaultEvent,
+		retry: (failureCount, error) => {
+			if (error instanceof ApiError && error.status < 500) return false;
+			return failureCount < 1;
+		},
+	});
+
+	const defaultSlug = useMemo(
+		() => pickDefaultEventSlug(eventsQuery.data?.events ?? []),
+		[eventsQuery.data?.events],
+	);
+	const activeSlug = explicitSlug ?? defaultSlug;
+	const encodedActiveSlug = activeSlug ? encodeURIComponent(activeSlug) : null;
+
+	const leaderboardTo = encodedActiveSlug
+		? `/events/${encodedActiveSlug}/leaderboard`
+		: "/events";
+	const activityLogTo = encodedActiveSlug
+		? `/activities?event=${encodedActiveSlug}`
 		: "/activities";
-	const myProgressTo = slug
-		? `/events/${slug}/me`
-		: signedIn
-			? "/me"
-			: "/events";
+	const myProgressTo = encodedActiveSlug
+		? `/events/${encodedActiveSlug}/me`
+		: "/events";
 
 	const isLeaderboardActive =
 		pathname.endsWith("/leaderboard") ||
@@ -164,9 +211,9 @@ function ShellContent() {
 
 	const isActivityLogActive = pathname.startsWith("/activities");
 	const isAdminActive = pathname.startsWith("/admin");
+	const isMeProfileActive = pathname === "/me";
 
 	const isMyProgressActive =
-		pathname === "/me" ||
 		(Boolean(slug) && pathname === `/events/${slug}/me`) ||
 		(Boolean(slug) &&
 			pathname === `/events/${slug}` &&
@@ -278,7 +325,13 @@ function ShellContent() {
 									<LiveIndicator status={status} />
 									<Link
 										to="/me"
-										className="inline-flex items-center gap-2 rounded-pill border border-border bg-surface py-1 pl-1 pr-3 text-sm font-semibold text-ink transition-colors duration-[var(--duration-fast)] hover:bg-subtle"
+										aria-current={isMeProfileActive ? "page" : undefined}
+										className={cn(
+											"inline-flex items-center gap-2 rounded-pill border py-1 pl-1 pr-3 text-sm font-semibold transition-colors duration-[var(--duration-fast)]",
+											isMeProfileActive
+												? "border-brand-600 bg-tint text-brand-text"
+												: "border-border bg-surface text-ink hover:bg-subtle",
+										)}
 									>
 										{signedIn.avatar_url ? (
 											<img
@@ -325,6 +378,12 @@ function ShellContent() {
 							<span>{copy.shell.footer.compliance}</span>
 						</div>
 						<div className="flex flex-wrap items-center gap-4">
+							<Link
+								to="/help"
+								className="font-medium underline underline-offset-4 hover:text-ink"
+							>
+								{copy.nav.help}
+							</Link>
 							<Link
 								to="/privacy"
 								className="font-medium underline underline-offset-4 hover:text-ink"

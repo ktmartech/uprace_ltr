@@ -67,6 +67,7 @@ export const AUDIT_ACTIONS = [
 	"view_private_activity",
 	"export_event_csv",
 	"resync_user",
+	"reconcile_user",
 	"delete_account",
 	"grant_admin",
 	"revoke_admin",

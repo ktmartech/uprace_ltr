@@ -669,6 +669,7 @@ const MY_PROGRESS_JOINED = {
 	team_name: "Đội Tia Chớp",
 	points_km: 106.0,
 	total_km: 88.5,
+	strava_km: 93.5,
 	valid_days: 11,
 	valid_activities: 9,
 	review_activities: 1,
@@ -1609,6 +1610,69 @@ function startLocalMockServer() {
 				return;
 			}
 
+			if (pathname === "/api/admin/events/1/reconciliation") {
+				sendJson(res, 200, {
+					event_id: 1,
+					summary: {
+						participants_count: 2,
+						discrepancy_count: 1,
+						unexplained_count: 0,
+						total_strava_km: 215.3,
+						total_valid_km: 210.3,
+						total_points_km: 250.2,
+					},
+					items: [
+						{
+							user_id: 6,
+							display_name: "Phạm Thu Trang",
+							user_status: "active",
+							team_id: 2,
+							team_name: "Đội Tia Chớp",
+							blocked: false,
+							strava_km: 93.5,
+							valid_km: 88.5,
+							points_km: 106.0,
+							delta_km: 5.0,
+							unexplained_km: 0,
+							unexplained: false,
+							counts: {
+								total: 10,
+								valid: 9,
+								review: 0,
+								rejected: 1,
+								duplicate: 0,
+								unevaluated: 0,
+							},
+							breakdown: [{ code: "MANUAL", km: 5.0, count: 1 }],
+						},
+						{
+							user_id: 1,
+							display_name: "Nguyễn Ngọc Uý",
+							user_status: "active",
+							team_id: 1,
+							team_name: "Đội Bình Minh",
+							blocked: false,
+							strava_km: 121.8,
+							valid_km: 121.8,
+							points_km: 144.2,
+							delta_km: 0,
+							unexplained_km: 0,
+							unexplained: false,
+							counts: {
+								total: 14,
+								valid: 14,
+								review: 0,
+								rejected: 0,
+								duplicate: 0,
+								unevaluated: 0,
+							},
+							breakdown: [],
+						},
+					],
+				});
+				return;
+			}
+
 			if (pathname === "/api/admin/events/1/audit-log") {
 				sendJson(res, 200, {
 					items: [
@@ -1970,6 +2034,16 @@ const REACT_ROUTES = [
 		waitForText: "Hàng chờ duyệt hoạt động",
 	},
 	{
+		slug: "admin-event-reconciliation",
+		path: "/admin/events/1?tab=reconciliation",
+		guest: false,
+		admin: true,
+		joined: true,
+		blocked: false,
+		waitLiveWs: false,
+		waitForText: "Đối soát quãng đường theo vận động viên",
+	},
+	{
 		slug: "admin-event-suspects",
 		path: "/admin/events/1?tab=suspects",
 		guest: false,
@@ -1998,6 +2072,24 @@ const REACT_ROUTES = [
 		blocked: false,
 		waitLiveWs: false,
 		waitForText: "Nhật ký quyết định",
+	},
+	{
+		slug: "privacy",
+		path: "/privacy",
+		guest: false,
+		joined: true,
+		blocked: false,
+		waitLiveWs: false,
+		waitForText: "Chính sách quyền riêng tư & dữ liệu Strava",
+	},
+	{
+		slug: "help",
+		path: "/help",
+		guest: false,
+		joined: true,
+		blocked: false,
+		waitLiveWs: false,
+		waitForText: "Hướng dẫn vận động viên & Câu hỏi thường gặp",
 	},
 ];
 

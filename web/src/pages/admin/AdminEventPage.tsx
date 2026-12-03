@@ -28,6 +28,7 @@ import {
 	validateEventInfoDraft,
 } from "@/components/admin/EventInfoTab";
 import { OpsHeaderBar } from "@/components/admin/OpsHeaderBar";
+import { ReconciliationTab } from "@/components/admin/ReconciliationTab";
 import { ReviewQueueTab } from "@/components/admin/ReviewQueueTab";
 import {
 	extractSportChipsFromRules,
@@ -69,6 +70,7 @@ type AdminEventTabKey =
 	| "boards"
 	| "rules"
 	| "review"
+	| "reconciliation"
 	| "suspects"
 	| "blocks"
 	| "audit";
@@ -79,6 +81,7 @@ const ALL_EVENT_TABS: readonly AdminEventTabKey[] = [
 	"boards",
 	"rules",
 	"review",
+	"reconciliation",
 	"suspects",
 	"blocks",
 	"audit",
@@ -624,6 +627,9 @@ export function AdminEventPage() {
 								<span>{adminCopy.eventPage.tabs.review}</span>
 								<TabsCount>{detail.counts.review}</TabsCount>
 							</TabsTrigger>
+							<TabsTrigger value="reconciliation">
+								<span>{adminCopy.eventPage.tabs.reconciliation}</span>
+							</TabsTrigger>
 							<TabsTrigger value="suspects">
 								<span>{adminCopy.eventPage.tabs.suspects}</span>
 								<TabsCount>{detail.counts.suspects}</TabsCount>
@@ -680,6 +686,14 @@ export function AdminEventPage() {
 							<ReviewQueueTab
 								eventId={detail.id}
 								eventSlug={detail.slug}
+								timezone={detail.timezone}
+								isFinalized={isFinalized}
+							/>
+						</TabsContent>
+						<TabsContent value="reconciliation">
+							<ReconciliationTab
+								key={detail.id}
+								eventId={detail.id}
 								timezone={detail.timezone}
 								isFinalized={isFinalized}
 							/>

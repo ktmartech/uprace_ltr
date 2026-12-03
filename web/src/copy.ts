@@ -1,9 +1,9 @@
 import { shellCopy } from "@/copy/shell";
 
 /**
- * Mọi chuỗi giao diện (tiếng Việt) gom ở đây (rule 11 §i18n).
- * Nội dung consent: `CONSENT_COPY_VI` (`@shared/me`).
- * Các màn hình mới có thể tách module trong `web/src/copy/*.ts` rồi gộp vào `copy`.
+ * Chuỗi giao diện dùng chung cho khung ứng dụng (Layout, HomePage, MePage, ConsentDialog — rule 11 §i18n).
+ * Nội dung các màn hình tải trễ (`@/copy/privacy`, `@/copy/help`, `@/copy/events`, `@/copy/admin`…)
+ * phải được trang lazy import trực tiếp để không làm phình bundle JS khởi tạo.
  */
 export const copy = {
 	appName: "CLB Race",
@@ -16,6 +16,7 @@ export const copy = {
 		activityLog: shellCopy.desktopNav.activityLog,
 		manageEvents: shellCopy.desktopNav.manageEvents,
 		me: "Hồ sơ",
+		help: "Hướng dẫn & FAQ",
 		privacy: "Quyền riêng tư",
 	},
 	home: {
@@ -27,6 +28,7 @@ export const copy = {
 			"Ngắt kết nối bất cứ lúc nào.",
 		],
 		connectLabel: "Kết nối với Strava",
+		authErrorHelpLink: "Xem hướng dẫn kết nối & cấp quyền Strava",
 		termsPrefix: "Khi kết nối, bạn đồng ý với",
 		privacyLink: "chính sách quyền riêng tư",
 		goToMe: "Xem hồ sơ của bạn",
@@ -41,6 +43,7 @@ export const copy = {
 	consent: {
 		visibleHeading: "Thành viên khác trong CLB xem được",
 		neverHeading: "Không bao giờ hiển thị cho người khác",
+		privacyLink: "Xem toàn văn Chính sách quyền riêng tư",
 		accept: "Đồng ý và tiếp tục",
 		later: "Để sau",
 		saving: "Đang lưu…",
@@ -55,6 +58,7 @@ export const copy = {
 		scopeLabel: "Quyền Strava",
 		scopeOk: "Đầy đủ — đọc được hoạt động",
 		scopeMissing: "Thiếu quyền đọc hoạt động",
+		scopeHelpLink: "Xem hướng dẫn cấp quyền",
 		reconnect: "Kết nối lại Strava",
 		consentLabel: "Chia sẻ số liệu",
 		consentGiven: (date: string) => `Đã đồng ý ngày ${date}`,
@@ -63,13 +67,6 @@ export const copy = {
 		logout: "Đăng xuất",
 		loggingOut: "Đang đăng xuất…",
 		avatarAlt: (name: string) => `Ảnh đại diện của ${name}`,
-	},
-	privacy: {
-		title: "Quyền riêng tư & dữ liệu Strava",
-		intro:
-			"CLB Race chỉ dùng dữ liệu Strava để tính kết quả giải chạy của CLB. Dữ liệu không được bán, chia sẻ cho bên thứ ba hay dùng để huấn luyện AI.",
-		revoke:
-			"Bạn có thể thu hồi quyền tại Strava → Cài đặt → Ứng dụng của tôi. Khi thu hồi, toàn bộ dữ liệu Strava của bạn (hoạt động, tên, ảnh, giới tính) bị xoá khỏi hệ thống; kết quả chính thức của các giải đã chốt chỉ còn ở dạng ẩn danh (“VĐV đã rời”).",
 	},
 	common: {
 		loading: "Đang tải…",

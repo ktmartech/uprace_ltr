@@ -34,6 +34,7 @@ import {
 	createMeActivitiesRoutes,
 	type MeActivitiesRouteOptions,
 } from "./routes/me-activities";
+import { createOpsRoutes, type OpsRouteOptions } from "./routes/ops";
 import { createStatsRoutes, type StatsRouteOptions } from "./routes/stats";
 import {
 	createWebhookRoutes,
@@ -49,10 +50,12 @@ export interface AppOptions
 		LiveRouteOptions,
 		MeActivitiesRouteOptions,
 		ActivitiesRouteOptions,
+		OpsRouteOptions,
 		StatsRouteOptions {
 	readonly requestLogSink?: (line: string) => void;
 	readonly clubActivitiesMaxPerMinute?: number;
 	readonly randomBytes?: AdminRouteOptions["randomBytes"];
+	readonly activitySource?: AdminRouteOptions["activitySource"];
 	readonly onAdminLeaderboardChanged?: AdminRouteOptions["onLeaderboardChanged"];
 }
 
@@ -132,12 +135,13 @@ export function createApp(options: AppOptions = {}) {
 		}),
 	);
 
-	// 9. Quản trị & vận hành `/api/admin/*` (T4.2–T4.9, T4.12, T4.13)
+	// 9. Quản trị & vận hành `/api/admin/*` (T4.2–T4.9, T4.12, T4.13, T5.1)
 	instance.route(
 		"/api/admin",
 		createAdminRoutes({
 			now: options.now,
 			stravaFetch: options.stravaFetch,
+			activitySource: options.activitySource,
 			logSink: resolvedLogSink,
 			randomBytes: options.randomBytes,
 			onLeaderboardChanged:
@@ -154,7 +158,10 @@ export function createApp(options: AppOptions = {}) {
 		}),
 	);
 
-	// 10. Strava Webhook — ngoài CSRF/session (T2.8)
+	// 10. Giám sát vận hành tự động ngoài `/api/admin` (`Bearer OPS_TOKEN` — T5.2, docs/07 §5.1)
+	instance.route("/api/ops", createOpsRoutes({ now: options.now }));
+
+	// 11. Strava Webhook — ngoài CSRF/session (T2.8)
 	instance.route("/webhooks", createWebhookRoutes(options));
 
 	return instance;

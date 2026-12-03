@@ -56,6 +56,8 @@ describe("T4.1 Sprint 4 shared contracts (unit)", () => {
 		}
 		expect(isReasonRequiredAction("publish_event")).toBe(false);
 		expect(isReasonRequiredAction("export_event_csv")).toBe(false);
+		expect(AUDIT_ACTIONS).toContain("reconcile_user");
+		expect(isReasonRequiredAction("reconcile_user")).toBe(false);
 	});
 
 	it("slugifyEventName and generateEventSlug satisfy docs/20 §8.6", () => {

@@ -1,3 +1,6 @@
+import * as sharedBarrel from "@shared/index";
+import * as sharedReasonsModule from "@shared/reasons";
+import { OWNER_REASON_DEFINITIONS, OWNER_REASON_GUIDE } from "@shared/reasons";
 import { describe, expect, it, vi } from "vitest";
 import {
 	DUPLICATE_OF_PREFIX,
@@ -188,5 +191,35 @@ describe("src/rules/reasons.ts (T2.1 — docs/06 §3, docs/09 §5–6, docs/18 �
 		} finally {
 			dateNowSpy.mockRestore();
 		}
+	});
+
+	it("[BR-26] [BR-27] keeps OWNER_REASON_GUIDE 100% synced with REASON_DEFINITIONS while exposing ZERO internal points or directReview fields (T5.4, rule 07)", () => {
+		expect(sharedBarrel.OWNER_REASON_GUIDE).toBe(OWNER_REASON_GUIDE);
+		expect(OWNER_REASON_GUIDE.map((item) => item.code)).toEqual(
+			Object.keys(REASON_DEFINITIONS),
+		);
+
+		for (const item of OWNER_REASON_GUIDE) {
+			expect(Object.keys(item).sort()).toEqual(["code", "kind", "labelVi"]);
+			expect("points" in item).toBe(false);
+			expect("directReview" in item).toBe(false);
+			expect("risk_score" in item).toBe(false);
+
+			const serverDef = REASON_DEFINITIONS[item.code];
+			expect(item.kind).toBe(serverDef.kind);
+			expect(item.labelVi).toBe(serverDef.labelVi);
+		}
+
+		for (const def of Object.values(OWNER_REASON_DEFINITIONS)) {
+			expect(Object.keys(def).sort()).toEqual(["code", "kind", "labelVi"]);
+			expect("points" in def).toBe(false);
+			expect("directReview" in def).toBe(false);
+		}
+
+		// Ensure the entire @shared/reasons module serializes zero `points` / `directReview` keys or numeric weights
+		const serializedShared = JSON.stringify(sharedReasonsModule);
+		expect(serializedShared).not.toMatch(
+			/"points"|"directReview"|"risk_score"/,
+		);
 	});
 });

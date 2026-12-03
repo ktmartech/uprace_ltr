@@ -88,6 +88,7 @@ function makeJoinedProgress(
 		team_name: "Đội Tia Chớp",
 		points_km: 64.8,
 		total_km: 45.0,
+		strava_km: 45.0,
 		valid_days: 9,
 		valid_activities: 11,
 		review_activities: 1,
@@ -355,6 +356,60 @@ describe("MyProgressTab & DailyKmChart (T3.12c)", () => {
 		expect(
 			screen.getByRole("link", { name: /Kết nối với Strava/ }),
 		).toHaveAttribute("href", "/auth/strava");
+	});
+
+	it("[BR-11][BR-26] T5.1 displays owner strava_km alongside counted total_km and links directly to Nhật ký của tôi", async () => {
+		const user = userEvent.setup();
+		api.me = { ...member, consent_at: 1_796_000_000 };
+		const detail = makeEventDetail();
+		const progress = makeJoinedProgress({
+			total_km: 45,
+			strava_km: 58.2,
+			points_km: 64.8,
+		});
+
+		server.use(
+			http.get("*/api/events/:slug/me", () => HttpResponse.json(progress)),
+		);
+
+		let openedLogCount = 0;
+		const withCallbackView = renderIsolatedNode(
+			<MyProgressTab
+				detail={detail}
+				onOpenLogTab={() => {
+					openedLogCount += 1;
+				}}
+			/>,
+		);
+
+		expect(
+			await screen.findByText(
+				meEventCopy.progress.reconciliation.countedKmLabel,
+			),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(meEventCopy.progress.reconciliation.stravaKmLabel),
+		).toBeInTheDocument();
+		expect(screen.getByText("58.2")).toBeInTheDocument();
+		expect(
+			screen.getByText(meEventCopy.progress.reconciliation.diffHint("13.2")),
+		).toBeInTheDocument();
+
+		const openLogBtn = screen.getByRole("button", {
+			name: meEventCopy.progress.reconciliation.openMyLogCta,
+		});
+		await user.click(openLogBtn);
+		expect(openedLogCount).toBe(1);
+		withCallbackView.unmount();
+
+		renderIsolatedNode(<MyProgressTab detail={detail} />);
+		const openLogLink = await screen.findByRole("link", {
+			name: meEventCopy.progress.reconciliation.openMyLogCta,
+		});
+		expect(openLogLink).toHaveAttribute(
+			"href",
+			"/events/uprace-clb?tab=my-log",
+		);
 	});
 });
 

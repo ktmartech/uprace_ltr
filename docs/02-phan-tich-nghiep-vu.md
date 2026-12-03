@@ -93,13 +93,14 @@
 
 | # | Rủi ro | Mức | Giảm thiểu |
 |---|--------|-----|-----------|
-| R1 | **Giới hạn 10 VĐV** của app Strava mới. | Cao – chặn go-live | Nộp app review sớm (tuần 1), mô tả rõ use case CLB nội bộ. Dev/test với ≤10 người trong lúc chờ. |
+| R1 | **Giới hạn 10 VĐV** của app Strava mới. | Cao – chặn go-live | Nộp app review sớm (tuần 1), mô tả rõ use case CLB nội bộ. Dev/test với ≤10 người trong lúc chờ. Không nâng capacity → no-go với Strava, **không** lách bằng nhiều app; phương án B theo ma trận go/no-go [21 §8 ý 10](21-roadmap-buoc-5-pilot-va-go-live.md). |
 | R2 | **Điều khoản API cấm hiển thị dữ liệu Strava của user cho user khác** (kể cả public). BXH vi phạm nguyên văn. Strava chưa có phán quyết chính thức cho "giải nội bộ riêng tư" (dev hỏi trên community hub 2026 vẫn mở). | Cao | (1) Hỏi Strava trực tiếp trong form review, mô tả: chỉ thành viên CLB đã đăng nhập, có đồng ý, chỉ hiển thị tổng km. (2) Chỉ hiển thị **số liệu tổng hợp** (km, số ngày), không bản đồ/tên hoạt động/ảnh của người khác. (3) Thiết kế **nguồn dữ liệu trừu tượng** (`ActivitySource`) để có thể thêm Garmin/nhập file GPX/UpRace nếu Strava từ chối. |
 | R3 | Webhook bị lỡ / Strava trễ. | TB | Cron đối soát định kỳ + nút "Đồng bộ lại". |
 | R4 | Gian lận (đi xe, đeo đồng hồ cho người khác). | TB | Luật split/max speed → review; admin duyệt; quy chế CLB. Không thể chặn 100%. |
 | R5 | Rate limit Strava (200/15 phút, 2.000/ngày). | Thấp | Ngân sách gọi API ở [03 §5](03-kien-truc-ky-thuat.md#5-ngân-sách-quota). |
 | R6 | Khiếu nại do luật không minh bạch. | TB | Hiển thị lý do từng hoạt động; công bố thể lệ trong app. |
-| R7 | Người bảo trì rời CLB. | TB | Code đơn giản, tài liệu này, IaC (`wrangler.toml`), một tài khoản Cloudflare của CLB. |
+| R7 | Người bảo trì rời CLB. | TB | Code đơn giản, tài liệu này, IaC (`wrangler.jsonc`), một tài khoản Cloudflare của CLB, runbook vận hành cho admin BTC (`docs/22`, [21 T5.5](21-roadmap-buoc-5-pilot-va-go-live.md)). |
+| R8 | Địa chỉ công khai `ltr.uprace.workers.dev` chứa tên thương hiệu UpRace → dễ bị hiểu là sản phẩm của UpRace, bất lợi khi Strava duyệt app. | TB | Chuyển sang tên miền riêng của CLB **trước go-live**; pilot được giữ địa chỉ cũ [21 §8 ý 13](21-roadmap-buoc-5-pilot-va-go-live.md). |
 
 ## 7. Đánh giá tính khả thi
 

@@ -160,6 +160,13 @@ export function BlockedAthleteBanner({
 							) : (
 								<span>{meEventCopy.blocked.scopeNote}</span>
 							)}
+							<span aria-hidden> · </span>
+							<Link
+								to="/help"
+								className="font-semibold underline underline-offset-4 hover:opacity-80"
+							>
+								{meEventCopy.blocked.helpLink}
+							</Link>
 						</p>
 					</div>
 				</div>
@@ -380,13 +387,23 @@ function EventProgressSidebar({
 						)}
 
 						{resyncMutation.isError && (
-							<p
+							<div
 								role="alert"
 								className="mt-2.5 flex items-start gap-1.5 rounded-md border border-warn-border bg-warn-bg px-3 py-2 text-xs font-medium text-warn-text"
 							>
 								<CircleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-								<span>{resolveResyncErrorMessage(resyncMutation.error)}</span>
-							</p>
+								<div className="min-w-0">
+									<p>{resolveResyncErrorMessage(resyncMutation.error)}</p>
+									<p className="mt-1">
+										<Link
+											to="/help"
+											className="font-semibold underline underline-offset-4 hover:opacity-80"
+										>
+											{meEventCopy.resync.helpLink}
+										</Link>
+									</p>
+								</div>
+							</div>
 						)}
 					</div>
 				)}
@@ -478,6 +495,9 @@ function JoinedProgressContent({
 		progress.target_days > 0
 			? `${progress.valid_days}/${progress.target_days}`
 			: String(progress.valid_days);
+
+	const stravaDiffKm = Math.max(0, progress.strava_km - progress.total_km);
+	const hasStravaDiff = stravaDiffKm > 0.005;
 
 	return (
 		<div>
@@ -582,9 +602,18 @@ function JoinedProgressContent({
 						)}
 
 						{progress.backfill_status === "failed" && (
-							<p className="mb-4 flex items-center gap-2 rounded-md border border-warn-border bg-warn-bg px-3.5 py-2.5 text-xs font-medium text-warn-text">
+							<p
+								role="alert"
+								className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-warn-border bg-warn-bg px-3.5 py-2.5 text-xs font-medium text-warn-text"
+							>
 								<CircleAlert aria-hidden className="size-3.5 shrink-0" />
 								<span>{meEventCopy.progress.backfillFailed}</span>
+								<Link
+									to="/help"
+									className="font-semibold underline underline-offset-4 hover:opacity-80"
+								>
+									{meEventCopy.progress.backfillHelpLink}
+								</Link>
 							</p>
 						)}
 
@@ -660,6 +689,79 @@ function JoinedProgressContent({
 									ariaLabel={meEventCopy.progress.daysAriaLabel}
 									variant="brand"
 								/>
+							</div>
+						</div>
+
+						<div className="mt-5 rounded-md border border-border bg-surface p-3.5">
+							<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+								<div>
+									<div className="text-xs font-semibold text-ink-muted">
+										{meEventCopy.progress.reconciliation.countedKmLabel}
+									</div>
+									<div className="mt-0.5 font-display text-lg font-extrabold text-ok-text tabular-nums">
+										{formatKm(progress.total_km)}
+										<small className="ml-0.5 font-sans text-xs font-semibold text-ink-muted">
+											{meEventCopy.kpi.kmUnit}
+										</small>
+									</div>
+								</div>
+								<div>
+									<div className="text-xs font-semibold text-ink-muted">
+										{meEventCopy.progress.reconciliation.stravaKmLabel}
+									</div>
+									<div className="mt-0.5 font-display text-lg font-extrabold text-ink tabular-nums">
+										{formatKm(progress.strava_km)}
+										<small className="ml-0.5 font-sans text-xs font-semibold text-ink-muted">
+											{meEventCopy.kpi.kmUnit}
+										</small>
+									</div>
+								</div>
+							</div>
+
+							<div
+								className={cn(
+									"mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-2.5 text-xs",
+									hasStravaDiff
+										? "border-warn-border text-warn-text"
+										: "border-border-subtle text-ink-muted",
+								)}
+							>
+								<span className="font-medium tabular-nums">
+									{hasStravaDiff
+										? meEventCopy.progress.reconciliation.diffHint(
+												formatKm(stravaDiffKm),
+											)
+										: meEventCopy.progress.reconciliation.matchedHint}
+								</span>
+								{onOpenLogTab ? (
+									<Button
+										variant="ghost"
+										size="sm"
+										onClick={onOpenLogTab}
+										className="h-7 px-2 text-xs font-bold"
+									>
+										<span>
+											{meEventCopy.progress.reconciliation.openMyLogCta}
+										</span>
+										<ArrowRight aria-hidden />
+									</Button>
+								) : (
+									<Button
+										variant="ghost"
+										size="sm"
+										asChild
+										className="h-7 px-2 text-xs font-bold"
+									>
+										<Link
+											to={`/events/${encodeURIComponent(detail.slug)}?tab=my-log`}
+										>
+											<span>
+												{meEventCopy.progress.reconciliation.openMyLogCta}
+											</span>
+											<ArrowRight aria-hidden />
+										</Link>
+									</Button>
+								)}
 							</div>
 						</div>
 

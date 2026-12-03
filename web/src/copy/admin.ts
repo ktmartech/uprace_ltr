@@ -1,3 +1,4 @@
+import type { LeaderboardVisibility } from "@shared/primitives";
 import type {
 	AdminEventDisplayStatus,
 	AdminEventsTab,
@@ -57,6 +58,8 @@ export const adminCopy = {
 			"Không thể xoá hoặc đổi hình thức/giới tính của bảng hay đội đã có vận động viên tham gia sau khi giải bắt đầu (BR-36).",
 		RESYNC_TOO_SOON:
 			"Vừa yêu cầu đồng bộ lại gần đây. Vui lòng đợi ít phút trước khi thực hiện lại.",
+		STRAVA_REAUTH_REQUIRED:
+			"Vận động viên chưa kết nối hoặc đã hết hạn uỷ quyền Strava, cần kết nối Strava lại.",
 		VALIDATION_ERROR:
 			"Dữ liệu gửi lên chưa hợp lệ. Vui lòng kiểm tra lại các trường thông tin.",
 		FORBIDDEN: "Tài khoản hiện tại không có quyền thực hiện thao tác quản trị.",
@@ -78,6 +81,7 @@ export const adminCopy = {
 		manageAllEvents: "Quản lý sự kiện",
 		editEvent: "Chỉnh sửa thông tin",
 		reviewQueue: "Duyệt hoạt động",
+		reconciliation: "Đối soát km VĐV",
 		suspects: "Giám sát nghi vấn",
 		blocksAppeals: "Chặn & kháng nghị",
 		boards: (count: number) => `Bảng thi đấu (${count})`,
@@ -240,6 +244,7 @@ export const adminCopy = {
 			boards: "Bảng thi đấu",
 			rules: "Cấu hình luật",
 			review: "Duyệt hoạt động",
+			reconciliation: "Đối soát",
 			suspects: "Giám sát nghi vấn",
 			blocks: "Chặn & kháng nghị",
 			audit: "Nhật ký quyết định",
@@ -543,9 +548,10 @@ export const adminCopy = {
 		},
 		leaderboardVisibilityLabel: "Phạm vi xem bảng xếp hạng",
 		leaderboardOptions: {
-			members: "Chỉ thành viên CLB đã đăng nhập và đồng ý điều khoản",
-			public: "Công khai cho mọi người truy cập trang sự kiện",
-		},
+			members: "Toàn bộ thành viên CLB đã đăng nhập và đồng ý điều khoản",
+			self_only:
+				"Cá nhân hoá (self_only) — Mỗi VĐV chỉ thấy hạng & số liệu của chính mình",
+		} satisfies Record<LeaderboardVisibility, string>,
 		validation: {
 			paceFormat: "Định dạng Pace không hợp lệ (nhập dạng mm:ss, ví dụ 03:30).",
 			paceOrder: "Pace nhanh nhất phải nhỏ hơn Pace chậm nhất.",
@@ -886,6 +892,7 @@ export const adminCopy = {
 			view_private_activity: "Xem dữ liệu chi tiết hoạt động",
 			export_event_csv: "Xuất tệp kết quả CSV",
 			resync_user: "Đồng bộ lại hoạt động VĐV",
+			reconcile_user: "Đối chiếu trực tiếp Strava",
 			delete_account: "Xoá tài khoản cá nhân",
 			grant_admin: "Cấp quyền quản trị",
 			revoke_admin: "Thu hồi quyền quản trị",
@@ -909,7 +916,82 @@ export const adminCopy = {
 			exported: "Đã xuất tệp",
 			queued: "Đã xếp hàng đồng bộ",
 			removed: "Đã rút khỏi giải",
+			matched: "Khớp hoàn toàn",
+			missing_found: "Phát hiện bài thiếu",
+			stopped_by_quota: "Tạm dừng do hạn mức Strava",
 		} as Record<string, string>,
+	},
+	reconciliationTab: {
+		heading: "Đối soát quãng đường theo vận động viên",
+		description:
+			"Đối chiếu tổng quãng đường đã lưu từ Strava (cùng bộ môn trong khung giờ giải) với quãng đường hợp lệ và phân rã từng mã lý do. Chỉ đọc dữ liệu nội bộ, không tiêu tốn hạn mức Strava.",
+		exportCsvCta: "Xuất CSV đối soát",
+		summaryAriaLabel: "Tổng quan đối soát sự kiện",
+		kpi: {
+			participants: "Tổng VĐV tham gia",
+			stravaKm: "Tổng km Strava",
+			validKm: "Tổng km hợp lệ",
+			unexplained: "Chênh lệch chưa giải thích",
+		},
+		filterAriaLabel: "Lọc danh sách đối soát theo trạng thái",
+		filters: {
+			all: "Tất cả",
+			discrepancy: "Có chênh lệch",
+			unexplained: "Chưa giải thích",
+		},
+		tableAriaLabel: "Bảng đối soát km theo vận động viên",
+		emptyHeading: "Không có vận động viên phù hợp bộ lọc",
+		emptyDescription:
+			"Tất cả vận động viên hiện đều khớp số liệu hoặc chưa có dữ liệu trong nhóm lọc này.",
+		columns: {
+			athlete: "Vận động viên",
+			stravaKm: "Km Strava",
+			validKm: "Km hợp lệ",
+			pointsKm: "Km điểm",
+			deltaKm: "Chênh lệch",
+			breakdown: "Phân rã mã lý do",
+			actions: "Thao tác",
+		},
+		countsLine: (
+			valid: number,
+			review: number,
+			rejected: number,
+			duplicate: number,
+			unevaluated: number,
+		) =>
+			unevaluated > 0
+				? `${valid} hợp lệ · ${review} chờ duyệt · ${rejected} loại · ${duplicate} trùng · ${unevaluated} chưa chấm`
+				: `${valid} hợp lệ · ${review} chờ duyệt · ${rejected} loại · ${duplicate} trùng`,
+		matchedBadge: "Khớp",
+		unexplainedBadge: (kmText: string) => `Chưa giải thích (${kmText} km)`,
+		revokedBadge: "Đã rời",
+		breakdownChip: (code: string, kmText: string, count: number) =>
+			count > 1 ? `${code}: ${kmText} km (${count})` : `${code}: ${kmText} km`,
+		detailCta: "Chi tiết",
+		stravaCheckCta: "Đối chiếu Strava",
+		stravaCheckingCta: "Đang đối chiếu...",
+		stravaCheck: {
+			matched: (checkedCount: number) =>
+				`Khớp 100% với Strava (${checkedCount} hoạt động cùng bộ môn trong khung giờ giải).`,
+			missingFound: (missingCount: number, checkedCount: number) =>
+				`Phát hiện ${missingCount}/${checkedCount} hoạt động có trên Strava nhưng hệ thống chưa lưu:`,
+			stoppedByQuotaZero:
+				"Tạm dừng đối chiếu trực tiếp do hạn mức Strava hiện đã đạt từ 80% trở lên. Vui lòng thử lại ở khung 15 phút kế tiếp.",
+			stoppedByQuotaPartial:
+				"Đã tạm dừng phân trang sớm ở ngưỡng 80% hạn mức Strava để ưu tiên xử lý đồng bộ tự động.",
+			missingItem: (
+				id: number,
+				sportType: string,
+				kmText: string,
+				dateText: string,
+			) => `#${id} · ${sportType} · ${kmText} km · ${dateText}`,
+			manualTag: "Nhập tay",
+			trainerTag: "Trong nhà",
+			resyncSuggestionCta: "Đồng bộ lại VĐV",
+			resyncingCta: "Đang xếp hàng...",
+			resyncSuccessToast: (name: string) =>
+				`Đã xếp hàng đồng bộ lại hoạt động cho ${name}.`,
+		},
 	},
 } as const;
 

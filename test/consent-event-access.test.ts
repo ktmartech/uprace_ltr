@@ -237,7 +237,7 @@ describe("T3.2 — requireConsent middleware & zero-extra-query session consent_
 		);
 	});
 
-	it("2) [BR-25] allows signed-in user with consent_version = CONSENT_VERSION (2) with 0 extra D1 queries beyond getSession()", async () => {
+	it("2) [BR-25] allows signed-in user with consent_version = CONSENT_VERSION (3) with 0 extra D1 queries beyond getSession()", async () => {
 		const app = buildProtectedTestApp();
 		const userId = await seedUser({
 			consentAt: BASE_NOW - 60,

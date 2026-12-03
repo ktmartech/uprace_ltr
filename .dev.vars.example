@@ -29,3 +29,8 @@ ATHLETE_HASH_KEY=
 # STRAVA_SUBSCRIPTION_ID=120475
 # Đoạn bí mật path webhook (24–128 ký tự [A-Za-z0-9_-]); có thì chỉ nhận /webhooks/strava/<secret>
 # STRAVA_WEBHOOK_PATH_SECRET=
+# Token vận hành bảo vệ GET /api/ops/health (16–256 ký tự; sinh bằng: openssl rand -base64 32)
+# OPS_TOKEN=
+# Passphrase mã hoá bản sao lưu D1 hằng ngày (≥ 24 ký tự; sinh bằng: openssl rand -base64 32).
+# CHỈ đặt trong GitHub Actions Secrets (`.github/workflows/d1-backup.yml`), KHÔNG phải Worker secret và không cần trong `.dev.vars`.
+# BACKUP_PASSPHRASE=

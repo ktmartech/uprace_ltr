@@ -1,7 +1,7 @@
 import type { MyBlockItem, MyEventBlockBanner } from "@shared/me";
 import { Ban } from "lucide-react";
 import { useState } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { AppealDialog } from "@/components/events/AppealDialog";
 import { StatusPill } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -126,6 +126,13 @@ export function BlockedBanner({
 							)}
 							{" · "}
 							<span>{eventsCopy.blockedBanner.scopeNote}</span>
+							{" · "}
+							<Link
+								to="/help"
+								className="font-semibold text-danger-text underline underline-offset-4 hover:opacity-80"
+							>
+								{eventsCopy.blockedBanner.helpLink}
+							</Link>
 						</p>
 					</div>
 				</div>

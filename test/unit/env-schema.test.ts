@@ -2,6 +2,8 @@ import {
 	decodeBase64Strict,
 	type EnvConfig,
 	envSchema,
+	OPS_TOKEN_MAX_LENGTH,
+	OPS_TOKEN_MIN_LENGTH,
 	TOKEN_ENC_KEY_BYTES,
 	tokenEncKeySchema,
 } from "@shared/env";
@@ -258,10 +260,58 @@ describe("envSchema (unit)", () => {
 		},
 	);
 
+	it("accepts optional OPS_TOKEN (16..256 trimmed chars) and allows omitting it (T5.2)", () => {
+		const omitted = envSchema.parse(createValidEnvInput());
+		expect(omitted.OPS_TOKEN).toBeUndefined();
+
+		const minToken = "test-ops-token16";
+		expect(minToken).toHaveLength(OPS_TOKEN_MIN_LENGTH);
+		const parsedMin = envSchema.parse(
+			createValidEnvInput({ OPS_TOKEN: `  ${minToken}  ` }),
+		);
+		expect(parsedMin.OPS_TOKEN).toBe(minToken);
+
+		const maxToken = `test-ops-${"x".repeat(OPS_TOKEN_MAX_LENGTH - 9)}`;
+		expect(maxToken).toHaveLength(OPS_TOKEN_MAX_LENGTH);
+		const parsedMax = envSchema.parse(
+			createValidEnvInput({ OPS_TOKEN: maxToken }),
+		);
+		expect(parsedMax.OPS_TOKEN).toBe(maxToken);
+	});
+
+	it.each([
+		["empty string", ""],
+		["whitespace only", "     "],
+		["15 chars (too short)", "test-ops-short1"],
+		["257 chars (too long)", `test-ops-${"x".repeat(249)}`],
+		["internal space", "test-ops token-with-space"],
+		["internal newline", "test-ops\ntoken-with-lf"],
+		["control char NUL", "test-ops\0token-with-nul"],
+		["number", 1234567890123456],
+	])(
+		"rejects invalid OPS_TOKEN (%s) without leaking value in ZodError (T5.2)",
+		(_label, badToken) => {
+			const result = envSchema.safeParse(
+				createValidEnvInput({ OPS_TOKEN: badToken }),
+			);
+			expect(result.success).toBe(false);
+			if (!result.success) {
+				expect(result.error.issues.map((i) => i.path[0])).toContain(
+					"OPS_TOKEN",
+				);
+				if (typeof badToken === "string" && badToken.trim().length > 0) {
+					expect(JSON.stringify(result.error.issues)).not.toContain(badToken);
+				}
+			}
+		},
+	);
+
 	it("re-exports env utilities from @shared/index barrel", () => {
 		expect(sharedBarrel.envSchema).toBe(envSchema);
 		expect(sharedBarrel.tokenEncKeySchema).toBe(tokenEncKeySchema);
 		expect(sharedBarrel.decodeBase64Strict).toBe(decodeBase64Strict);
 		expect(sharedBarrel.TOKEN_ENC_KEY_BYTES).toBe(32);
+		expect(sharedBarrel.OPS_TOKEN_MIN_LENGTH).toBe(16);
+		expect(sharedBarrel.OPS_TOKEN_MAX_LENGTH).toBe(256);
 	});
 });

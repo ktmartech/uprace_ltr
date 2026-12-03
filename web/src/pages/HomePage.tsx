@@ -43,13 +43,23 @@ export function HomePage() {
 			<p className="mt-3 text-ink-2">{copy.home.lead}</p>
 
 			{errorMessage && (
-				<p
+				<div
 					role="alert"
 					className="mt-5 flex gap-2 rounded-md border border-warn-border bg-warn-bg p-3 text-sm text-warn-text"
 				>
 					<CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-					<span>{errorMessage}</span>
-				</p>
+					<div className="min-w-0">
+						<p>{errorMessage}</p>
+						<p className="mt-1 text-xs">
+							<Link
+								to="/help"
+								className="font-semibold underline underline-offset-4 hover:opacity-80"
+							>
+								{copy.home.authErrorHelpLink}
+							</Link>
+						</p>
+					</div>
+				</div>
 			)}
 
 			<ul className="mt-5 list-disc space-y-1.5 pl-5 text-sm text-ink-2">

@@ -749,7 +749,7 @@ describe("Sprint 3 shared contracts (T3.1)", () => {
 
 	describe("shared/me Sprint 3 progress & owner activities contracts", () => {
 		it("preserves Sprint 1/2 meResponseSchema, patchMeSchema, CONSENT_VERSION, and CONSENT_COPY_VI", () => {
-			expect(CONSENT_VERSION).toBe(2);
+			expect(CONSENT_VERSION).toBe(3);
 			expect(CONSENT_COPY_VI.title).toContain("CLB");
 			expect(
 				meResponseSchema.parse({
@@ -782,6 +782,7 @@ describe("Sprint 3 shared contracts (T3.1)", () => {
 				team_name: "Đội Sáng",
 				points_km: 84.5,
 				total_km: 72.0,
+				strava_km: 75.5,
 				valid_days: 12,
 				valid_activities: 14,
 				review_activities: 1,

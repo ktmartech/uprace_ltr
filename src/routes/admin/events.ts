@@ -1126,7 +1126,20 @@ export function createAdminEventsRoutes(
 				}),
 			]);
 
-			if (ev.published === 1 && nextPublished === 0) {
+			const leaderboardProjectionChanged =
+				rulesChanged &&
+				body.rules !== undefined &&
+				(body.rules.leaderboard.visibility !==
+					oldRules.leaderboard.visibility ||
+					(body.rules.suspicion?.public_display ?? "badge") !==
+						(oldRules.suspicion?.public_display ?? "badge"));
+
+			// Xoá ngay snapshot DO khi gỡ công bố hoặc đổi chế độ hiển thị BXH (`members` <-> `self_only`, `badge` <-> `hidden`)
+			// để kết nối WebSocket `/live` không bao giờ nhận bản chụp cũ trong cửa sổ debounce 2s (docs/21 §8 ý 2, BR-25/BR-27).
+			if (
+				(ev.published === 1 && nextPublished === 0) ||
+				leaderboardProjectionChanged
+			) {
 				await safeInvalidateLeaderboardRoom(c.env.LEADERBOARD, ev.id);
 			}
 
@@ -1158,7 +1171,15 @@ export function createAdminEventsRoutes(
 					if (options.onLeaderboardChanged) {
 						await options.onLeaderboardChanged(c.env, [ev.id]);
 					}
+				} else if (nextPublished === 1) {
+					await notifyEventChanged(c.env, options, ev.id);
 				}
+			} else if (
+				ev.published === 0 &&
+				nextPublished === 1 &&
+				ev.blocked_at === null
+			) {
+				await notifyEventChanged(c.env, options, ev.id);
 			}
 
 			const detail = await buildAdminEventDetail(db, ev.id, now);

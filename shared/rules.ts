@@ -398,6 +398,24 @@ export const DEFAULT_RULES: Rules = {
 };
 
 /**
+ * Trích xuất danh sách `sport_type` duy nhất từ các nhóm môn đang bật (`enabled = true`).
+ * Dùng chung cho `GET /api/events/:slug/me` (`strava_km`) và báo cáo đối soát quản trị (`T5.1`)
+ * để hai phía luôn khớp tuyệt đối tập bộ môn hợp lệ.
+ */
+export function extractEnabledSportTypes(rules: Rules): string[] {
+	const out: string[] = [];
+	for (const group of Object.values(rules.sports)) {
+		if (!group.enabled) continue;
+		for (const sportType of group.sport_types) {
+			if (!out.includes(sportType)) {
+				out.push(sportType);
+			}
+		}
+	}
+	return out;
+}
+
+/**
  * Parse và validate `rules_json` (chuỗi JSON từ D1 hoặc object).
  * Ném `AppError("VALIDATION_ERROR", 400, ...)` kèm đường dẫn từng trường khi không hợp lệ.
  */

@@ -59,6 +59,8 @@
 
 Giá trị mặc định lấy theo UpRace mùa gần nhất (xem [01](01-nghien-cuu-uprace.md)). Pace `s/km`: 3:30 = 210, 15:00 = 900.
 
+> **Hiệu chỉnh ngưỡng (chốt [21 §8 ý 7](21-roadmap-buoc-5-pilot-va-go-live.md)):** giữa pilot chỉ đổi `rules_json` của sự kiện pilot qua giao diện admin (audit `update_event` + chấm lại), và chỉ khi lỗi P0 hoặc BTC quyết. `DEFAULT_RULES` chỉ đổi **sau pilot** qua PR kèm số liệu đối soát (tỷ lệ BTC lật lại theo mã lý do) và cập nhật mục này, [09 §10](09-chong-gian-lan-va-truong-du-lieu.md), [10 §2](10-giam-sat-va-chan-user.md); giữ nguyên ca test "người chạy nhanh thật không bị loại".
+
 ## 3. Mã lý do
 
 | Mã | Loại | Ý nghĩa (hiển thị cho VĐV) |

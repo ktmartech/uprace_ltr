@@ -57,12 +57,14 @@ POST https://www.strava.com/oauth/token
 ```bash
 # 1) Đặt Worker secret STRAVA_WEBHOOK_PATH_SECRET (24–128 ký tự [A-Za-z0-9_-]) và deploy TRƯỚC,
 #    vì Strava gọi GET xác thực ngay vào /webhooks/strava/<secret>.
-# 2) Đăng ký với cùng giá trị; CLI từ chối callback prod không có secret và luôn che secret khi in ra console.
-STRAVA_CLIENT_ID=302438 STRAVA_CLIENT_SECRET=$SECRET STRAVA_VERIFY_TOKEN=$VERIFY_TOKEN \
-  STRAVA_WEBHOOK_PATH_SECRET=$PATH_SECRET pnpm strava:webhook -- create
+# 2) Nạp biến môi trường ẩn (không gõ trực tiếp giá trị secret lên dòng lệnh có lưu lịch sử) rồi đăng ký:
+read -rs STRAVA_CLIENT_SECRET && export STRAVA_CLIENT_SECRET
+read -rs STRAVA_VERIFY_TOKEN && export STRAVA_VERIFY_TOKEN
+read -rs STRAVA_WEBHOOK_PATH_SECRET && export STRAVA_WEBHOOK_PATH_SECRET
+STRAVA_CLIENT_ID=302438 pnpm strava:webhook -- create
 # Liệt kê / xoá khi cần:
-STRAVA_CLIENT_ID=302438 STRAVA_CLIENT_SECRET=$SECRET pnpm strava:webhook -- list
-STRAVA_CLIENT_ID=302438 STRAVA_CLIENT_SECRET=$SECRET pnpm strava:webhook -- delete --id <id>
+STRAVA_CLIENT_ID=302438 pnpm strava:webhook -- list
+STRAVA_CLIENT_ID=302438 pnpm strava:webhook -- delete --id <id>
 ```
 
 **Xác thực callback** — Strava gửi:
@@ -143,7 +145,7 @@ for page in 1..:
 
 `first_seen_at` của hoạt động tìm thấy bằng backfill = `start_at + elapsed_time_s` để không bị `LATE_SYNC` (chốt 2026-12-01). Chỉ lưu hoạt động trong cửa sổ sự kiện user tham gia.
 
-100 người × ~30 hoạt động = 3.000 call chi tiết → **vượt 2.000/ngày** nếu tất cả cùng tham gia giữa giải. Giải pháp: chỉ fetch chi tiết khi luật cần splits (`split_check.enabled`), hoặc rải backfill qua nhiều chu kỳ cron; khuyến khích mọi người kết nối **trước** ngày khai mạc.
+100 người × ~30 hoạt động = 3.000 call chi tiết → **vượt 2.000/ngày** nếu tất cả cùng tham gia giữa giải. Giải pháp: chỉ fetch chi tiết khi luật cần splits (`split_check.enabled`), hoặc rải backfill qua nhiều chu kỳ cron; khuyến khích mọi người kết nối **trước** ngày khai mạc. **Go-live (chốt [21 §8 ý 11](21-roadmap-buoc-5-pilot-va-go-live.md)):** mở kết nối theo đợt ~25 VĐV/ngày, bắt đầu ≥ 7 ngày trước khai mạc.
 
 ## 7. Tuân thủ điều khoản Strava — QUAN TRỌNG
 
@@ -158,28 +160,36 @@ Và bài hỗ trợ của Strava (11/2024): app bên thứ ba **chỉ được h
 **Hành động bắt buộc trước khi code nhiều:**
 1. Nộp app review **ngay tuần 1**, mô tả trung thực: CLB ~100 người, đăng nhập bắt buộc, mỗi người đồng ý tham gia BXH, chỉ hiển thị tổng km/số ngày, không bản đồ/tên hoạt động/ảnh, không công khai ra internet. Hỏi rõ use case này có được chấp thuận.
 2. Thiết kế giảm thiểu dù được duyệt: BXH sau đăng nhập; chỉ số tổng hợp; consent checkbox; xoá dữ liệu khi revoke; không dùng dữ liệu cho mục đích khác (kể cả huấn luyện AI — điều khoản cấm). Cấu hình sự kiện có cờ `rules_json.leaderboard.visibility = "members" | "self_only"` (mặc định `"members"`, chốt 2026-12-02 ở [19 §8 ý 1](19-roadmap-buoc-3-bxh-va-real-time.md)): ở mức `"self_only"`, thành viên chỉ thấy hạng + số liệu của chính mình và tổng km toàn giải (admin vẫn thấy đủ), cho phép chuyển chế độ ngay trên prod mà không sửa API nếu Strava yêu cầu hạn chế hiển thị chéo.
-3. Phương án B nếu bị từ chối: interface `ActivitySource` cho phép thêm nguồn khác (Garmin Connect Developer Program, upload file GPX/FIT, hoặc chuyển sang công cụ sự kiện UpRace).
+3. Phương án B nếu bị từ chối: interface `ActivitySource` cho phép thêm nguồn khác (Garmin Connect Developer Program, upload file GPX/FIT, hoặc chuyển sang công cụ sự kiện UpRace). Quyết định mở cho toàn CLB theo **ma trận go/no-go** [21 §8 ý 10](21-roadmap-buoc-5-pilot-va-go-live.md): đồng ý → `members`; đồng ý có điều kiện → `self_only`; từ chối hoặc không nâng capacity → no-go với Strava (không lách bằng nhiều app); chưa trả lời sau 21 ngày → gửi nhắc, giữ prod cho nhóm ≤ capacity ở `self_only`, không mở 100 người.
 4. **Nhật ký hoạt động công khai trong CLB** ([13](13-chi-tiet-hoat-dong-va-nhat-ky.md)) nhạy cảm hơn BXH: hỏi riêng trong hồ sơ app review; mặc định trong code `activity_log.visibility = summary`, nhưng sự kiện pilot/prod đặt `off` cho tới khi Strava trả lời bằng văn bản; tắt hẳn (`off`) nếu Strava từ chối (đã chốt [20 §8 ý 2](20-roadmap-buoc-4-admin-va-van-hanh.md)). Dashboard tổng quan cũng chỉ cho người đã đăng nhập + consent ([20 §8 ý 4](20-roadmap-buoc-4-admin-va-van-hanh.md)).
 5. Kiểm tra lại toàn văn https://www.strava.com/legal/api_policy và https://www.strava.com/api-agreement về: thời hạn xoá dữ liệu sau khi revoke, giới hạn lưu đệm (cache) dữ liệu, yêu cầu hiển thị "Powered by Strava" và link "View on Strava".
 
-### 7.1 Email gửi Strava (T3.0) — nháp, chưa gửi
+### 7.1 Email gửi Strava (T3.0 / T5.0) — bản hoàn chỉnh sẵn sàng gửi
 
-**Gửi tới:** developers@strava.com · **Tiêu đề:** API question: private club leaderboard (~100 members, consent-based) — Agreement §2.3 / Policy §6.1
+**Gửi tới:** developers@strava.com · **Tiêu đề:** API question: private club leaderboard & summary views (~100 members, consent-based) — Agreement §2.3 / Policy §6.1
 
 > Hello Strava Developer Team,
 >
-> We run a closed running club of about 100 members and are building a small web app (Strava app ID 302438) that shows a club leaderboard. We would like to confirm our use case is compliant before wider rollout.
+> We run a closed running club of about 100 members and have built a small non-commercial web app (Strava App ID 302438) for internal club challenges. Before wider rollout, we would like to confirm our use case is compliant and request an athlete capacity increase.
 >
-> - Access: members must log in with Strava OAuth and give explicit in-app consent to take part in the leaderboard. The consent screen states what other members can see and what happens on disconnect. The app is not public and is not indexed.
-> - What other members see: aggregate figures only (total km, number of active days, rank, team totals). Maps, activity names, photos, heart rate, start times and locations are never shown to other members; this is enforced server-side.
-> - Own data: a member sees their own activities in full; admins review flagged activities for fair play.
-> - Data lifecycle: on revoke or account deletion we delete tokens, activities and per-activity results, and anonymise the user record.
-> - We do not use Strava data for AI/ML training, resale, or any purpose other than this club competition.
+> - **Access & consent:** Members must sign in with Strava OAuth and grant explicit, versioned in-app consent before participating or viewing club standings. The consent screen clearly states what other members can see and what happens on disconnect. The app is private to our club, requires authentication, and is not indexed.
+> - **Club leaderboard (`members` vs `self_only` fallback):** Other consenting members see aggregate competition totals only (total valid km, number of active days, rank, team totals). Maps, route polylines, activity names, photos, heart rate, cadence, start times, and start locations are never disclosed to other members; role-based projection is enforced server-side. We also built a `self_only` configuration switch where each member sees only their own rank and totals alongside the overall club total if required.
+> - **Optional club activity feed (`summary` level — currently `off`):** We have an optional member-only feed restricted to `summary` fields (local date, distance, average pace, points km, validity status — zero maps, names, photos, heart rate, cadence, start times, or locations). Activities marked `"Only me"` on Strava still count for fair play, but appear to other members strictly as `"Private activity"` with all metrics hidden. We keep this feed turned `off` on production until we receive your written confirmation.
+> - **Club overview dashboard:** Logged-in consenting members can view a high-level club overview card showing strictly club-wide and event-wide aggregates (total club km, active runners/participations count, active events count, 14-day club km) with zero individual athlete data.
+> - **Own data & data lifecycle:** Each member sees their own activities in full; designated club admins review flagged activities for fair play (with immutable audit logging). On Strava revoke or in-app account deletion, we immediately delete tokens, activities, and per-activity results and anonymise the user record (encrypted D1 backups auto-expire within 14 days, well within the 30-day limit under API Policy §7.4). We display official "Connect with Strava", "Powered by Strava", and "View on Strava" branding, and never use Strava data for AI/ML training, analytics resale, or any purpose outside this club challenge.
 >
-> Questions: (1) Is displaying these aggregate figures to other consenting members of a private club permitted under API Agreement §2.3 and API Policy §6.1? (2) If not, which restrictions do you require (for example, showing each member only their own rank)? (3) Can our app's athlete capacity be raised to 10 for now, and later to cover ~100 members?
+> **Questions:**
+> 1. **Aggregate club leaderboard:** Is displaying aggregate competition figures (total km, active days, rank, team totals) to other logged-in, consenting members of our private club permitted under API Agreement §2.3 and API Policy §6.1, or do you require us to switch to our `self_only` mode (showing each member only their own rank/totals plus overall club totals)?
+> 2. **Club activity feed (`summary` level):** Is an authenticated, consenting-member club activity feed limited strictly to `summary` fields (date, distance, average pace, validity status — no maps, activity names, photos, heart rate, cadence, start time, or location, and `"Only me"` activities masked as `"Private activity"`) permitted, or should we keep this feature permanently `off`?
+> 3. **Aggregate club overview dashboard:** Is displaying strictly club-wide aggregate statistics (total club km, active runners count, event totals — zero individual athlete data) to logged-in, consenting members compliant?
+> 4. **Athlete capacity:** Could you raise Strava App ID `302438` athlete capacity to **10** immediately for our closed 7-day pilot, and to **~100** athletes for our full club go-live?
 >
-> Thank you,
-> [Tên người gửi], [Tên CLB]
+> Thank you for your time and guidance,
+> [Club Organizer Name], [Running Club Name]
+
+**Trạng thái:** Bản hoàn chỉnh theo `T5.0` ([21 §5](21-roadmap-buoc-5-pilot-va-go-live.md)), đã tích hợp đủ 4 câu hỏi (BXH tổng hợp `members` vs `self_only`, nhật ký hoạt động mức `summary`, dashboard tổng hợp toàn CLB, và nâng capacity lên `10` ngay cho pilot 7 ngày rồi `~100` cho go-live) — gửi ngay ngày 1 của Sprint 5 và ghi nhận vào [nhật ký pilot](pilot/2026-12-pilot-log.md). Trong pilot (≤ 10 người thử nghiệm đã đồng ý) dùng `leaderboard.visibility = "members"`, `activity_log.visibility = "off"`; nếu Strava trả lời "không" giữa pilot → đổi `self_only` ngay ([21 §8 ý 2](21-roadmap-buoc-5-pilot-va-go-live.md)).
+
+**Ngày gửi:** _(điền)_
 
 **Phản hồi từ Strava:** _(dán ngày + nội dung khi nhận được)_
 

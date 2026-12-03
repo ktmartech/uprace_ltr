@@ -3,6 +3,7 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { requireAdmin, requireAuth } from "../../auth/session";
 import type { Env } from "../../env";
 import type { AppEnvConfig } from "../../middleware/common";
+import type { ActivitySource } from "../../sources/activity-source";
 import {
 	createAdminEventAuditRoutes,
 	createAdminSystemAuditRoutes,
@@ -10,11 +11,13 @@ import {
 import { createAdminEventsRoutes } from "./events";
 import { createAdminHealthRoutes } from "./health";
 import { createAdminModerationRoutes } from "./moderation";
+import { createAdminReconciliationRoutes } from "./reconciliation";
 import { createAdminReviewRoutes } from "./review";
 
 export interface AdminRouteOptions {
 	readonly now?: () => number;
 	readonly stravaFetch?: typeof fetch;
+	readonly activitySource?: ActivitySource;
 	readonly logSink?: (line: string) => void;
 	readonly randomBytes?: RandomBytesSource;
 	readonly onLeaderboardChanged?: (
@@ -43,6 +46,7 @@ export function createAdminRoutes(options: AdminRouteOptions = {}) {
 
 	admin.route("/health", createAdminHealthRoutes(options));
 	admin.route("/audit", createAdminSystemAuditRoutes(options));
+	admin.route("/events", createAdminReconciliationRoutes(options));
 	admin.route("/events", createAdminEventsRoutes(options));
 	admin.route("/events", createAdminReviewRoutes(options));
 	admin.route("/events", createAdminEventAuditRoutes(options));

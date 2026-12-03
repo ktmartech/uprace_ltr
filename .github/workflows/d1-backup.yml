@@ -1,0 +1,202 @@
+# Sao lưu D1 hằng ngày có mã hoá (T5.3, docs/21 §5 T5.3 & §8 ý 6, docs/08 §7, Strava Policy §7.4):
+# - Lịch: 02:00 hằng ngày giờ Việt Nam (`0 19 * * *` UTC — đã kiểm bằng `cron-doctor`: tránh cao điểm 00:00 UTC, không dính bẫy OR).
+# - Xuất `wrangler d1 export clb-race --remote` vào thư mục tạm `0700` bên ngoài `$GITHUB_WORKSPACE`.
+# - Mã hoá bằng `openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BACKUP_PASSPHRASE` + băm SHA-256 trên bản mã `.sql.enc`.
+# - Xoá/shred bản rõ ngay lập tức + bước dọn `if: always()` đứng TRƯỚC `actions/upload-artifact` (`if: success()`) đảm bảo bản rõ KHÔNG BAO GIỜ rời runner.
+# - Giữ artifact đúng 14 ngày (≤ hạn xoá dữ liệu 30 ngày của Strava API Policy §7.4).
+# - Quy trình khôi phục: giải mã `.sql.enc` → kiểm tra `.sha256` → `wrangler d1 execute <db> --file` → đối chiếu schema, số dòng, khoá ngoại & trigger `audit_logs` (`pnpm run backup:rehearsal`).
+name: D1 encrypted backup
+
+on:
+  schedule:
+    # 02:00 hằng ngày giờ VN (UTC+7 → 19:00 UTC hôm trước)
+    - cron: "0 19 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: d1-backup-production
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Export & encrypt production D1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate secrets and create isolated 0700 directories
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          node --experimental-strip-types --no-warnings --input-type=module -e '
+            import {
+              isValidBackupPassphrase,
+              isValidCiCredentialToken,
+            } from "./shared/d1-backup.ts";
+
+            const token = process.env.CLOUDFLARE_API_TOKEN ?? "";
+            const accountId = process.env.CLOUDFLARE_ACCOUNT_ID ?? "";
+            const passphrase = process.env.BACKUP_PASSPHRASE ?? "";
+
+            if (!isValidCiCredentialToken(token)) {
+              console.error("::error::Missing or invalid CLOUDFLARE_API_TOKEN secret (must not contain whitespace or control characters)");
+              process.exit(1);
+            }
+            if (!isValidCiCredentialToken(accountId)) {
+              console.error("::error::Missing or invalid CLOUDFLARE_ACCOUNT_ID secret (must not contain whitespace or control characters)");
+              process.exit(1);
+            }
+            if (!isValidBackupPassphrase(passphrase)) {
+              console.error("::error::Missing or invalid BACKUP_PASSPHRASE secret (must be 24..512 chars without control/format characters)");
+              process.exit(1);
+            }
+          '
+
+          BASE_TMP="${RUNNER_TEMP:-/tmp}"
+          WORK_DIR="$(mktemp -d "${BASE_TMP}/clb-race-d1-work.XXXXXX")"
+          OUT_DIR="$(mktemp -d "${BASE_TMP}/clb-race-d1-out.XXXXXX")"
+          chmod 700 "$WORK_DIR" "$OUT_DIR"
+
+          WS_REAL="$(realpath "$GITHUB_WORKSPACE")"
+          WORK_REAL="$(realpath "$WORK_DIR")"
+          OUT_REAL="$(realpath "$OUT_DIR")"
+
+          # Ghi ngay vào GITHUB_ENV để các bước cleanup `if: always()` luôn xoá sạch kể cả khi guard bên dưới dừng sớm.
+          echo "WORK_DIR=${WORK_REAL}" >> "$GITHUB_ENV"
+          echo "OUT_DIR=${OUT_REAL}" >> "$GITHUB_ENV"
+
+          case "${WORK_REAL}/" in
+            "${WS_REAL}/"*)
+              echo "::error::WORK_DIR must reside outside GITHUB_WORKSPACE"
+              exit 1
+              ;;
+          esac
+          case "${OUT_REAL}/" in
+            "${WS_REAL}/"*)
+              echo "::error::OUT_DIR must reside outside GITHUB_WORKSPACE"
+              exit 1
+              ;;
+          esac
+
+      - name: Export remote D1, encrypt backup, and shred plaintext
+        id: backup
+        shell: bash
+        env:
+          CI: "true"
+          WRANGLER_SEND_METRICS: "false"
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          trap 'shred -u "$WORK_DIR/backup.sql" 2>/dev/null || rm -f "$WORK_DIR/backup.sql"' EXIT
+
+          STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+          ENC_FILE="clb-race-backup-$STAMP.sql.enc"
+
+          pnpm exec wrangler d1 export clb-race --remote --output "$WORK_DIR/backup.sql" >/dev/null
+
+          SQL_PATH="$WORK_DIR/backup.sql" node --experimental-strip-types --no-warnings --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { isPlausibleD1SqlExport } from "./shared/d1-backup.ts";
+
+            const sql = readFileSync(process.env.SQL_PATH ?? "", "utf8");
+            if (!isPlausibleD1SqlExport(sql)) {
+              console.error("::error::Exported D1 SQL file failed completeness validation (missing core tables or audit_logs triggers)");
+              process.exit(1);
+            }
+          '
+
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in "$WORK_DIR/backup.sql" -out "$OUT_DIR/clb-race-backup-$STAMP.sql.enc" -pass env:BACKUP_PASSPHRASE
+
+          shred -u "$WORK_DIR/backup.sql" 2>/dev/null || rm -f "$WORK_DIR/backup.sql"
+          if [ -e "$WORK_DIR/backup.sql" ]; then
+            echo "::error::Plaintext SQL export still exists after deletion"
+            exit 1
+          fi
+
+          ENC_PATH="$OUT_DIR/$ENC_FILE" node --experimental-strip-types --no-warnings --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { hasOpenSslSaltedHeader } from "./shared/d1-backup.ts";
+
+            const bytes = new Uint8Array(readFileSync(process.env.ENC_PATH ?? ""));
+            if (!hasOpenSslSaltedHeader(bytes)) {
+              console.error("::error::Encrypted backup failed OpenSSL Salted__ header or AES-CBC block alignment validation");
+              process.exit(1);
+            }
+            console.log(`Encrypted backup verified (${bytes.byteLength} bytes)`);
+          '
+
+          (
+            cd "$OUT_DIR"
+            sha256sum "$ENC_FILE" > "${ENC_FILE}.sha256"
+            sha256sum -c "${ENC_FILE}.sha256" >/dev/null
+          )
+
+          echo "stamp=${STAMP}" >> "$GITHUB_OUTPUT"
+
+      - name: Cleanup plaintext workspace before artifact upload
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${WORK_DIR:-}" ] && [ -d "$WORK_DIR" ]; then
+            find "$WORK_DIR" -type f -exec shred -u {} \; 2>/dev/null || true
+            rm -rf "$WORK_DIR"
+          fi
+          if [ -n "${WORK_DIR:-}" ] && [ -e "$WORK_DIR" ]; then
+            echo "::error::Failed to remove WORK_DIR before artifact upload"
+            exit 1
+          fi
+          if [ -n "${OUT_DIR:-}" ] && [ -d "$OUT_DIR" ]; then
+            UNEXPECTED="$(find "$OUT_DIR" -type f \( -name '*.sql' -o \( ! -name 'clb-race-backup-*.sql.enc' ! -name 'clb-race-backup-*.sql.enc.sha256' \) \) -print -quit)"
+            if [ -n "$UNEXPECTED" ]; then
+              find "$OUT_DIR" -type f -exec shred -u {} \; 2>/dev/null || true
+              rm -rf "$OUT_DIR"
+              echo "::error::Plaintext or unexpected file detected in OUT_DIR; aborted before artifact upload"
+              exit 1
+            fi
+          fi
+
+      - name: Upload encrypted D1 backup artifact
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: clb-race-d1-backup-${{ steps.backup.outputs.stamp }}-${{ github.run_id }}
+          path: |
+            ${{ env.OUT_DIR }}/clb-race-backup-*.sql.enc
+            ${{ env.OUT_DIR }}/clb-race-backup-*.sql.enc.sha256
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Remove encrypted staging directory
+        if: always()
+        shell: bash
+        run: |
+          if [ -n "${OUT_DIR:-}" ] && [ -d "$OUT_DIR" ]; then
+            rm -rf "$OUT_DIR"
+          fi

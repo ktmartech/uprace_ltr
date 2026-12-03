@@ -103,6 +103,16 @@ describe("validateEnvOnce (unit)", () => {
 			true,
 		);
 		expect(spy).toHaveBeenCalledTimes(3);
+
+		// 5. Changing OPS_TOKEN invalidates snapshot cache across test cases (T5.2)
+		expect(
+			validateEnvOnce({
+				...baseEnv,
+				ADMIN_ATHLETE_IDS: "42",
+				OPS_TOKEN: "test-ops-token-vitest-123456",
+			}).ok,
+		).toBe(true);
+		expect(spy).toHaveBeenCalledTimes(4);
 	});
 });
 

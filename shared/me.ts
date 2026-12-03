@@ -111,27 +111,30 @@ export type MeResponse = z.infer<typeof meResponseSchema>;
 /**
  * Phiên bản nội dung consent. Tăng khi đổi điều khoản → người đã đồng ý bản cũ được hỏi lại
  * (`GET /api/me` trả `consent_at: null` khi `users.consent_version` khác bản này).
- * Bản 2: thêm điều khoản giữ kết quả giải đã chốt ở dạng ẩn danh khi ngắt kết nối (docs/18 §8 ý 14).
+ * - Bản 2: thêm điều khoản giữ kết quả giải đã chốt ở dạng ẩn danh khi ngắt kết nối (docs/18 §8 ý 14).
+ * - Bản 3 (T5.4, docs/21 §8 ý 15): bổ sung công bố chính thức về bảng thống kê CLB, cấu hình hiển thị
+ *   nhật ký theo từng sự kiện (`activity_log.visibility`), giám sát truy cập riêng tư của BTC qua nhật ký
+ *   bất biến (`view_private_activity`) và bản sao lưu D1 mã hoá tự xoá sau 14 ngày (≤ hạn 30 ngày Strava Policy §7.4).
  */
-export const CONSENT_VERSION = 2;
+export const CONSENT_VERSION = 3;
 
 /**
- * Nội dung hộp thoại consent (rule 07, docs/13 §Đồng ý rõ ràng).
- * Giao diện (T1.10) hiển thị nguyên văn; chỉ khi người dùng đồng ý mới gọi `POST /api/me/consent`.
+ * Nội dung hộp thoại consent (rule 07, docs/13 §Đồng ý rõ ràng, docs/21 T5.4).
+ * Giao diện hiển thị nguyên văn; chỉ khi người dùng đồng ý mới gọi `POST /api/me/consent`.
  */
 export const CONSENT_COPY_VI = {
 	title: "Chia sẻ số liệu trong CLB",
 	visible: [
-		"Tên hiển thị, ảnh đại diện và đội của bạn",
-		"Tổng km, số ngày chạy hợp lệ và thứ hạng",
-		"Ngày, cự ly, pace và trạng thái từng hoạt động (tuỳ cấu hình nhật ký của sự kiện)",
+		"Tên hiển thị, ảnh đại diện và đội thi đấu của bạn (tuỳ chế độ hiển thị BXH của từng sự kiện)",
+		"Tổng km, số ngày chạy hợp lệ, thứ hạng và chỉ số tổng hợp trên bảng thống kê CLB sau khi đăng nhập",
+		"Tóm tắt ngày, cự ly, pace và trạng thái từng buổi chạy khi sự kiện bật nhật ký hoạt động CLB",
 	],
 	neverVisible: [
-		"Bản đồ, vị trí xuất phát, giờ chạy",
-		"Nhịp tim, cadence",
-		"Tên hoạt động và ảnh",
+		"Bản đồ tuyến đường, vị trí xuất phát và giờ chạy cụ thể",
+		"Nhịp tim, cadence và dữ liệu sức khoẻ hoặc thiết bị chi tiết",
+		"Tên hoạt động và hình ảnh cá nhân trên Strava",
 	],
-	note: "Hoạt động riêng tư (Only me) vẫn được tính điểm nhưng người khác chỉ thấy “Hoạt động riêng tư”. Bạn có thể ngắt kết nối Strava bất cứ lúc nào. Khi bạn ngắt kết nối Strava, toàn bộ dữ liệu Strava của bạn (hoạt động, tên, ảnh, giới tính) bị xoá; kết quả chính thức của các giải đã chốt được giữ ở dạng ẩn danh (“VĐV đã rời”) và hồ sơ chặn (nếu có) được lưu theo điều lệ CLB.",
+	note: "Hoạt động đặt chế độ “Chỉ mình tôi” (Only Me) trên Strava vẫn được tính điểm đầy đủ nhưng thành viên khác chỉ thấy nhãn “Hoạt động riêng tư”. Ban tổ chức chỉ kiểm tra dữ liệu khi xét duyệt công bằng hoặc giải quyết khiếu nại, và mọi thao tác xem dữ liệu riêng tư đều tự động ghi vào nhật ký kiểm tra bất biến của Ban tổ chức. Bản sao lưu dự phòng được mã hoá và tự động xoá sau 14 ngày. Bạn có thể ngắt kết nối Strava hoặc xoá tài khoản bất cứ lúc nào tại trang Hồ sơ cá nhân hoặc trên Strava: toàn bộ dữ liệu Strava của bạn được xoá hoàn tất trong tối đa 30 ngày theo Strava API Policy §7.4; kết quả chính thức của các giải đã chốt được giữ ở dạng ẩn danh (“VĐV đã rời”) và hồ sơ chặn/kháng nghị (nếu có) được lưu theo điều lệ CLB.",
 } as const;
 
 // ───────────── Sprint 3: Tiến độ & Hoạt động của tôi (T3.1, T3.6, T3.10) ─────────────
@@ -175,6 +178,7 @@ export const myProgressJoinedSchema = z
 		team_name: z.string().nullable(),
 		points_km: z.number().nonnegative(),
 		total_km: z.number().nonnegative(),
+		strava_km: z.number().nonnegative(),
 		valid_days: z.number().int().nonnegative(),
 		valid_activities: z.number().int().nonnegative(),
 		review_activities: z.number().int().nonnegative(),

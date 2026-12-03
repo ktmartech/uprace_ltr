@@ -15,6 +15,8 @@ import {
 	type AdminEventsTabCounts,
 	type AdminHealthResponse,
 	type AdminParticipantUpdateRequest,
+	type AdminReconciliationResponse,
+	type AdminStravaCheckResponse,
 	type AdminTeamRow,
 	adminAppealRowSchema,
 	adminAppealsListResponseSchema,
@@ -25,7 +27,9 @@ import {
 	adminEventsListResponseSchema,
 	adminHealthResponseSchema,
 	adminParticipantUpdateSchema,
+	adminReconciliationResponseSchema,
 	adminResyncUserSchema,
+	adminStravaCheckResponseSchema,
 	adminTeamRowSchema,
 	type BlockReasonCode,
 	type BlockUserRequest,
@@ -42,6 +46,10 @@ import {
 	type OverrideResponse,
 	overrideResponseSchema,
 	overrideSchema,
+	type ReconciliationBreakdownItem,
+	type ReconciliationCounts,
+	type ReconciliationRow,
+	type ReconciliationSummary,
 	type ReevaluateEventResponse,
 	type ResolveAppealRequest,
 	type ReviewQueueItem,
@@ -51,6 +59,7 @@ import {
 	reevaluateEventResponseSchema,
 	resolveAppealSchema,
 	reviewQueueResponseSchema,
+	type StravaCheckMissingActivity,
 	type SuspectRow,
 	type SuspectsListResponse,
 	type SuspectsQuery,
@@ -98,6 +107,8 @@ export type {
 	AdminEventsTabCounts,
 	AdminHealthResponse,
 	AdminParticipantUpdateRequest,
+	AdminReconciliationResponse,
+	AdminStravaCheckResponse,
 	AdminTeamRow,
 	AuditAction,
 	AuditLogListResponse,
@@ -112,11 +123,16 @@ export type {
 	EventAuditLogQuery,
 	OverrideRequest,
 	OverrideResponse,
+	ReconciliationBreakdownItem,
+	ReconciliationCounts,
+	ReconciliationRow,
+	ReconciliationSummary,
 	ReevaluateEventResponse,
 	ResolveAppealRequest,
 	ReviewQueueItem,
 	ReviewQueueQuery,
 	ReviewQueueResponse,
+	StravaCheckMissingActivity,
 	SuspectRow,
 	SuspectsListResponse,
 	SuspectsQuery,
@@ -148,6 +164,8 @@ export const adminKeys = {
 	eventDetail: (id: number) => ["admin", "eventDetail", id] as const,
 	reviewQueue: (eventId: number, params?: Partial<ReviewQueueQuery>) =>
 		["admin", "reviewQueue", eventId, params ?? {}] as const,
+	reconciliation: (eventId: number) =>
+		["admin", "reconciliation", eventId] as const,
 	suspects: (eventId: number, params?: Partial<SuspectsQuery>) =>
 		["admin", "suspects", eventId, params ?? {}] as const,
 	userRisk: (userId: number, eventId: number) =>
@@ -401,6 +419,30 @@ export async function updateAdminParticipant(
 
 export function getAdminEventExportCsvUrl(eventId: number): string {
 	return `/api/admin/events/${eventId}/export.csv`;
+}
+
+export function getAdminEventReconciliationCsvUrl(eventId: number): string {
+	return `/api/admin/events/${eventId}/reconciliation.csv`;
+}
+
+export async function fetchEventReconciliation(
+	eventId: number,
+): Promise<AdminReconciliationResponse> {
+	const res = await adminRequest(`/api/admin/events/${eventId}/reconciliation`);
+	return adminReconciliationResponseSchema.parse(await res.json());
+}
+
+export async function checkAdminUserStrava(
+	eventId: number,
+	userId: number,
+): Promise<AdminStravaCheckResponse> {
+	const res = await adminRequest(
+		`/api/admin/events/${eventId}/reconciliation/${userId}/strava-check`,
+		{
+			method: "POST",
+		},
+	);
+	return adminStravaCheckResponseSchema.parse(await res.json());
 }
 
 export async function fetchReviewQueue(

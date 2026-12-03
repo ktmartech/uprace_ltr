@@ -868,3 +868,108 @@ export const adminHealthResponseSchema = z
 	})
 	.strict();
 export type AdminHealthResponse = z.infer<typeof adminHealthResponseSchema>;
+
+// ───────────── Đối soát km theo VĐV (Sprint 5 T5.1, docs/07 §5, docs/21 T5.1) ─────────────
+
+export const reconciliationBreakdownItemSchema = z
+	.object({
+		code: z.string().min(1),
+		km: z.number().nonnegative(),
+		count: z.number().int().positive(),
+	})
+	.strict();
+export type ReconciliationBreakdownItem = z.infer<
+	typeof reconciliationBreakdownItemSchema
+>;
+
+export const reconciliationCountsSchema = z
+	.object({
+		total: z.number().int().nonnegative(),
+		valid: z.number().int().nonnegative(),
+		review: z.number().int().nonnegative(),
+		rejected: z.number().int().nonnegative(),
+		duplicate: z.number().int().nonnegative(),
+		unevaluated: z.number().int().nonnegative(),
+	})
+	.strict();
+export type ReconciliationCounts = z.infer<typeof reconciliationCountsSchema>;
+
+export const reconciliationRowSchema = z
+	.object({
+		user_id: z.number().int().positive(),
+		display_name: z.string(),
+		user_status: z.enum(["active", "revoked", "banned"]),
+		team_id: z.number().int().positive().nullable(),
+		team_name: z.string().nullable(),
+		blocked: z.boolean(),
+		strava_km: z.number().nonnegative(),
+		valid_km: z.number().nonnegative(),
+		points_km: z.number().nonnegative(),
+		delta_km: z.number(),
+		unexplained_km: z.number(),
+		unexplained: z.boolean(),
+		counts: reconciliationCountsSchema,
+		breakdown: z.array(reconciliationBreakdownItemSchema),
+	})
+	.strict();
+export type ReconciliationRow = z.infer<typeof reconciliationRowSchema>;
+
+export const reconciliationSummarySchema = z
+	.object({
+		participants_count: z.number().int().nonnegative(),
+		discrepancy_count: z.number().int().nonnegative(),
+		unexplained_count: z.number().int().nonnegative(),
+		total_strava_km: z.number().nonnegative(),
+		total_valid_km: z.number().nonnegative(),
+		total_points_km: z.number().nonnegative(),
+	})
+	.strict();
+export type ReconciliationSummary = z.infer<typeof reconciliationSummarySchema>;
+
+/**
+ * Báo cáo đối soát km theo VĐV (`GET /api/admin/events/:id/reconciliation`).
+ * `.strict()` cấm tuyệt đối `strava_athlete_id`, token hay toạ độ gốc.
+ */
+export const adminReconciliationResponseSchema = z
+	.object({
+		event_id: z.number().int().positive(),
+		summary: reconciliationSummarySchema,
+		items: z.array(reconciliationRowSchema),
+	})
+	.strict();
+export type AdminReconciliationResponse = z.infer<
+	typeof adminReconciliationResponseSchema
+>;
+
+/**
+ * Hoạt động có trên Strava trong cửa sổ sự kiện nhưng chưa có (hoặc đã xoá mềm) trong D1.
+ * KHÔNG chứa tên bài chạy (`name`), polyline/latlng hay `strava_athlete_id`.
+ */
+export const stravaCheckMissingActivitySchema = z
+	.object({
+		id: z.number().int().positive(),
+		sport_type: z.string().min(1),
+		start_at: z.number().int(),
+		distance_km: z.number().nonnegative(),
+		moving_time_s: z.number().int().nonnegative(),
+		manual: z.boolean(),
+		trainer: z.boolean(),
+	})
+	.strict();
+export type StravaCheckMissingActivity = z.infer<
+	typeof stravaCheckMissingActivitySchema
+>;
+
+export const adminStravaCheckResponseSchema = z
+	.object({
+		event_id: z.number().int().positive(),
+		user_id: z.number().int().positive(),
+		checked_count: z.number().int().nonnegative(),
+		pages_checked: z.number().int().nonnegative(),
+		stopped_by_quota: z.boolean(),
+		missing_activities: z.array(stravaCheckMissingActivitySchema),
+	})
+	.strict();
+export type AdminStravaCheckResponse = z.infer<
+	typeof adminStravaCheckResponseSchema
+>;

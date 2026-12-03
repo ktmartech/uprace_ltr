@@ -1,10 +1,25 @@
 /**
  * Bảng mã lý do chấm điểm & chống gian lận (T2.1 — docs/06 §3, docs/09 §5–7, docs/18 §8).
  * Thuần dữ liệu + hàm thuần: KHÔNG I/O, KHÔNG `Date.now()`, KHÔNG `env`.
+ *
+ * Nhãn tiếng Việt và phân loại `{ code, kind, labelVi }` đọc từ nguồn chuẩn duy nhất `@shared/reasons`
+ * để đồng bộ 100% với trang `/help`, trong khi trọng số `points` / `directReview` chỉ giữ ở Worker (rule 07).
  */
 
-export const REASON_KINDS = ["reject", "review", "duplicate", "info"] as const;
-export type ReasonKind = (typeof REASON_KINDS)[number];
+import {
+	OWNER_REASON_DEFINITIONS,
+	type OwnerReasonGuideItem,
+	REASON_KINDS,
+	type ReasonKind,
+	type StaticReasonCode,
+} from "@shared/reasons";
+
+export {
+	type OwnerReasonGuideItem,
+	REASON_KINDS,
+	type ReasonKind,
+	type StaticReasonCode,
+};
 
 export interface ReasonDefinition {
 	readonly code: string;
@@ -17,285 +32,90 @@ export interface ReasonDefinition {
 	readonly labelVi: string;
 }
 
-export const REASON_DEFINITIONS = {
+interface ServerScoringRuleMeta {
+	readonly points: number;
+	readonly directReview: boolean;
+}
+
+const SERVER_REASON_SCORING: Record<StaticReasonCode, ServerScoringRuleMeta> = {
 	// ─── Luật cứng cơ bản (docs/06 §3, BR-02..07) ───
-	SPORT_NOT_ALLOWED: {
-		code: "SPORT_NOT_ALLOWED",
-		kind: "reject",
-		points: 0,
-		directReview: false,
-		labelVi: "Môn thể thao không thuộc sự kiện",
-	},
-	MANUAL: {
-		code: "MANUAL",
-		kind: "reject",
-		points: 0,
-		directReview: false,
-		labelVi: "Hoạt động nhập tay không được tính",
-	},
-	NO_GPS: {
-		code: "NO_GPS",
-		kind: "reject",
-		points: 0,
-		directReview: false,
-		labelVi: "Không có dữ liệu GPS",
-	},
-	TREADMILL: {
-		code: "TREADMILL",
-		kind: "reject",
-		points: 0,
-		directReview: false,
-		labelVi: "Máy chạy bộ không được tính",
-	},
-	TOO_SHORT: {
-		code: "TOO_SHORT",
-		kind: "reject",
-		points: 0,
-		directReview: false,
-		labelVi: "Dưới cự ly tối thiểu của sự kiện",
-	},
-	PACE_TOO_FAST: {
-		code: "PACE_TOO_FAST",
-		kind: "reject",
-		points: 0,
-		directReview: false,
-		labelVi: "Pace trung bình nhanh hơn ngưỡng quy định",
-	},
-	PACE_TOO_SLOW: {
-		code: "PACE_TOO_SLOW",
-		kind: "reject",
-		points: 0,
-		directReview: false,
-		labelVi: "Pace trung bình chậm hơn ngưỡng quy định",
-	},
-	LATE_SYNC: {
-		code: "LATE_SYNC",
-		kind: "reject",
-		points: 0,
-		directReview: false,
-		labelVi: "Đồng bộ quá thời hạn quy định hoặc sau khi giải kết thúc",
-	},
-	BEFORE_JOIN: {
-		code: "BEFORE_JOIN",
-		kind: "reject",
-		points: 0,
-		directReview: false,
-		labelVi: "Hoạt động diễn ra trước thời điểm tham gia sự kiện",
-	},
+	SPORT_NOT_ALLOWED: { points: 0, directReview: false },
+	MANUAL: { points: 0, directReview: false },
+	NO_GPS: { points: 0, directReview: false },
+	TREADMILL: { points: 0, directReview: false },
+	TOO_SHORT: { points: 0, directReview: false },
+	PACE_TOO_FAST: { points: 0, directReview: false },
+	PACE_TOO_SLOW: { points: 0, directReview: false },
+	LATE_SYNC: { points: 0, directReview: false },
+	BEFORE_JOIN: { points: 0, directReview: false },
 
 	// ─── Luật cứng chống gian lận (docs/09 §5) ───
-	RETYPED: {
-		code: "RETYPED",
-		kind: "reject",
-		points: 0,
-		directReview: false,
-		labelVi: "Môn thể thao bị đổi từ phương tiện khác sang chạy/đi bộ",
-	},
-	SPEED_IMPOSSIBLE: {
-		code: "SPEED_IMPOSSIBLE",
-		kind: "reject",
-		points: 0,
-		directReview: false,
-		labelVi: "Tốc độ vượt mức khả dĩ của người chạy",
-	},
-	GEAR_IS_BIKE: {
-		code: "GEAR_IS_BIKE",
-		kind: "reject",
-		points: 0,
-		directReview: false,
-		labelVi: "Hoạt động được gắn thiết bị xe đạp trên Strava",
-	},
+	RETYPED: { points: 0, directReview: false },
+	SPEED_IMPOSSIBLE: { points: 0, directReview: false },
+	GEAR_IS_BIKE: { points: 0, directReview: false },
 	/**
 	 * Khớp tuyệt đối `stream_hash` khác người (cách > 5 phút) → `rejected`;
 	 * chỉ trùng `polyline_hash` (khi tắt streams hoặc `stream_hash` khác) → `evaluate()` hạ xuống `review` (docs/18 §8.8).
 	 */
-	COPIED_ROUTE: {
-		code: "COPIED_ROUTE",
-		kind: "reject",
-		points: 0,
-		directReview: false,
-		labelVi: "Tuyến đường trùng khớp với hoạt động của người khác",
-	},
-	POWER_METER: {
-		code: "POWER_METER",
-		kind: "reject",
-		points: 0,
-		directReview: false,
-		labelVi: "Có cảm biến công suất đặc trưng của xe đạp",
-	},
+	COPIED_ROUTE: { points: 0, directReview: false },
+	POWER_METER: { points: 0, directReview: false },
 
 	// ─── Chuyển `review` trực tiếp (docs/06 §3, docs/09 §6–7) ───
-	SPLIT_TOO_FAST: {
-		code: "SPLIT_TOO_FAST",
-		kind: "review",
-		points: 15,
-		directReview: true,
-		labelVi: "Có km chạy nhanh bất thường; chuyển chờ duyệt",
-	},
-	MAX_SPEED: {
-		code: "MAX_SPEED",
-		kind: "review",
-		points: 0,
-		directReview: true,
-		labelVi: "Tốc độ tối đa bất thường; chuyển chờ duyệt",
-	},
-	NO_WEARABLE: {
-		code: "NO_WEARABLE",
-		kind: "review",
-		points: 0,
-		directReview: true,
-		labelVi: "Vượt ngưỡng tổng km yêu cầu thiết bị đồng hồ đeo tay",
-	},
-	HR_REQUIRED: {
-		code: "HR_REQUIRED",
-		kind: "review",
-		points: 0,
-		directReview: true,
-		labelVi: "Thiếu dữ liệu nhịp tim theo yêu cầu của sự kiện",
-	},
-	SHARED_DEVICE: {
-		code: "SHARED_DEVICE",
-		kind: "review",
-		points: 0,
-		directReview: true,
-		labelVi: "Thiết bị ghi nhận trùng thời điểm với tài khoản khác",
-	},
+	SPLIT_TOO_FAST: { points: 15, directReview: true },
+	MAX_SPEED: { points: 0, directReview: true },
+	NO_WEARABLE: { points: 0, directReview: true },
+	HR_REQUIRED: { points: 0, directReview: true },
+	SHARED_DEVICE: { points: 0, directReview: true },
 
 	// ─── Tín hiệu mềm cộng `risk_score` (docs/09 §6) ───
-	PACE_FASTER_THAN_HR: {
-		code: "PACE_FASTER_THAN_HR",
-		kind: "review",
-		points: 20,
-		directReview: false,
-		labelVi: "Pace nhanh bất thường so với nhịp tim trung bình",
-	},
-	HR_NOT_FOLLOWING_SPEED: {
-		code: "HR_NOT_FOLLOWING_SPEED",
-		kind: "review",
-		points: 25,
-		directReview: false,
-		labelVi: "Nhịp tim không biến đổi tương ứng với tốc độ chạy",
-	},
-	HR_BELOW_BASELINE: {
-		code: "HR_BELOW_BASELINE",
-		kind: "review",
-		points: 15,
-		directReview: false,
-		labelVi: "Nhịp tim thấp bất thường so với mức nền cá nhân",
-	},
-	CADENCE_ZERO: {
-		code: "CADENCE_ZERO",
-		kind: "review",
-		points: 25,
-		directReview: false,
-		labelVi: "Thiếu nhịp bước chân trong phần lớn thời gian di chuyển",
-	},
-	HIGH_SPEED_SHARE: {
-		code: "HIGH_SPEED_SHARE",
-		kind: "review",
-		points: 25,
-		directReview: false,
-		labelVi: "Tỷ lệ thời gian di chuyển ở tốc độ cao vượt ngưỡng",
-	},
-	SPEED_TOO_UNIFORM: {
-		code: "SPEED_TOO_UNIFORM",
-		kind: "review",
-		points: 15,
-		directReview: false,
-		labelVi: "Tốc độ ổn định bất thường trên quãng đường dài",
-	},
-	GPS_JUMPS: {
-		code: "GPS_JUMPS",
-		kind: "review",
-		points: 20,
-		directReview: false,
-		labelVi: "Có nhiều điểm GPS nhảy bất thường",
-	},
-	AUTO_PAUSE_ABUSE: {
-		code: "AUTO_PAUSE_ABUSE",
-		kind: "review",
-		points: 15,
-		directReview: false,
-		labelVi: "Thời gian tạm dừng chiếm tỷ lệ lớn bất thường",
-	},
-	FILE_UPLOAD: {
-		code: "FILE_UPLOAD",
-		kind: "review",
-		points: 15,
-		directReview: false,
-		labelVi: "Hoạt động tải lên từ tệp ngoài không rõ thiết bị",
-	},
-	STRAVA_FLAGGED: {
-		code: "STRAVA_FLAGGED",
-		kind: "review",
-		points: 30,
-		directReview: false,
-		labelVi: "Hoạt động bị Strava gắn cờ bất thường",
-	},
-	SPORT_MISMATCH_HINT: {
-		code: "SPORT_MISMATCH_HINT",
-		kind: "review",
-		points: 10,
-		directReview: false,
-		labelVi: "Công suất ước tính không khớp với pace chạy trên đường bằng",
-	},
+	PACE_FASTER_THAN_HR: { points: 20, directReview: false },
+	HR_NOT_FOLLOWING_SPEED: { points: 25, directReview: false },
+	HR_BELOW_BASELINE: { points: 15, directReview: false },
+	CADENCE_ZERO: { points: 25, directReview: false },
+	HIGH_SPEED_SHARE: { points: 25, directReview: false },
+	SPEED_TOO_UNIFORM: { points: 15, directReview: false },
+	GPS_JUMPS: { points: 20, directReview: false },
+	AUTO_PAUSE_ABUSE: { points: 15, directReview: false },
+	FILE_UPLOAD: { points: 15, directReview: false },
+	STRAVA_FLAGGED: { points: 30, directReview: false },
+	SPORT_MISMATCH_HINT: { points: 10, directReview: false },
 
 	// ─── Trùng lặp (mã gốc của `DUPLICATE_OF:<id>`, docs/06 §3) ───
-	DUPLICATE_OF: {
-		code: "DUPLICATE_OF",
-		kind: "duplicate",
-		points: 0,
-		directReview: false,
-		labelVi: "Trùng thời gian với hoạt động khác đã được tính",
-	},
+	DUPLICATE_OF: { points: 0, directReview: false },
 
 	// ─── Mã thông tin (docs/06 §3, docs/09 §6, docs/18 §8 ý 4 & 9) ───
-	UNUSUAL_START: {
-		code: "UNUSUAL_START",
-		kind: "info",
-		points: 5,
-		directReview: false,
-		labelVi: "Điểm xuất phát ngoài khu vực thường chạy của CLB",
-	},
-	DAILY_CAP: {
-		code: "DAILY_CAP",
-		kind: "info",
-		points: 0,
-		directReview: false,
-		labelVi: "Một phần quãng đường vượt giới hạn km trong ngày",
-	},
-	OVERRIDE: {
-		code: "OVERRIDE",
-		kind: "info",
-		points: 0,
-		directReview: false,
-		labelVi: "Kết quả đã được BTC phê duyệt thủ công",
-	},
-	MULTIPLIER: {
-		code: "MULTIPLIER",
-		kind: "info",
-		points: 0,
-		directReview: false,
-		labelVi: "Ngày áp dụng hệ số nhân điểm",
-	},
-	PENDING_CHECKS: {
-		code: "PENDING_CHECKS",
-		kind: "info",
-		points: 0,
-		directReview: false,
-		labelVi:
-			"Đang chờ kiểm tra dữ liệu chi tiết; được tính tạm, có thể điều chỉnh",
-	},
-	HELD_SUSPECT: {
-		code: "HELD_SUSPECT",
-		kind: "info",
-		points: 0,
-		directReview: false,
-		labelVi: "Hoạt động mới đang chờ BTC kiểm tra thủ công",
-	},
-} as const satisfies Record<string, ReasonDefinition>;
+	UNUSUAL_START: { points: 5, directReview: false },
+	DAILY_CAP: { points: 0, directReview: false },
+	OVERRIDE: { points: 0, directReview: false },
+	MULTIPLIER: { points: 0, directReview: false },
+	PENDING_CHECKS: { points: 0, directReview: false },
+	HELD_SUSPECT: { points: 0, directReview: false },
+};
 
-export type StaticReasonCode = keyof typeof REASON_DEFINITIONS;
+type ReasonDefinitionsMap = {
+	readonly [K in StaticReasonCode]: ReasonDefinition & {
+		readonly code: K;
+		readonly kind: (typeof OWNER_REASON_DEFINITIONS)[K]["kind"];
+		readonly labelVi: (typeof OWNER_REASON_DEFINITIONS)[K]["labelVi"];
+	};
+};
+
+function buildReasonDefinitions(): ReasonDefinitionsMap {
+	const entries = (
+		Object.keys(OWNER_REASON_DEFINITIONS) as StaticReasonCode[]
+	).map((code) => [
+		code,
+		Object.freeze({
+			...OWNER_REASON_DEFINITIONS[code],
+			...SERVER_REASON_SCORING[code],
+		}),
+	]);
+	return Object.freeze(Object.fromEntries(entries)) as ReasonDefinitionsMap;
+}
+
+export const REASON_DEFINITIONS: ReasonDefinitionsMap =
+	buildReasonDefinitions();
+
 export type DuplicateOfReasonCode = `DUPLICATE_OF:${number}`;
 export type ReasonCode =
 	| Exclude<StaticReasonCode, "DUPLICATE_OF">

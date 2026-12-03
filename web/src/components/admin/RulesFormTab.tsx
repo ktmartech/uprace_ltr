@@ -1,5 +1,5 @@
 import { formatPaceMmSs } from "@shared/events";
-import type { LeaderboardVisibility } from "@shared/primitives";
+import { leaderboardVisibilitySchema } from "@shared/primitives";
 import {
 	DEFAULT_RULES,
 	type PaceBasis,
@@ -1024,21 +1024,25 @@ export function RulesFormTab({
 									id={`${baseId}-lb-vis`}
 									disabled={readOnly}
 									value={rules.leaderboard.visibility}
-									onChange={(e) =>
+									onChange={(e) => {
+										const parsed = leaderboardVisibilitySchema.safeParse(
+											e.target.value,
+										);
+										if (!parsed.success) return;
 										onChange({
 											...rules,
 											leaderboard: {
-												visibility: e.target.value as LeaderboardVisibility,
+												visibility: parsed.data,
 											},
-										})
-									}
+										});
+									}}
 									className="h-10 w-full rounded-md border border-border bg-surface px-3 text-sm font-medium text-ink disabled:opacity-50"
 								>
 									<option value="members">
 										{adminCopy.rulesTab.leaderboardOptions.members}
 									</option>
-									<option value="public">
-										{adminCopy.rulesTab.leaderboardOptions.public}
+									<option value="self_only">
+										{adminCopy.rulesTab.leaderboardOptions.self_only}
 									</option>
 								</select>
 							</div>

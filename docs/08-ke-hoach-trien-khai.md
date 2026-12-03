@@ -82,10 +82,10 @@ Webhook dev: `cloudflared tunnel --url http://localhost:8787` → đăng ký sub
 ## 5. Roadmap
 
 ### Tuần 0 — Việc không phải code (làm ngay)
-- [ ] Tạo app Strava dev + prod; nâng lên capacity 10.
-- [ ] **Soạn & gửi Strava app review** (mô tả ở [05 §7](05-tich-hop-strava.md#7-tuân-thủ-điều-khoản-strava--quan-trọng)). Có kết quả mới cam kết go-live 100 người.
+- [ ] Tạo app Strava dev + prod; nâng lên capacity 10 *(app prod `302438` đã tạo; xin nâng capacity 10 → ~100 qua email [05 §7.1](05-tich-hop-strava.md))*.
+- [ ] **Soạn & gửi Strava app review** (bản thảo 4 câu hỏi hoàn chỉnh tại [05 §7.1](05-tich-hop-strava.md#71-email-gửi-strava-t30--t50--bản-hoàn-chỉnh-sẵn-sàng-gửi)). Có kết quả mới cam kết go-live 100 người.
 - [ ] BTC chốt thể lệ giải đầu tiên theo bảng [01 §2](01-nghien-cuu-uprace.md#2-luật-hoạt-động-hợp-lệ-tổng-hợp-nhiều-mùa).
-- [ ] Viết Privacy Policy + điều khoản tham gia (đồng ý chia sẻ số liệu tổng hợp trong CLB).
+- [ ] Viết Privacy Policy + điều khoản tham gia (đồng ý chia sẻ số liệu tổng hợp trong CLB) *(toàn văn `/privacy`, `/help` và `CONSENT_VERSION = 3` đã hoàn thiện trong code ở Sprint 5; chờ văn bản ký duyệt chính thức của BTC)*.
 - [ ] Liên hệ UpRace hỏi về công cụ sự kiện (phương án dự phòng).
 
 ### Sprint 1 (tuần 1) — Nền tảng
@@ -126,37 +126,49 @@ Webhook dev: `cloudflared tunnel --url http://localhost:8787` → đăng ký sub
 - **Done khi:** toàn bộ code & kiểm thử tự động (Worker + Web + Playwright E2E) của cả P1 lẫn P2 đã hoàn tất cục bộ; phần thao tác tay trên prod (`T4.0` + deploy `0007` qua `production-migrations` + E2E prod 2 admin thật) bàn giao rõ ở [20 §10](20-roadmap-buoc-4-admin-va-van-hanh.md).
 - Chi tiết task, check done, rules, skills, phân mức P1 (trước pilot) / P2 (song song pilot): [20](20-roadmap-buoc-4-admin-va-van-hanh.md).
 
-### Sprint 5 (từ mốc P1 của Sprint 4) — Pilot
-- [ ] Chạy giải thử 1 tuần với ≤ 10 người (giới hạn Strava trước khi duyệt).
-- [ ] So sánh km với số liệu Strava từng người; sửa luật/biên.
-- [ ] Sau khi Strava duyệt: mở cho toàn CLB, kêu gọi kết nối **trước** ngày khai mạc.
+### Sprint 5 (~3 tuần lịch) — Pilot & go-live
+*(Chốt 2026-12-02, [21 §8](21-roadmap-buoc-5-pilot-va-go-live.md): pilot 7 ngày + 72 h ân hạn, 5–10 VĐV, **sự kiện pilot mới tạo qua giao diện** — `pilot-dec-2026` cũ gỡ xuất bản, không xoá; đóng băng tính năng trong pilot, P0 hotfix trong ngày; mở cho toàn CLB theo ma trận go/no-go.)*
+- [ ] Đưa Sprint 2–4 lên prod + **gửi email Strava ngày 1** ([05 §7.1](05-tich-hop-strava.md)) *(checklist thao tác tay đã chuẩn bị tại [nhật ký pilot §1](pilot/2026-12-pilot-log.md); chờ chủ repo & BTC thực thi `T5.0`)*.
+- [x] Công cụ vận hành: báo cáo đối soát km (`/reconciliation`, `/reconciliation.csv`, `/strava-check`, `strava_km`), cảnh báo `ops-ping` (`GET /api/ops/health`), sao lưu D1 mã hoá (`d1-backup.yml` + diễn tập `pnpm run backup:rehearsal` ~3,80s), Privacy Policy + `/help` + `CONSENT_VERSION = 3`, runbook [`docs/22`](22-runbook-van-hanh.md) (`T5.1`–`T5.5`).
+- [ ] Chạy giải thử 1 tuần với 5–10 người (giới hạn Strava trước khi duyệt), 15 kịch bản thử có chủ đích *(15/15 kịch bản + 3 bài diễn tập Runbook + chuyển nóng `self_only` đã vượt qua 100% kiểm thử tự động trong `test/pilot-sprint5-simulation.test.ts` & `e2e/sprint5-pilot-ops.spec.ts`; chờ chạy với VĐV thật trên prod sau `T5.0` — [21 §10](21-roadmap-buoc-5-pilot-va-go-live.md))*.
+- [ ] So sánh km với số liệu Strava từng người; sửa luật/biên *(mô phỏng đạt `100%` giải thích khớp, `0` loại oan; chờ đối soát dữ liệu VĐV thật trên prod ở `T5.8`)*.
+- [ ] Quyết định go/no-go theo ma trận [21 §8 ý 10](21-roadmap-buoc-5-pilot-va-go-live.md) *(khung biên bản sẵn tại [nhật ký pilot §7](pilot/2026-12-pilot-log.md); chờ phản hồi Strava & kết quả pilot thật)*.
+- [ ] Sau khi Strava duyệt: chuyển tên miền riêng, mở cho toàn CLB **theo đợt ~25 VĐV/ngày** từ ≥ 7 ngày trước khai mạc *(quy trình 6 bước & tự đọc `vars.APP_URL` từ `wrangler.jsonc` / `--allow-custom-target --callback-url` trong `pnpm strava:webhook` đã sẵn sàng tại [22 §6](22-runbook-van-hanh.md))*.
+- Chi tiết task, kịch bản thử, chỉ tiêu thành công, ma trận go/no-go và báo cáo nghiệm thu Sprint 5: [21](21-roadmap-buoc-5-pilot-va-go-live.md) · sổ vận hành ẩn danh: [docs/pilot/2026-12-pilot-log.md](pilot/2026-12-pilot-log.md).
 
 ### Giai đoạn sau
-Huy hiệu/mốc, thông báo Telegram/Zalo bot, biểu đồ tiến độ, BXH tuần, mục tiêu gây quỹ, nguồn dữ liệu thứ 2 (Garmin/GPX).
+Huy hiệu/mốc, thông báo Telegram/Zalo bot, biểu đồ tiến độ, BXH tuần, mục tiêu gây quỹ, nguồn dữ liệu thứ 2 (Garmin/GPX) — chi tiết ưu tiên bàn giao xem [21 §10.6](21-roadmap-buoc-5-pilot-va-go-live.md).
 
 ## 6. Kiểm thử
 
 | Loại | Nội dung |
 |------|----------|
 | Unit | Rule engine (15 ca), mapper Strava, mã hoá token, tính `local_date`. |
-| Integration (vitest-pool-workers) | Webhook → D1 → stats với Strava API được mock (`fetchMock`); refresh token khi hết hạn; 429. |
-| E2E thủ công | Checklist: tạo/sửa môn/đổi riêng tư/xoá trên Strava; revoke quyền; 2 thiết bị cùng ghi; chạy qua nửa đêm. |
-| Tải | Không cần — 100 người. Chỉ kiểm tra 100 WebSocket mở đồng thời. |
+| Integration (vitest-pool-workers) | Webhook → D1 → stats với Strava API được mock (`fetchMock`); refresh token khi hết hạn; 429; mô phỏng toàn trình Pilot 7 ngày + 72h (`684` ca Worker/Unit + `97` ca Web xanh). |
+| Playwright E2E | `4/4` kịch bản tự động trên `wrangler dev` + D1 + Durable Objects thật (`leaderboard-live`, `admin-block`, `admin-event-lifecycle`, `sprint5-pilot-ops`). |
+| E2E thủ công | Checklist Pilot trên prod: tạo/sửa môn/đổi riêng tư/xoá trên Strava; revoke quyền; 2 thiết bị cùng ghi; chạy qua nửa đêm ([nhật ký pilot §2.3](pilot/2026-12-pilot-log.md)). |
+| Tải | Không cần — 100 người. Đã kiểm tra tự động 100 WebSocket mở đồng thời (`test/realtime-load.test.ts`). |
 
 ## 7. Checklist go-live
 
-- [ ] Strava đã duyệt capacity ≥ 100 và (lý tưởng) xác nhận use case BXH.
-- [ ] Webhook prod đăng ký đúng URL, verify thành công. *(Route `/webhooks/strava` + CLI `pnpm strava:webhook` đã sẵn sàng; chạy `create` ngay sau khi deploy Sprint 2 lên prod.)*
-- [ ] Secrets prod đã đặt; `TOKEN_ENC_KEY` được sao lưu an toàn (mất key = mọi người phải login lại). *(Đã đặt 2026-12-01; còn chuyển bản sao lưu vào trình quản lý mật khẩu.)*
+- [ ] Strava đã duyệt capacity ≥ 100 và (lý tưởng) xác nhận use case BXH *(bản email 4 câu hỏi tại [05 §7.1](05-tich-hop-strava.md) sẵn sàng gửi ở `T5.0`)*.
+- [ ] Webhook prod đăng ký đúng URL, verify thành công *(route `/webhooks/strava/<secret>` + CLI `pnpm strava:webhook` tự đọc `vars.APP_URL` từ `wrangler.jsonc` hoặc `--allow-custom-target --callback-url` đã sẵn sàng; chạy `create` ngay sau khi deploy `T5.0`)*.
+- [ ] Secrets prod đã đặt (`STRAVA_*`, `SESSION_SECRET`, `TOKEN_ENC_KEY`, `ATHLETE_HASH_KEY`, `STRAVA_WEBHOOK_PATH_SECRET`, `OPS_TOKEN` trên Worker; `OPS_TOKEN`, `BACKUP_PASSPHRASE` trên GitHub Actions); `TOKEN_ENC_KEY` & `BACKUP_PASSPHRASE` được sao lưu an toàn vào trình quản lý mật khẩu (≥ 2 người giữ), xoá file tạm trên máy cá nhân.
 - [x] Logo "Powered by Strava", nút "Connect with Strava" chuẩn brand, link "View on Strava". *(2 asset SVG chính thức + link `"View on Strava"` trên từng dòng nhật ký cá nhân đã hoàn tất ở Sprint 3.)*
-- [ ] Privacy Policy + consent. *(Consent + trang `/privacy` tối thiểu đã có; Privacy Policy chính thức cần BTC duyệt.)*
+- [ ] Privacy Policy + consent *(trang `/privacy` chính thức, `/help` và `CONSENT_VERSION = 3` đã hoàn tất trên giao diện & kiểm thử tự động; chờ văn bản ký duyệt chính thức của BTC trước khi mở pilot prod)*.
 - [x] Thể lệ hiển thị trong app khớp `rules_json` (`rulesReadable` & `buildRulesSummary` trong `shared/events.ts`).
-- [ ] Admin ≥ 2 người.
-- [ ] Bật Workers Paid ($5) trong mùa giải (tuỳ chọn, khuyến nghị).
-- [ ] Export D1 định kỳ: `wrangler d1 export clb-race --remote --output backup.sql` (D1 có Time Travel 7–30 ngày, vẫn nên có bản ngoài).
+- [ ] Admin ≥ 2 người, đã thử runbook ([docs/22-runbook-van-hanh.md](22-runbook-van-hanh.md)) với 3 tình huống diễn tập *(cả 3 bài diễn tập A/B/C đã kiểm chứng tự động trong `test/pilot-sprint5-simulation.test.ts`; chờ cấp ≥ 2 admin thật và thao tác trực tiếp trên prod ở `T5.0`)*.
+- [ ] Pilot đạt chỉ tiêu [21 §8 ý 4](21-roadmap-buoc-5-pilot-va-go-live.md); quyết định go/no-go đã ghi [21 §8 ý 10](21-roadmap-buoc-5-pilot-va-go-live.md) *(đạt 100% trên mô phỏng [21 §10.3–10.4](21-roadmap-buoc-5-pilot-va-go-live.md); chờ chạy pilot thật & phản hồi Strava để ký biên bản tại [nhật ký pilot §7](pilot/2026-12-pilot-log.md))*.
+- [ ] Tên miền riêng của CLB thay `ltr.uprace.workers.dev` (Custom Domain, `APP_URL`, callback Strava, webhook đăng ký lại) [21 §8 ý 13](21-roadmap-buoc-5-pilot-va-go-live.md), [22 §6.1](22-runbook-van-hanh.md).
+- [ ] Cảnh báo tự động `ops-ping` (GitHub Actions 30 phút → `GET /api/ops/health`) đã thử đỏ/xanh trên prod [21 §8 ý 5](21-roadmap-buoc-5-pilot-va-go-live.md) *(mã nguồn workflow, unit test và Playwright E2E đỏ `503` / xanh `200` đã xanh 100%; kích hoạt `workflow_dispatch` trên prod ở `T5.0`)*.
+- [x] Consent: nâng `CONSENT_VERSION = 3` kèm `CONSENT_COPY_VI` mới công bố bảng thống kê CLB, `activity_log.visibility`, kiểm toán `view_private_activity` và sao lưu mã hoá 14 ngày; tự hỏi lại người mới đồng ý bản 2 ([21 T5.4, §8 ý 15](21-roadmap-buoc-5-pilot-va-go-live.md)).
+- [ ] Bật Workers Paid ($5) từ ngày mở đợt 1 đến hết mùa giải (pilot chạy gói Free để đo biên) [21 §8 ý 12](21-roadmap-buoc-5-pilot-va-go-live.md).
+- [ ] Export D1 định kỳ: workflow `d1-backup` hằng ngày `wrangler d1 export clb-race --remote` → mã hoá `openssl` bằng `BACKUP_PASSPHRASE` → artifact giữ 14 ngày; đã diễn tập khôi phục *(workflow `d1-backup.yml` đã hoàn tất và diễn tập cục bộ `pnpm run backup:rehearsal` khôi phục 19/19 bảng trong `3,80s` — [21 §10.2](21-roadmap-buoc-5-pilot-va-go-live.md); xác nhận artifact ngày đầu tiên trên prod sau `T5.0`, D1 Time Travel 7–30 ngày là lớp thứ hai)* [21 §8 ý 6](21-roadmap-buoc-5-pilot-va-go-live.md).
 
 ## 8. Vận hành trong mùa giải
 
-- Hằng ngày: xem hàng chờ duyệt, `/api/admin/health`.
-- Hết giải: chờ hết `grace_hours` (72h) → kiểm tra review queue rỗng → Finalize → export → công bố.
-- Sự cố webhook: bấm "Chấm lại toàn giải" + "Đồng bộ lại" user bị thiếu.
+Chi tiết từng tình huống, quy trình trực hằng ngày, 3 bài diễn tập BTC, khôi phục D1, xoay vòng secret và cắt chuyển tên miền: xem runbook [docs/22-runbook-van-hanh.md](22-runbook-van-hanh.md) ([21 T5.5](21-roadmap-buoc-5-pilot-va-go-live.md)) và sổ ghi nhận [docs/pilot/2026-12-pilot-log.md](pilot/2026-12-pilot-log.md). Lỗi phân loại P0 (lộ dữ liệu, sai điểm hàng loạt, mất dữ liệu, không đăng nhập/đồng bộ được → hotfix trong ngày) / P1 / P2 [21 §8 ý 8](21-roadmap-buoc-5-pilot-va-go-live.md).
+
+- Hằng ngày: xem tab **Duyệt hoạt động**, **Giám sát nghi vấn**, **Chặn & kháng nghị**, dải **Chỉ số sức khoẻ vận hành hệ thống** (`/api/admin/health`) và email cảnh báo `ops-ping`.
+- Hết giải: chờ hết `grace_hours` (72h) → kiểm tra **Duyệt hoạt động** = 0 & **Đối soát** (`Chênh lệch chưa giải thích = 0`) → bấm **Chốt giải** → **Xuất CSV** + **Xuất CSV đối soát** → công bố.
+- Sự cố webhook / báo thiếu km: mở tab **Đối soát** → **Đối chiếu Strava** → **Đồng bộ lại VĐV**, hoặc bấm **Chấm lại toàn giải**.

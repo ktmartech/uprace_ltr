@@ -430,19 +430,23 @@ describe("StravaClient.request", () => {
 		await expect(readTokenRow(userId)).resolves.toBeNull();
 	});
 
-	it("on 429 throws RateLimitedError immediately without retrying", async () => {
+	it("on 429 throws RateLimitedError immediately without retrying and emits structured strava_rate_limited log", async () => {
 		const userId = await seedUserWithToken({
 			access: "access-valid",
 			refresh: "refresh-valid",
 			expiresAt: VALID_EXPIRY,
 		});
+		const emittedLogs: string[] = [];
 		const { fetch, calls } = scriptedFetch([
 			status(429, {
 				"X-RateLimit-Limit": "200,2000",
 				"X-RateLimit-Usage": "201,900",
 			}),
+			status(429),
 		]);
-		const { client, sleep } = makeClient(fetch);
+		const { client, sleep } = makeClient(fetch, {
+			logSink: (line) => emittedLogs.push(line),
+		});
 
 		const err = await client
 			.request(userId, "/athlete")
@@ -453,6 +457,27 @@ describe("StravaClient.request", () => {
 		expect((err as RateLimitedError).rateLimit?.usage15min).toBe(201);
 		expect(calls).toHaveLength(1);
 		expect(sleep).not.toHaveBeenCalled();
+
+		await expect(client.request(userId, "/athlete")).rejects.toBeInstanceOf(
+			RateLimitedError,
+		);
+		expect(emittedLogs).toHaveLength(2);
+		expect(JSON.parse(emittedLogs[0] ?? "{}")).toEqual({
+			level: "warn",
+			event: "strava_rate_limited",
+			status: 429,
+			usage15min: 201,
+			limit15min: 200,
+			usageDaily: 900,
+			limitDaily: 2000,
+		});
+		expect(JSON.parse(emittedLogs[1] ?? "{}")).toEqual({
+			level: "warn",
+			event: "strava_rate_limited",
+			status: 429,
+		});
+		expect(emittedLogs.join("\n")).not.toContain(String(userId));
+		expect(emittedLogs.join("\n")).not.toContain("access-valid");
 	});
 
 	it("retries 503 with backoff and then succeeds", async () => {

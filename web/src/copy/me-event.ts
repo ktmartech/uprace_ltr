@@ -36,6 +36,7 @@ export const meEventCopy = {
 		defaultReason: "Vi phạm thể lệ giải",
 		expiresPrefix: "Hiệu lực đến:",
 		scopeNote: "Phạm vi áp dụng: Sự kiện này.",
+		helpLink: "Xem quy trình kháng nghị",
 		appealCta: "Gửi kháng nghị",
 		appealOpenBadge: "Kháng nghị đang chờ xử lý",
 		appealRejectedBadge: "Kháng nghị đã bị từ chối",
@@ -61,6 +62,7 @@ export const meEventCopy = {
 		rateLimitMessage:
 			"Bạn vừa yêu cầu đồng bộ lại. Vui lòng thử lại sau tối đa 10 phút.",
 		errorMessage: "Không thể gửi yêu cầu đồng bộ lại. Vui lòng thử lại.",
+		helpLink: "Xem hướng dẫn đồng bộ",
 	},
 	deleteAccount: {
 		triggerCta: "Xoá tài khoản",
@@ -115,6 +117,7 @@ export const meEventCopy = {
 		backfillRunning: "Đang quét và chấm điểm hoạt động lịch sử từ Strava…",
 		backfillFailed:
 			"Đồng bộ lịch sử tạm gián đoạn — hệ thống sẽ tự thử lại trong chu kỳ kế tiếp.",
+		backfillHelpLink: "Xem hướng dẫn xử lý",
 		kmLabelTotal: "Quãng đường thực hợp lệ",
 		kmLabelPoints: "Quãng đường điểm tích luỹ",
 		kmPointsSubtext: (pointsKm: string) => `Điểm hệ số: ${pointsKm} km`,
@@ -127,6 +130,15 @@ export const meEventCopy = {
 		daysCompletedNote: "(Đã đủ ngày)",
 		daysAriaLabel: "Tiến độ số ngày hoạt động hợp lệ",
 		openLogButton: "Xem nhật ký hoạt động & kết quả chấm",
+		reconciliation: {
+			countedKmLabel: "Km được tính",
+			stravaKmLabel: "Km trên Strava cùng môn trong thời gian giải",
+			matchedHint:
+				"Quãng đường cùng bộ môn trên Strava khớp với quãng đường được tính.",
+			diffHint: (diffKmText: string) =>
+				`Chênh lệch ${diffKmText} km do hoạt động chờ duyệt, bị loại, trùng lặp hoặc vượt giới hạn ngày.`,
+			openMyLogCta: "Xem lý do trong Nhật ký của tôi",
+		},
 	},
 	chart: {
 		heading: "Biểu đồ km hợp lệ 14 ngày gần nhất",

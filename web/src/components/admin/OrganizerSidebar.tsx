@@ -4,6 +4,7 @@ import {
 	ClipboardCheck,
 	LayoutGrid,
 	Pencil,
+	Scale,
 	Settings2,
 	ShieldAlert,
 	SlidersHorizontal,
@@ -108,6 +109,16 @@ export function OrganizerSidebar({
 											{matchedEvent.pending.review}
 										</Badge>
 									)}
+								</Link>
+
+								<Link
+									to={`/admin/events/${matchedEvent.id}?tab=reconciliation`}
+									className="flex items-center justify-between rounded-md border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink transition-colors duration-[var(--duration-fast)] hover:bg-subtle"
+								>
+									<span className="inline-flex items-center gap-2">
+										<Scale aria-hidden className="size-3.5 text-brand-text" />
+										<span>{adminCopy.organizerSidebar.reconciliation}</span>
+									</span>
 								</Link>
 
 								<Link

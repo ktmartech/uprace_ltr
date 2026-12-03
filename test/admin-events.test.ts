@@ -12,6 +12,10 @@ import {
 } from "@shared/admin";
 import { errorResponseSchema } from "@shared/errors";
 import type { EventStatus } from "@shared/events";
+import {
+	wsLeaderboardMessageSchema,
+	wsTeamLeaderboardMessageSchema,
+} from "@shared/leaderboard";
 import { CONSENT_VERSION } from "@shared/me";
 import { DEFAULT_RULES, type Rules } from "@shared/rules";
 import type { RandomBytesSource } from "@shared/slug";
@@ -31,6 +35,7 @@ import type { Env } from "../src/env";
 import { type AppOptions, createApp } from "../src/index";
 import { escapeCsvCell } from "../src/routes/admin/events";
 import { evaluateUser } from "../src/scoring/evaluate-user";
+import { atOrThrow, openLiveWebSocket } from "./helpers/realtime-ws";
 
 const ORIGIN = "https://race.tenclb.vn";
 const BASE_NOW = 1_797_357_600; // 2026-12-16 01:00:00 ICT
@@ -44,6 +49,7 @@ function nextSeq(): number {
 }
 
 const activeRoomStubs = new Set<DurableObjectStub<LeaderboardRoom>>();
+const activeClientSockets: WebSocket[] = [];
 
 function trackRoomStub(eventId: number): DurableObjectStub<LeaderboardRoom> {
 	if (!env.LEADERBOARD) {
@@ -59,6 +65,13 @@ function trackRoomStub(eventId: number): DurableObjectStub<LeaderboardRoom> {
 
 afterEach(async () => {
 	vi.restoreAllMocks();
+	for (const ws of activeClientSockets.splice(0, activeClientSockets.length)) {
+		try {
+			ws.close(1000, "cleanup");
+		} catch {
+			// Ignore closed socket
+		}
+	}
 	for (const stub of activeRoomStubs) {
 		try {
 			await runInDurableObject(stub, async (_instance, state) => {
@@ -1436,5 +1449,200 @@ describe("T4.3 + T4.6 — Admin Events Lifecycle, Reevaluate, Finalize & CSV Exp
 			action: "export_event_csv",
 			reason: null,
 		});
+	});
+
+	it("[BR-25][BR-27] immediately invalidates LeaderboardRoom snapshot & WebSocket /live projection on PATCH members -> self_only (even before 2s alarm or with 0 participants)", async () => {
+		const liveEnv: Env = { ...env, APP_URL: ORIGIN };
+		const app = buildTestApp();
+		const admin = await seedUser({ role: "admin" });
+		const memberA = await seedUser({ displayName: "VĐV A" });
+		const memberB = await seedUser({ displayName: "VĐV B" });
+		const adminCookie = await loginCookieFor(app, admin.id);
+		const memberACookie = await loginCookieFor(app, memberA.id);
+
+		// 1. Subcase A: 0-participant published event with teams -> warm DO snapshot under `members` -> PATCH `self_only`
+		const zeroPartEv = await seedEvent({
+			name: "Giải Chưa Có VĐV",
+			status: "running",
+			published: 1,
+			hasTeams: 1,
+		});
+		const zeroStub = trackRoomStub(zeroPartEv.id);
+		await env.DB.prepare(
+			"INSERT INTO teams (event_id, name) VALUES (?1, 'Đội Sóng Biển')",
+		)
+			.bind(zeroPartEv.id)
+			.run();
+
+		const preWarmZeroWs = await openLiveWebSocket({
+			app,
+			testEnv: liveEnv,
+			appOrigin: ORIGIN,
+			slug: zeroPartEv.slug,
+			cookie: memberACookie,
+			activeClientSockets,
+		});
+		await preWarmZeroWs.waitForCount(3);
+		expect(
+			wsTeamLeaderboardMessageSchema.parse(
+				atOrThrow(preWarmZeroWs.parsedMessages, 2),
+			).rows,
+		).toHaveLength(1);
+
+		const selfOnlyRules: Rules = {
+			...structuredClone(DEFAULT_RULES),
+			leaderboard: { visibility: "self_only" },
+		};
+		const patchZeroRes = await execFetch(
+			app,
+			`/api/admin/events/${zeroPartEv.id}`,
+			{
+				method: "PATCH",
+				headers: {
+					Origin: ORIGIN,
+					Cookie: adminCookie,
+					"Content-Type": "application/json",
+				},
+				body: JSON.stringify({ rules: selfOnlyRules }),
+			},
+			liveEnv,
+		);
+		expect(patchZeroRes.status).toBe(200);
+
+		// Open socket receives 1012 Snapshot invalidated; immediate reconnect BEFORE alarm sees rows: []
+		const closeInfoZero = await preWarmZeroWs.waitForClose();
+		expect(closeInfoZero.code).toBe(1012);
+
+		const postPatchZeroWs = await openLiveWebSocket({
+			app,
+			testEnv: liveEnv,
+			appOrigin: ORIGIN,
+			slug: zeroPartEv.slug,
+			cookie: memberACookie,
+			activeClientSockets,
+		});
+		await postPatchZeroWs.waitForCount(3);
+		expect(
+			wsTeamLeaderboardMessageSchema.parse(
+				atOrThrow(postPatchZeroWs.parsedMessages, 2),
+			).rows,
+		).toEqual([]);
+		postPatchZeroWs.ws.close(1000, "done zero");
+		await runDurableObjectAlarm(zeroStub);
+
+		// 2. Subcase B: Active multi-participant event -> warm DO snapshot under `members` -> PATCH `self_only` ->
+		//    member connecting to `/live` BEFORE 2s alarm sees ONLY self, admin sees ALL rows!
+		const activeEv = await seedEvent({
+			name: "Giải Đổi Khẩn Cấp Self Only",
+			status: "running",
+			published: 1,
+			hasTeams: 1,
+		});
+		const activeStub = trackRoomStub(activeEv.id);
+		const teamRow = await env.DB.prepare(
+			"INSERT INTO teams (event_id, name) VALUES (?1, 'Đội Bình Minh') RETURNING id",
+		)
+			.bind(activeEv.id)
+			.first<{ id: number }>();
+		const teamId = teamRow?.id ?? 1;
+
+		await env.DB.batch([
+			env.DB.prepare(
+				"INSERT INTO event_participants (event_id, user_id, team_id, joined_at) VALUES (?1, ?2, ?3, ?4)",
+			).bind(activeEv.id, memberA.id, teamId, START_AT),
+			env.DB.prepare(
+				"INSERT INTO event_participants (event_id, user_id, team_id, joined_at) VALUES (?1, ?2, ?3, ?4)",
+			).bind(activeEv.id, memberB.id, teamId, START_AT),
+		]);
+		await seedRawActivity({
+			userId: memberA.id,
+			startAt: START_AT + 3600,
+			distanceM: 5_000,
+			movingTimeS: 1600,
+		});
+		await seedRawActivity({
+			userId: memberB.id,
+			startAt: START_AT + 3600,
+			distanceM: 8_000,
+			movingTimeS: 2560,
+		});
+		await evaluateUser(env.DB, activeEv.id, memberA.id, BASE_NOW);
+		await evaluateUser(env.DB, activeEv.id, memberB.id, BASE_NOW);
+
+		// Warm DO snapshot under `visibility: "members"`
+		const warmWs = await openLiveWebSocket({
+			app,
+			testEnv: liveEnv,
+			appOrigin: ORIGIN,
+			slug: activeEv.slug,
+			cookie: memberACookie,
+			activeClientSockets,
+		});
+		await warmWs.waitForCount(3);
+		expect(
+			wsLeaderboardMessageSchema.parse(atOrThrow(warmWs.parsedMessages, 1))
+				.rows,
+		).toHaveLength(2);
+
+		// Emergency switch to `self_only` WITHOUT waiting for the 2-second DO alarm
+		const patchActiveRes = await execFetch(
+			app,
+			`/api/admin/events/${activeEv.id}`,
+			{
+				method: "PATCH",
+				headers: {
+					Origin: ORIGIN,
+					Cookie: adminCookie,
+					"Content-Type": "application/json",
+				},
+				body: JSON.stringify({ rules: selfOnlyRules }),
+			},
+			liveEnv,
+		);
+		expect(patchActiveRes.status).toBe(200);
+		expect((await warmWs.waitForClose()).code).toBe(1012);
+
+		// Connect immediately BEFORE runDurableObjectAlarm -> memberA sees ONLY self, admin sees BOTH!
+		const memberSelfWs = await openLiveWebSocket({
+			app,
+			testEnv: liveEnv,
+			appOrigin: ORIGIN,
+			slug: activeEv.slug,
+			cookie: memberACookie,
+			activeClientSockets,
+		});
+		const adminFullWs = await openLiveWebSocket({
+			app,
+			testEnv: liveEnv,
+			appOrigin: ORIGIN,
+			slug: activeEv.slug,
+			cookie: adminCookie,
+			activeClientSockets,
+		});
+		await memberSelfWs.waitForCount(3);
+		await adminFullWs.waitForCount(3);
+
+		const memberIndFrame = wsLeaderboardMessageSchema.parse(
+			atOrThrow(memberSelfWs.parsedMessages, 1),
+		);
+		const memberTeamFrame = wsTeamLeaderboardMessageSchema.parse(
+			atOrThrow(memberSelfWs.parsedMessages, 2),
+		);
+		expect(memberIndFrame.rows.map((r) => r.user_id)).toEqual([memberA.id]);
+		expect(JSON.stringify(memberIndFrame)).not.toContain("VĐV B");
+		expect(memberTeamFrame.rows).toEqual([]);
+
+		const adminIndFrame = wsLeaderboardMessageSchema.parse(
+			atOrThrow(adminFullWs.parsedMessages, 1),
+		);
+		const adminTeamFrame = wsTeamLeaderboardMessageSchema.parse(
+			atOrThrow(adminFullWs.parsedMessages, 2),
+		);
+		expect(adminIndFrame.rows).toHaveLength(2);
+		expect(adminTeamFrame.rows).toHaveLength(1);
+
+		memberSelfWs.ws.close(1000, "done");
+		adminFullWs.ws.close(1000, "done");
+		await runDurableObjectAlarm(activeStub);
 	});
 });
