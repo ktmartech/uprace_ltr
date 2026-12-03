@@ -16,6 +16,8 @@ Trang "Quản trị BTC" riêng đã **bỏ**. Mọi thao tác duyệt, giám s�
 - Badge số việc cần làm (tổng các sự kiện) nằm trên menu **Quản lý sự kiện**.
 - Vai trò Admin vào thẳng trang Quản lý sự kiện.
 
+- Bổ sung theo [24](24-quan-ly-thanh-vien-moi-qua-link-va-phan-quyen.md): thêm tab **Thành viên** (đứng trước Duyệt hoạt động) và nút **Chia sẻ** (link + QR) ở đầu trang sự kiện đã xuất bản; trang **Quản trị viên** mở từ danh sách sự kiện.
+
 ## 1. Nguyên tắc
 
 1. **Không xoá sự kiện.** Dữ liệu chấm điểm, `audit_logs` và kết quả đã công bố phải truy vết được. Muốn "bỏ" một sự kiện thì dùng **gỡ xuất bản** (về bản nháp), **khoá** hoặc **kết thúc sớm**.

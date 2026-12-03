@@ -413,10 +413,10 @@ describe("Event Detail & Overview (/events/:slug) — T3.12a", () => {
 			screen.queryByRole("button", { name: /kháng nghị/i }),
 		).not.toBeInTheDocument();
 
-		// Không có nút giả "Chia sẻ" hoặc "Liên hệ BTC" (docs/19 §8.14).
+		// Nút "Chia sẻ" là chức năng thật (link + QR, docs/24 §5.3); không có nút giả "Liên hệ BTC" (docs/19 §8.14).
 		expect(
-			screen.queryByRole("button", { name: /Chia sẻ/i }),
-		).not.toBeInTheDocument();
+			screen.getByRole("button", { name: /Chia sẻ/i }),
+		).toBeInTheDocument();
 		expect(
 			screen.queryByRole("button", { name: /Liên hệ BTC/i }),
 		).not.toBeInTheDocument();
@@ -886,7 +886,10 @@ describe("Join Event Page (/events/:slug/join) — T3.12a", () => {
 			within(screen.getByRole("main")).getByRole("link", {
 				name: copy.home.connectLabel,
 			}),
-		).toHaveAttribute("href", "/auth/strava");
+		).toHaveAttribute(
+			"href",
+			"/auth/strava?next=%2Fevents%2Fdlpc-50-nam%2Fjoin",
+		);
 		guestView.unmount();
 
 		api.me = { ...member, sex: "M", consent_at: NOW_SEC - 100 };

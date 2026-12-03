@@ -10,6 +10,7 @@ import {
 } from "./audit";
 import { createAdminEventsRoutes } from "./events";
 import { createAdminHealthRoutes } from "./health";
+import { createAdminMembersRoutes } from "./members";
 import { createAdminModerationRoutes } from "./moderation";
 import { createAdminReconciliationRoutes } from "./reconciliation";
 import { createAdminReviewRoutes } from "./review";
@@ -50,6 +51,7 @@ export function createAdminRoutes(options: AdminRouteOptions = {}) {
 	admin.route("/events", createAdminEventsRoutes(options));
 	admin.route("/events", createAdminReviewRoutes(options));
 	admin.route("/events", createAdminEventAuditRoutes(options));
+	admin.route("/", createAdminMembersRoutes(options));
 	admin.route("/", createAdminModerationRoutes(options));
 
 	return admin;

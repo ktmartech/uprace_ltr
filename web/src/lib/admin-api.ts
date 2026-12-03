@@ -89,6 +89,15 @@ import {
 	type SystemAuditLogQuery,
 } from "@shared/audit";
 import { errorResponseSchema } from "@shared/errors";
+import {
+	type AdminParticipantStatus,
+	type AdminParticipantsResponse,
+	type AdminUsersResponse,
+	adminParticipantsResponseSchema,
+	adminUsersResponseSchema,
+	type SetUserRoleRequest,
+	setUserRoleSchema,
+} from "@shared/members";
 import { z } from "zod";
 import { ApiError } from "@/lib/api";
 
@@ -160,6 +169,9 @@ export type BoardsPutResponse = z.infer<typeof boardsPutResponseSchema>;
 
 export const adminKeys = {
 	all: ["admin"] as const,
+	participants: (eventId: number, params?: ParticipantFilters) =>
+		["admin", "participants", eventId, params ?? {}] as const,
+	users: (params?: UserFilters) => ["admin", "users", params ?? {}] as const,
 	health: () => ["admin", "health"] as const,
 	events: (params?: Partial<AdminEventsQuery>) =>
 		["admin", "events", params ?? {}] as const,
@@ -635,4 +647,55 @@ export async function fetchSystemAuditLog(
 	const q = sp.toString();
 	const res = await adminRequest(`/api/admin/audit${q ? `?${q}` : ""}`);
 	return auditLogListResponseSchema.parse(await res.json());
+}
+
+export interface ParticipantFilters {
+	readonly q?: string;
+	readonly team?: string;
+	readonly status?: AdminParticipantStatus | "";
+}
+
+export async function fetchEventParticipants(
+	eventId: number,
+	filters: ParticipantFilters,
+	cursor: string | null,
+): Promise<AdminParticipantsResponse> {
+	const params = new URLSearchParams();
+	for (const [key, value] of Object.entries({ ...filters, cursor })) {
+		if (value) params.set(key, value);
+	}
+	const res = await adminRequest(
+		`/api/admin/events/${eventId}/participants?${params.toString()}`,
+	);
+	return adminParticipantsResponseSchema.parse(await res.json());
+}
+
+export interface UserFilters {
+	readonly q?: string;
+	readonly role?: "admin" | "member" | "";
+	readonly status?: AdminParticipantStatus | "";
+}
+
+export async function fetchAdminUsers(
+	filters: UserFilters,
+	offset: number,
+): Promise<AdminUsersResponse> {
+	const params = new URLSearchParams({ offset: String(offset) });
+	for (const [key, value] of Object.entries(filters)) {
+		if (value) params.set(key, value);
+	}
+	const res = await adminRequest(`/api/admin/users?${params.toString()}`);
+	return adminUsersResponseSchema.parse(await res.json());
+}
+
+export async function setAdminUserRole(
+	userId: number,
+	body: SetUserRoleRequest,
+): Promise<void> {
+	const payload = setUserRoleSchema.parse(body);
+	await adminRequest(`/api/admin/users/${userId}/role`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(payload),
+	});
 }

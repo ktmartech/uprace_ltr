@@ -355,7 +355,7 @@ describe("MyProgressTab & DailyKmChart (T3.12c)", () => {
 		).toBeInTheDocument();
 		expect(
 			screen.getByRole("link", { name: /Kết nối với Strava/ }),
-		).toHaveAttribute("href", "/auth/strava");
+		).toHaveAttribute("href", "/auth/strava?next=%2Fevents%2Fuprace-clb");
 	});
 
 	it("[BR-11][BR-26] T5.1 displays owner strava_km alongside counted total_km and links directly to Nhật ký của tôi", async () => {

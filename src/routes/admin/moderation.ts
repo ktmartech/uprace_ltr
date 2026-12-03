@@ -41,6 +41,7 @@ import {
 } from "../../activities/repo";
 import { prepareAnonymizeUser } from "../../auth/anonymize";
 import { decrypt } from "../../auth/crypto";
+import { parseAdminAthleteIds } from "../../auth/oauth";
 import { type AuthUser, requireAdmin } from "../../auth/session";
 import type { Env } from "../../env";
 import type { AppEnvConfig } from "../../middleware/common";
@@ -345,6 +346,39 @@ async function ensureUserExists(
 		throw new AppError("NOT_FOUND", 404, "User not found");
 	}
 	return row;
+}
+
+/** BR-41: không tự chặn mình, không chặn chủ hệ thống; admin phải bị thu hồi quyền trước. */
+async function assertBlockable(
+	db: D1Database,
+	targetUserId: number,
+	actorUserId: number,
+	ownerAthleteIds: ReadonlySet<number>,
+): Promise<void> {
+	if (targetUserId === actorUserId) {
+		throw new AppError("SELF_BLOCK", 403, "You cannot block yourself");
+	}
+	const target = await db
+		.prepare("SELECT strava_athlete_id, role FROM users WHERE id = ?1")
+		.bind(targetUserId)
+		.first<{ strava_athlete_id: number; role: string }>();
+	if (!target) {
+		throw new AppError("NOT_FOUND", 404, "User not found");
+	}
+	if (ownerAthleteIds.has(target.strava_athlete_id)) {
+		throw new AppError(
+			"OWNER_PROTECTED",
+			403,
+			"System owner cannot be blocked",
+		);
+	}
+	if (target.role === "admin") {
+		throw new AppError(
+			"ADMIN_PROTECTED",
+			409,
+			"Revoke the admin role before blocking this user",
+		);
+	}
 }
 
 async function listNonFinalizedUserEventIds(
@@ -1305,7 +1339,12 @@ export function createAdminModerationRoutes(options: AdminRouteOptions = {}) {
 				);
 			}
 
-			await ensureUserExists(db, targetUserId);
+			await assertBlockable(
+				db,
+				targetUserId,
+				admin.id,
+				parseAdminAthleteIds(c.env.ADMIN_ATHLETE_IDS),
+			);
 
 			if (body.event_id !== null) {
 				const event = await loadAdminEvent(db, body.event_id);

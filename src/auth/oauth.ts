@@ -1,4 +1,5 @@
 import { AppError } from "@shared/errors";
+import { sanitizeNextPath } from "@shared/redirect";
 import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
@@ -22,6 +23,8 @@ export const STRAVA_AUTHORIZE_URL = "https://www.strava.com/oauth/authorize";
 export const STRAVA_OAUTH_SCOPE = "read,activity:read_all";
 export const OAUTH_STATE_COOKIE = "oauth_state";
 export const OAUTH_STATE_TTL_SECONDS = 600;
+/** Trang quay về sau đăng nhập; đã qua `sanitizeNextPath` (docs/24 §5.1). */
+export const OAUTH_NEXT_COOKIE = "oauth_next";
 const OAUTH_STATE_BYTES = 32;
 const CALLBACK_PATH = "/auth/strava/callback";
 
@@ -176,6 +179,16 @@ export function createAuthRoutes(opts: AuthRouteOptions = {}) {
 			maxAge: OAUTH_STATE_TTL_SECONDS,
 		});
 
+		const next = sanitizeNextPath(c.req.query("next"));
+		if (next) {
+			setCookie(c, OAUTH_NEXT_COOKIE, next, {
+				...stateCookieOptions(c),
+				maxAge: OAUTH_STATE_TTL_SECONDS,
+			});
+		} else {
+			deleteCookie(c, OAUTH_NEXT_COOKIE, stateCookieOptions(c));
+		}
+
 		const url = new URL(STRAVA_AUTHORIZE_URL);
 		url.searchParams.set("client_id", c.env.STRAVA_CLIENT_ID);
 		url.searchParams.set(
@@ -193,6 +206,9 @@ export function createAuthRoutes(opts: AuthRouteOptions = {}) {
 		// state dùng một lần: luôn xoá cookie, kể cả khi lỗi.
 		const expectedState = getCookie(c, OAUTH_STATE_COOKIE);
 		deleteCookie(c, OAUTH_STATE_COOKIE, stateCookieOptions(c));
+		// Kiểm tra lại giá trị cookie: không tin dữ liệu phía trình duyệt.
+		const nextPath = sanitizeNextPath(getCookie(c, OAUTH_NEXT_COOKIE));
+		deleteCookie(c, OAUTH_NEXT_COOKIE, stateCookieOptions(c));
 
 		const { state, error, code, scope } = c.req.query();
 		if (
@@ -299,7 +315,7 @@ export function createAuthRoutes(opts: AuthRouteOptions = {}) {
 			}
 		}
 
-		return c.redirect("/", 302);
+		return c.redirect(nextPath ?? "/", 302);
 	});
 
 	routes.post("/logout", async (c) => {

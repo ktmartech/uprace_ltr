@@ -31,6 +31,7 @@ Bộ tài liệu khởi động dự án: web app login bằng Strava, tự kéo
 | 21 | [21-roadmap-buoc-5-pilot-va-go-live.md](21-roadmap-buoc-5-pilot-va-go-live.md) | Roadmap chi tiết Bước 5 (Sprint 5 — Pilot & go-live): đưa lên prod, email Strava, đối soát km, cảnh báo, sao lưu, runbook, 15 kịch bản thử, hiệu chỉnh luật, ma trận go/no-go, mở theo đợt |
 | 22 | [22-runbook-van-hanh.md](22-runbook-van-hanh.md) | Runbook vận hành & xử lý sự cố cho Admin BTC và kỹ thuật viên trực: trực hằng ngày, chốt giải, 3 tình huống diễn tập, xử lý sự cố, sao lưu/khôi phục D1, xoay vòng secret, Workers Logs, chuyển tên miền & mở theo đợt |
 | 23 | [23-huong-dan-hoan-thien-van-hanh.md](23-huong-dan-hoan-thien-van-hanh.md) | Hướng dẫn từng bước thực thi từ trạng thái prod hiện tại qua Phase A (Secret/Webhook/Admin #2) → Phase B (Strava/BTC) → Phase C (Pilot) → Phase D (Domain/Workers Paid/Go-Live) |
+| 24 | [24-quan-ly-thanh-vien-moi-qua-link-va-phan-quyen.md](24-quan-ly-thanh-vien-moi-qua-link-va-phan-quyen.md) | Tab Thành viên, mời qua link/QR, trang xem trước cho khách, bổ nhiệm admin (đã chốt: chỉ làm P1) |
 | — | [schema.sql](schema.sql) | Migration D1 đầu tiên, dùng được ngay |
 
 ## Tóm tắt kết luận

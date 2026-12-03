@@ -1651,6 +1651,23 @@ export function createAdminEventsRoutes(
 			}
 
 			if (body.remove === true) {
+				// Gỡ VĐV sẽ xoá `activity_results` kèm quyết định override → chặn khi giải đã bắt đầu (BR-39).
+				if (now >= ev.start_at) {
+					const overrides = await db
+						.prepare(
+							"SELECT COUNT(*) AS cnt FROM activity_results WHERE event_id = ?1 AND user_id = ?2 AND override_status IS NOT NULL",
+						)
+						.bind(ev.id, targetUserId)
+						.first<{ cnt: number }>();
+					if (Number(overrides?.cnt ?? 0) > 0) {
+						throw new AppError(
+							"HAS_OVERRIDES",
+							409,
+							"Participant has admin override decisions and cannot be removed",
+						);
+					}
+				}
+
 				await db.batch([
 					db
 						.prepare(

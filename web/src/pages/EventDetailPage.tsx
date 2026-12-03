@@ -19,7 +19,9 @@ import {
 	formatEventStatusLabel,
 	mapEventStatusToPill,
 } from "@/components/events/EventCard";
+import { GuestEventPreview } from "@/components/events/GuestEventPreview";
 import { OverviewTab } from "@/components/events/OverviewTab";
+import { ShareEventDialog } from "@/components/events/ShareEventDialog";
 import { LoadError, Loading } from "@/components/Status";
 import { StatusPill } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -171,7 +173,7 @@ export function EventDetailPage({
 		(!me.isPending && me.data === null);
 
 	if (isUnauthorized) {
-		return <AuthGate />;
+		return <GuestEventPreview slug={slug} fallback={<AuthGate />} />;
 	}
 
 	if (isConsentError) {
@@ -245,6 +247,7 @@ export function EventDetailPage({
 
 					{isJoinableStatus && (
 						<div className="flex flex-wrap items-center gap-2">
+							<ShareEventDialog slug={detail.slug} eventName={detail.name} />
 							{detail.joined ? (
 								<Button variant="outline" asChild>
 									<Link to={joinPath}>

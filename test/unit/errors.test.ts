@@ -43,6 +43,13 @@ describe("shared/errors (unit)", () => {
 			"BOARD_HAS_PARTICIPANTS",
 			"RESYNC_TOO_SOON",
 			"ACTIVITY_LOG_OFF",
+			"HAS_OVERRIDES",
+			"LAST_ADMIN",
+			"OWNER_PROTECTED",
+			"ROLE_UNCHANGED",
+			"SELF_BLOCK",
+			"ADMIN_PROTECTED",
+			"TARGET_BLOCKED",
 		]);
 	});
 

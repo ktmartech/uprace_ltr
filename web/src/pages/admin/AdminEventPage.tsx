@@ -27,6 +27,7 @@ import {
 	EventInfoTab,
 	validateEventInfoDraft,
 } from "@/components/admin/EventInfoTab";
+import { MembersTab } from "@/components/admin/MembersTab";
 import { OpsHeaderBar } from "@/components/admin/OpsHeaderBar";
 import { ReconciliationTab } from "@/components/admin/ReconciliationTab";
 import { ReviewQueueTab } from "@/components/admin/ReviewQueueTab";
@@ -37,6 +38,7 @@ import {
 	validateRulesDraft,
 } from "@/components/admin/RulesFormTab";
 import { SuspectsTab } from "@/components/admin/SuspectsTab";
+import { ShareEventDialog } from "@/components/events/ShareEventDialog";
 import { LoadError, Loading } from "@/components/Status";
 import { StatusPill } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,6 +54,7 @@ import {
 	notifyAdminToast,
 	resolveAdminApiError,
 } from "@/copy/admin";
+import { membersCopy } from "@/copy/members";
 import {
 	type AdminEventDetail,
 	adminKeys,
@@ -69,6 +72,7 @@ type AdminEventTabKey =
 	| "info"
 	| "boards"
 	| "rules"
+	| "members"
 	| "review"
 	| "reconciliation"
 	| "suspects"
@@ -80,6 +84,7 @@ const ALL_EVENT_TABS: readonly AdminEventTabKey[] = [
 	"info",
 	"boards",
 	"rules",
+	"members",
 	"review",
 	"reconciliation",
 	"suspects",
@@ -569,6 +574,10 @@ export function AdminEventPage() {
 							)}
 
 							{detail.published && detail.blocked_at === null && (
+								<ShareEventDialog slug={detail.slug} eventName={detail.name} />
+							)}
+
+							{detail.published && detail.blocked_at === null && (
 								<Button variant="outline" size="sm" asChild>
 									<Link to={`/events/${encodeURIComponent(detail.slug)}`}>
 										<ExternalLink aria-hidden />
@@ -623,6 +632,9 @@ export function AdminEventPage() {
 
 					{showOpsTabs && detail && (
 						<>
+							<TabsTrigger value="members">
+								<span>{membersCopy.members.tab}</span>
+							</TabsTrigger>
 							<TabsTrigger value="review">
 								<span>{adminCopy.eventPage.tabs.review}</span>
 								<TabsCount>{detail.counts.review}</TabsCount>
@@ -682,6 +694,14 @@ export function AdminEventPage() {
 
 				{showOpsTabs && detail && (
 					<>
+						<TabsContent value="members">
+							<MembersTab
+								key={detail.id}
+								eventId={detail.id}
+								timezone={detail.timezone}
+								isFinalized={isFinalized}
+							/>
+						</TabsContent>
 						<TabsContent value="review">
 							<ReviewQueueTab
 								eventId={detail.id}

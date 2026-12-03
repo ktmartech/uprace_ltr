@@ -52,6 +52,7 @@ import type {
 	PatchMeRequest,
 	ResyncResponse,
 } from "@shared/me";
+import type { EventPreview } from "@shared/members";
 import type { EventStatsResponse } from "@shared/stats";
 
 export type {
@@ -625,3 +626,12 @@ export async function fetchActivityStreams(
 
 /** Đường dẫn bắt đầu OAuth (điều hướng toàn trang, không fetch). */
 export const STRAVA_LOGIN_PATH = "/auth/strava";
+
+/** Xem trước sự kiện cho khách chưa đăng nhập (docs/24 §5.1). */
+export async function fetchEventPreview(slug: string): Promise<EventPreview> {
+	const res = await request(
+		`/api/public/events/${encodeURIComponent(slug)}/preview`,
+	);
+	const { eventPreviewSchema } = await import("@shared/members");
+	return eventPreviewSchema.parse(await res.json());
+}

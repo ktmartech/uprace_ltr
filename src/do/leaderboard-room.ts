@@ -448,6 +448,15 @@ export class LeaderboardRoom extends DurableObject<Env> {
 				this.invalidateSnapshotAndCloseViewers();
 				return Response.json({ ok: true }, { status: 200 });
 			}
+			case "/disconnect-user": {
+				if (request.method !== "POST") {
+					return Response.json(
+						createErrorBody("VALIDATION_ERROR", "Method not allowed"),
+						{ status: 405, headers: { Allow: "POST" } },
+					);
+				}
+				return this.handleDisconnectUser(request);
+			}
 			case "/revoke-user": {
 				if (request.method !== "POST") {
 					return Response.json(
@@ -661,6 +670,26 @@ export class LeaderboardRoom extends DurableObject<Env> {
 				// Bỏ qua nếu socket đã đóng
 			}
 		}
+	}
+
+	/** Đóng socket của một user để họ kết nối lại với vai trò mới (đổi quyền admin). */
+	private async handleDisconnectUser(request: Request): Promise<Response> {
+		const parsedBody = parseRevokeUserBody(await request.text());
+		if (!parsedBody.ok) {
+			return Response.json(
+				createErrorBody("VALIDATION_ERROR", parsedBody.message),
+				{ status: 400 },
+			);
+		}
+		const sockets = this.ctx.getWebSockets(`user:${parsedBody.body.user_id}`);
+		for (const ws of sockets) {
+			try {
+				ws.close(1012, "Role changed");
+			} catch {
+				// Bỏ qua nếu socket đã đóng
+			}
+		}
+		return Response.json({ ok: true }, { status: 200 });
 	}
 
 	private async handleRevokeUser(request: Request): Promise<Response> {

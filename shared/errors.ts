@@ -35,6 +35,14 @@ export const ERROR_CODES = [
 	"BOARD_HAS_PARTICIPANTS",
 	"RESYNC_TOO_SOON",
 	"ACTIVITY_LOG_OFF",
+	// docs/24 — thành viên & phân quyền
+	"HAS_OVERRIDES",
+	"LAST_ADMIN",
+	"OWNER_PROTECTED",
+	"ROLE_UNCHANGED",
+	"SELF_BLOCK",
+	"ADMIN_PROTECTED",
+	"TARGET_BLOCKED",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

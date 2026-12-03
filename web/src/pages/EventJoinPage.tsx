@@ -41,6 +41,7 @@ import {
 	formatInt,
 	mapEventStatusToPill,
 } from "@/components/events/EventCard";
+import { GuestEventPreview } from "@/components/events/GuestEventPreview";
 import { ChangeTeamDialog } from "@/components/me/ChangeTeamDialog";
 import { LoadError } from "@/components/Status";
 import {
@@ -1163,23 +1164,28 @@ export function EventJoinPage() {
 			>
 				<div className="min-w-0">
 					{isGuest ? (
-						<section className="rounded-lg border border-border bg-surface p-6 shadow-xs sm:p-7">
-							<Badge variant="blue" className="mb-2.5">
-								{eventsCopy.join.guestBadge}
-							</Badge>
-							<h1 className="font-display text-xl font-extrabold tracking-tight text-ink sm:text-2xl">
-								{eventsCopy.join.guestHeading(detail?.name ?? "")}
-							</h1>
-							<p className="mt-2.5 text-sm leading-relaxed text-ink-2">
-								{eventsCopy.join.guestDescription}
-							</p>
-							<p className="mt-3 rounded-md border border-border-subtle bg-subtle p-3.5 text-xs leading-relaxed text-ink-muted">
-								{eventsCopy.join.guestScopeNote}
-							</p>
-							<div className="mt-5">
-								<ConnectWithStravaButton />
-							</div>
-						</section>
+						<GuestEventPreview
+							slug={slug}
+							fallback={
+								<section className="rounded-lg border border-border bg-surface p-6 shadow-xs sm:p-7">
+									<Badge variant="blue" className="mb-2.5">
+										{eventsCopy.join.guestBadge}
+									</Badge>
+									<h1 className="font-display text-xl font-extrabold tracking-tight text-ink sm:text-2xl">
+										{eventsCopy.join.guestHeading(detail?.name ?? "")}
+									</h1>
+									<p className="mt-2.5 text-sm leading-relaxed text-ink-2">
+										{eventsCopy.join.guestDescription}
+									</p>
+									<p className="mt-3 rounded-md border border-border-subtle bg-subtle p-3.5 text-xs leading-relaxed text-ink-muted">
+										{eventsCopy.join.guestScopeNote}
+									</p>
+									<div className="mt-5">
+										<ConnectWithStravaButton />
+									</div>
+								</section>
+							}
+						/>
 					) : isDetailConsentError ? (
 						<AuthGate variant="consent" className="my-0 max-w-none" />
 					) : isBlocked ? (

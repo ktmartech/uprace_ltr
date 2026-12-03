@@ -331,3 +331,45 @@ export async function purgeRevokedFromLeaderboardRooms(
 		await notifyLeaderboard(env, activeTouchedIds, [userId], options);
 	}
 }
+
+/**
+ * Đóng mọi WebSocket của `userId` ở các phòng BXH (đổi vai trò admin — docs/24 §6.1).
+ * Client tự kết nối lại và được gắn vai trò mới. Không ném lỗi ra ngoài.
+ */
+export async function disconnectUserSockets(
+	env: Env,
+	userId: number,
+	options?: NotifyLeaderboardOptions,
+): Promise<void> {
+	const namespace = env.LEADERBOARD;
+	if (!namespace) return;
+	const logSink = options?.logSink ?? ((line: string) => console.warn(line));
+	try {
+		const { results } = await env.DB.prepare(
+			"SELECT id FROM events WHERE published = 1 AND status != 'draft'",
+		).all<{ id: number }>();
+		await Promise.all(
+			results.map(async ({ id }) => {
+				try {
+					const res = await getLeaderboardRoomStub(namespace, id).fetch(
+						"https://do.internal/disconnect-user",
+						{
+							method: "POST",
+							headers: {
+								"Content-Type": "application/json",
+								"x-event-id": String(id),
+							},
+							body: JSON.stringify({ user_id: userId }),
+						},
+					);
+					await res.body?.cancel().catch(() => {});
+					if (!res.ok) emitNotifyErrorLog(logSink, id, `DO_HTTP_${res.status}`);
+				} catch (err) {
+					emitNotifyErrorLog(logSink, id, toSafeNotifyErrorCode(err));
+				}
+			}),
+		);
+	} catch (err) {
+		emitNotifyErrorLog(logSink, 0, toSafeNotifyErrorCode(err));
+	}
+}

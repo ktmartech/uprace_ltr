@@ -77,6 +77,12 @@
 | BR-34 | Bảng đồng đội bắt buộc có ≥ 2 đội có tên (không trùng) và mục tiêu km của đội. |
 | BR-35 | Mục tiêu bảng cá nhân để trống = lấy `finish_min_km` / `finish_min_days` của luật; đặt giá trị = ghi đè luật chỉ cho bảng đó. |
 | BR-36 | Sự kiện đã bắt đầu: không xoá bảng đã có VĐV, không đổi hình thức/giới tính của bảng đó. |
+| BR-37 | Trang xem trước cho khách (mở link/QR) chỉ hiện siêu dữ liệu sự kiện và số liệu tổng hợp; không hiện thông tin VĐV (xem [24](24-quan-ly-thanh-vien-moi-qua-link-va-phan-quyen.md)). |
+| BR-38 | Chỉ Chủ hệ thống (`ADMIN_ATHLETE_IDS`) bổ nhiệm/thu hồi admin; Chủ hệ thống không bị thu hồi trên giao diện; luôn giữ ≥ 2 admin đang hoạt động; bắt buộc lý do và audit. |
+| BR-39 | Không gỡ VĐV có quyết định override khỏi sự kiện đã bắt đầu (override không được mất). |
+| BR-40 | Admin không tự thêm VĐV vào sự kiện: mời bằng link/QR, VĐV tự đăng nhập và bấm tham gia. Mọi sự kiện công khai mở cho cả CLB. |
+| BR-41 | Admin không tự chặn mình; không ai chặn được chủ hệ thống (`ADMIN_ATHLETE_IDS`); muốn chặn một admin thì chủ hệ thống phải thu hồi quyền trước. Kiểm tra ở server. |
+| BR-42 | Muốn bổ nhiệm admin phải gỡ hết lệnh chặn đang hiệu lực (toàn CLB và theo giải chưa chốt) trước. Chặn trong giải đã chốt không gỡ được (BR-15) nên không cản việc bổ nhiệm. |
 
 ## 5. So sánh phương án
 

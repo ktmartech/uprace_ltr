@@ -62,6 +62,17 @@ export const adminCopy = {
 			"Vận động viên chưa kết nối hoặc đã hết hạn uỷ quyền Strava, cần kết nối Strava lại.",
 		VALIDATION_ERROR:
 			"Dữ liệu gửi lên chưa hợp lệ. Vui lòng kiểm tra lại các trường thông tin.",
+		HAS_OVERRIDES:
+			"Không thể gỡ: vận động viên này có quyết định duyệt tay của BTC và giải đã bắt đầu. Hãy dùng Chặn nếu muốn loại khỏi xếp hạng.",
+		LAST_ADMIN: "Hệ thống phải luôn có ít nhất 2 quản trị viên.",
+		OWNER_PROTECTED:
+			"Không thể thu hồi quyền hoặc chặn chủ hệ thống (cấu hình trong ADMIN_ATHLETE_IDS).",
+		TARGET_BLOCKED:
+			"Người này đang bị chặn. Hãy gỡ chặn trước khi bổ nhiệm làm quản trị viên.",
+		SELF_BLOCK: "Bạn không thể tự chặn chính mình.",
+		ADMIN_PROTECTED:
+			"Không thể chặn quản trị viên. Chủ hệ thống cần thu hồi quyền quản trị trước.",
+		ROLE_UNCHANGED: "Người này đã ở đúng vai trò đó. Hãy tải lại danh sách.",
 		FORBIDDEN: "Tài khoản hiện tại không có quyền thực hiện thao tác quản trị.",
 		NOT_FOUND: "Không tìm thấy dữ liệu đối tượng cần thao tác.",
 		default: "Không thể hoàn tất thao tác. Vui lòng thử lại.",

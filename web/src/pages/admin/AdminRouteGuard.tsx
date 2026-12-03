@@ -14,8 +14,12 @@ const LazyAdminEventPage = lazy(async () => ({
 	default: (await import("@/pages/admin/AdminEventPage")).AdminEventPage,
 }));
 
+const LazyAdminUsersPage = lazy(async () => ({
+	default: (await import("@/pages/admin/AdminUsersPage")).AdminUsersPage,
+}));
+
 export interface AdminRouteGuardProps {
-	page: "list" | "event";
+	page: "list" | "event" | "users";
 }
 
 /**
@@ -69,7 +73,13 @@ export function AdminRouteGuard({ page }: AdminRouteGuardProps) {
 
 	return (
 		<Suspense fallback={<Loading />}>
-			{page === "list" ? <LazyManageEventsPage /> : <LazyAdminEventPage />}
+			{page === "list" ? (
+				<LazyManageEventsPage />
+			) : page === "users" ? (
+				<LazyAdminUsersPage />
+			) : (
+				<LazyAdminEventPage />
+			)}
 		</Suspense>
 	);
 }
@@ -80,4 +90,8 @@ export function AdminEventsListRoute() {
 
 export function AdminEventDetailRoute() {
 	return <AdminRouteGuard page="event" />;
+}
+
+export function AdminUsersRoute() {
+	return <AdminRouteGuard page="users" />;
 }

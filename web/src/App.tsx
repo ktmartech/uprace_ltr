@@ -94,6 +94,13 @@ export const routes: RouteObject[] = [
 				}),
 			},
 			{
+				path: "/admin/users",
+				lazy: async () => ({
+					Component: (await import("@/pages/admin/AdminRouteGuard"))
+						.AdminUsersRoute,
+				}),
+			},
+			{
 				path: "/me",
 				lazy: async () => ({
 					Component: (await import("@/pages/MePage")).MePage,

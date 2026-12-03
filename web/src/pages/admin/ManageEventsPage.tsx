@@ -35,6 +35,7 @@ import {
 	notifyAdminToast,
 	resolveAdminApiError,
 } from "@/copy/admin";
+import { membersCopy } from "@/copy/members";
 import {
 	type AdminEventDisplayStatus,
 	type AdminEventListItem,
@@ -549,12 +550,17 @@ export function ManageEventsPage() {
 					</p>
 				</div>
 
-				<Button variant="primary" asChild>
-					<Link to="/admin/events/new">
-						<Plus aria-hidden />
-						<span>{adminCopy.manageEvents.createCta}</span>
-					</Link>
-				</Button>
+				<div className="flex flex-wrap gap-2">
+					<Button variant="outline" asChild>
+						<Link to="/admin/users">{membersCopy.users.link}</Link>
+					</Button>
+					<Button variant="primary" asChild>
+						<Link to="/admin/events/new">
+							<Plus aria-hidden />
+							<span>{adminCopy.manageEvents.createCta}</span>
+						</Link>
+					</Button>
+				</div>
 			</div>
 
 			{/* Thanh tìm kiếm */}

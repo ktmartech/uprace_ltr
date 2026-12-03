@@ -1,3 +1,5 @@
+import { sanitizeNextPath } from "@shared/redirect";
+import { useLocation } from "react-router";
 import poweredOrange from "@/assets/strava/api_logo_pwrdBy_strava_horiz_orange.svg";
 import poweredWhite from "@/assets/strava/api_logo_pwrdBy_strava_horiz_white.svg";
 import connectButton from "@/assets/strava/btn_strava_connect_with_orange.svg";
@@ -19,9 +21,14 @@ export function ConnectWithStravaButton({
 	compact = false,
 	className,
 }: ConnectWithStravaButtonProps = {}) {
+	// Đăng nhập xong quay lại đúng trang sự kiện đang xem (docs/24 §5.1).
+	const next = sanitizeNextPath(useLocation().pathname);
+	const href = next
+		? `${STRAVA_LOGIN_PATH}?next=${encodeURIComponent(next)}`
+		: STRAVA_LOGIN_PATH;
 	return (
 		<a
-			href={STRAVA_LOGIN_PATH}
+			href={href}
 			className={cn(
 				"inline-flex items-center rounded-md transition-transform duration-[var(--duration-fast)] ease-spring active:scale-[0.985]",
 				className,

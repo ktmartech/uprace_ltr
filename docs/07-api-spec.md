@@ -42,7 +42,7 @@ Base: `https://race.tenclb.vn`. JSON. Xác thực bằng cookie `sid`. Lỗi: `{
 | GET | `/api/events/:slug/me` | Tiến độ của tôi (`myProgressSchema` trong `shared/me.ts`): `{ joined: false, blocked }` hoặc `{ joined: true, team_id, team_name, points_km, total_km, strava_km, valid_days, valid_activities, review_activities, target_km, target_days, km_basis, rank, finished, blocked, backfill_status, daily }` — trong đó **`strava_km`** *(Sprint 5)* là tổng `SUM(distance_m)` nguyên mét quy đổi km của mọi hoạt động cùng môn được bật trong cửa sổ sự kiện chưa xoá của chính chủ tài khoản, và **`daily: [{ date, points_km }]`** là 14 ngày gần nhất ([19 §8 ý 15](19-roadmap-buoc-3-bxh-va-real-time.md), [21 T5.1](21-roadmap-buoc-5-pilot-va-go-live.md)). |
 | GET | `/api/events/:slug/activities?athlete=&team=&status=&q=&cursor=` | Nhật ký hoạt động của cả CLB, chiếu theo `activity_log.visibility` và vai trò ([13](13-chi-tiet-hoat-dong-va-nhat-ky.md)); `off` và không phải admin → `403 ACTIVITY_LOG_OFF`; thành viên khác thấy `review` là "Đang xử lý" ([20 §8 ý 11](20-roadmap-buoc-4-admin-va-van-hanh.md)); rate limit 60 req/phút/user. *(Sprint 4)* |
 | GET | `/api/activities/:id` | Chi tiết hoạt động, chiếu theo người xem (`tier = admin\|owner\|member`). Với `owner`/`admin` trả thêm `max_pace_s_per_km`, `elapsed_pace_s_per_km`, `elev_high_m`, `elev_low_m`, `avg_cadence` (chuẩn hoá `spm` cho môn chạy), `avg_stride_m`, `avg_watts`, `max_watts`, `weighted_avg_watts`, `device_watts`, `kilojoules`, `calories`, `splits` đầy đủ (`et`, `elev`, `hr`, `gap_s_per_km`), `laps[]` và `best_efforts[]` (migration `0008`). |
-| GET | `/api/activities/:id/streams` | Luồng chi tiết kiểu Strava Analysis lúc xem (`track` `[lat,lng]` cho bản đồ đường phố Leaflet, `points` SVG dự phòng, `km_markers`, `samples` liên tục ~360 điểm gồm Pace/GAP/HR/Độ cao/Độ dốc/Cadence/Sải chân/Công suất/Nhiệt độ, `hr_zones`, `pace_zones`, `km_series`), lấy trực tiếp từ Strava bằng token của chủ, chỉ `owner`/`admin`; admin xem của người khác → audit `view_private_activity`. Không ghi D1, cache bộ nhớ ≤ 5 phút, 10 req/phút/user, gần quota → `503`. |
+| GET | `/api/activities/:id/streams` | Luồng chi tiết kiểu Strava Analysis lúc xem (`track` `[lat,lng]` cho bản đồ đường phố Leaflet, `points` SVG dự phòng, `km_markers`, `samples` liên tục ~360 điểm gồm Pace/GAP/HR/Độ cao/Độ dốc/Cadence/Sải chân/Công suất/Nhiệt độ, `km_series`), lấy trực tiếp từ Strava bằng token của chủ, chỉ `owner`/`admin`; admin xem của người khác → audit `view_private_activity`. Không ghi D1, cache bộ nhớ ≤ 5 phút, 10 req/phút/user, gần quota → `503`. |
 | GET | `/api/events/:slug/me/activities?cursor=&limit=` | Hoạt động của tôi (`myActivitiesResponseSchema`, tier `owner`: `reasons[]` kèm nhãn tiếng Việt, `override_reason`, `strava_url`; loại trừ `risk_score`, `polyline_hash`, `stream_hash`, `metrics_json`, `gear_id`). Rate limit **60 req/phút/user** qua D1 `rate_limits(user_id, bucket, count)` ([19 §8 ý 10](19-roadmap-buoc-3-bxh-va-real-time.md)). |
 | POST | `/api/me/appeals` | `{ block_id, message }` (10–1.000 ký tự) — kháng nghị bản ghi chặn đang hiệu lực của chính mình; đã có kháng nghị mở → `409 APPEAL_EXISTS`. *(Sprint 4)* |
 | POST | `/api/me/resync` | Đồng bộ lại 7 ngày gần nhất (giới hạn 1 lần/10 phút qua `rate_limits`, vượt → `429 RESYNC_TOO_SOON`). *(Sprint 4)* |
@@ -127,7 +127,7 @@ Client → server (`wsClientMessageSchema`): `{ "type": "ping" }` (DO dùng `set
 | GET | `/api/admin/events/:id/suspects?level=suspect|watch&review_status=open` | Danh sách nghi vấn, sắp theo điểm giảm dần. Kèm `score`, `level`, `top_reasons`, đếm hoạt động. |
 | GET | `/api/admin/users/:id/risk?event_id=` | Chi tiết rủi ro: pattern, điểm từng hoạt động, chỉ số dẫn xuất, lịch sử đổi môn. Chỉ admin. |
 | POST | `/api/admin/users/:id/suspicion/review` | `{ event_id, status: "cleared"|"confirmed", clear_patterns?: [..], note }` |
-| POST | `/api/admin/users/:id/block` | `{ event_id|null, reason_code, reason_public?, reason_internal, expires_at? }` → tạo `user_blocks`, cập nhật stats, phát snapshot. 409 nếu đã có chặn active cùng phạm vi. |
+| POST | `/api/admin/users/:id/block` | `{ event_id|null, reason_code, reason_public?, reason_internal, expires_at? }` → tạo `user_blocks`, cập nhật stats, phát snapshot. 409 nếu đã có chặn active cùng phạm vi. BR-41: tự chặn mình → `403 SELF_BLOCK`; chặn chủ hệ thống → `403 OWNER_PROTECTED`; chặn admin → `409 ADMIN_PROTECTED` (thu hồi quyền trước). |
 | POST | `/api/admin/blocks/:id/unblock` | `{ note }` (bắt buộc) → chấm lại. |
 | GET | `/api/admin/blocks?status=active` | Danh sách chặn. |
 | GET | `/api/admin/appeals?status=open` | Hàng chờ kháng nghị. |
@@ -151,3 +151,14 @@ Client → server (`wsClientMessageSchema`): `{ "type": "ping" }` (DO dùng `set
 | POST | `/changed` | `{ user_ids: [..] }` → debounce 2s → đọc BXH → broadcast. |
 | GET | `/snapshot` | Trả snapshot đang cache (Worker dùng cho `GET leaderboard` để khỏi đọc D1). |
 | GET | `/ws` | Upgrade WebSocket. |
+
+## Thành viên, mời qua link & quản trị viên ([24](24-quan-ly-thanh-vien-moi-qua-link-va-phan-quyen.md))
+
+| Method | Path | Mô tả |
+|--------|------|-------|
+| GET | `/auth/strava?next=` | `next` chỉ nhận `/events/<slug>` hoặc `/events/<slug>/join`; giá trị khác bị bỏ qua. Đăng nhập xong quay về `next`, mặc định `/`. |
+| GET | `/api/public/events/:slug/preview` | Không cần đăng nhập. `eventPreviewSchema`; sự kiện nháp/khoá/chưa xuất bản → `404`. |
+| GET | `/api/admin/events/:id/participants` | Query `team` (id hoặc `none`), `status` (`normal`, `blocked`, `disconnected`, `left`), `q`, `cursor`, `limit` ≤ 100 → `adminParticipantsResponseSchema`. |
+| PUT | `/api/admin/events/:id/participants/:userId` | Thêm lỗi `409 HAS_OVERRIDES` khi gỡ VĐV có override trong sự kiện đã bắt đầu (BR-39). |
+| GET | `/api/admin/users` | Danh sách người dùng. Query `q`, `role`, `status` (`normal`, `blocked`, `disconnected`, `left`), `offset`, `limit` ≤ 100 → `adminUsersResponseSchema` (kèm các lệnh chặn đang hiệu lực, chỉ lý do công khai; `viewer_is_owner`). |
+| POST | `/api/admin/users/:id/role` | Chỉ Chủ hệ thống. `{ role, reason }`; audit `grant_admin` / `revoke_admin`. Lỗi `403 OWNER_PROTECTED`, `409 LAST_ADMIN`, `409 ROLE_UNCHANGED`. BR-42: bổ nhiệm người đang bị chặn → `409 TARGET_BLOCKED`. |

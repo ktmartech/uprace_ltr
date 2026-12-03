@@ -35,6 +35,7 @@ import {
 	type MeActivitiesRouteOptions,
 } from "./routes/me-activities";
 import { createOpsRoutes, type OpsRouteOptions } from "./routes/ops";
+import { createPublicRoutes } from "./routes/public";
 import { createStatsRoutes, type StatsRouteOptions } from "./routes/stats";
 import {
 	createWebhookRoutes,
@@ -99,6 +100,9 @@ export function createApp(options: AppOptions = {}) {
 			runBackfill: options.runBackfill,
 		}),
 	);
+
+	// Xem trước sự kiện cho khách chưa đăng nhập (docs/24 §5.1)
+	instance.route("/api/public", createPublicRoutes());
 
 	// 7. Dashboard tổng quan CLB & chi tiết hoạt động theo tier + streams (T4.10, T4.11)
 	instance.route("/api/stats", createStatsRoutes(options));

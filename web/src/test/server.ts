@@ -94,6 +94,13 @@ function makeDefaultEventDetail(slug: string): EventDetail {
 }
 
 export const server = setupServer(
+	// Mặc định không có bản xem trước → trang khách dùng hộp đăng nhập dự phòng (docs/24 §5.1).
+	http.get("*/api/public/events/:slug/preview", () =>
+		HttpResponse.json(
+			{ error: { code: "NOT_FOUND", message: "Event not found" } },
+			{ status: 404 },
+		),
+	),
 	http.get("*/api/me", ({ request }) => {
 		record(request);
 		return api.me ? HttpResponse.json(api.me) : unauthenticated();

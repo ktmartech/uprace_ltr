@@ -390,7 +390,7 @@ describe("T4.16 — Automated Admin RBAC, REASON_REQUIRED, Atomic Audit Matrix &
 		}
 	});
 
-	it("[BR-30] enforces 400 REASON_REQUIRED (< 10 chars trimmed) and atomic same-db.batch audit_logs write across ALL 14 REASON_REQUIRED_ACTIONS", async () => {
+	it("[BR-30] enforces 400 REASON_REQUIRED (< 10 chars trimmed) and atomic same-db.batch audit_logs write across ALL REASON_REQUIRED_ACTIONS", async () => {
 		const app = buildMatrixApp();
 		const admin1 = await seedUser({ role: "admin", displayName: "Admin Một" });
 		const admin2 = await seedUser({ role: "admin", displayName: "Admin Hai" });
@@ -405,6 +405,8 @@ describe("T4.16 — Automated Admin RBAC, REASON_REQUIRED, Atomic Audit Matrix &
 				cookie: string;
 				shortBody: Record<string, unknown>;
 				validBody: (reason: string) => Record<string, unknown>;
+				/** Ghi đè env cho request (vd `ADMIN_ATHLETE_IDS` để có Chủ hệ thống). */
+				envOverrides?: Partial<Env>;
 			}>;
 		}
 
@@ -643,6 +645,38 @@ describe("T4.16 — Automated Admin RBAC, REASON_REQUIRED, Atomic Audit Matrix &
 					};
 				},
 			},
+			grant_admin: {
+				setup: async () => {
+					const target = await seedUser({
+						role: "member",
+						displayName: "VĐV Đổi Quyền",
+					});
+					return {
+						method: "POST",
+						path: `/api/admin/users/${target.id}/role`,
+						cookie: admin1Cookie,
+						shortBody: { role: "admin", reason: "ngắn" },
+						validBody: (reason) => ({ role: "admin", reason }),
+						envOverrides: { ADMIN_ATHLETE_IDS: String(admin1.athleteId) },
+					};
+				},
+			},
+			revoke_admin: {
+				setup: async () => {
+					const target = await seedUser({
+						role: "admin",
+						displayName: "VĐV Đổi Quyền",
+					});
+					return {
+						method: "POST",
+						path: `/api/admin/users/${target.id}/role`,
+						cookie: admin1Cookie,
+						shortBody: { role: "member", reason: "ngắn" },
+						validBody: (reason) => ({ role: "member", reason }),
+						envOverrides: { ADMIN_ATHLETE_IDS: String(admin1.athleteId) },
+					};
+				},
+			},
 			delete_account: {
 				setup: async () => {
 					const disposable = await seedUser({
@@ -673,15 +707,20 @@ describe("T4.16 — Automated Admin RBAC, REASON_REQUIRED, Atomic Audit Matrix &
 			).first<{ cnt: number; max_id: number }>();
 
 			// 1) Lý do ngắn (< 10 ký tự sau trim) -> 400 REASON_REQUIRED & 0 audit ghi ra
-			const badRes = await execFetch(app, tc.path, {
-				method: tc.method,
-				headers: {
-					Origin: ORIGIN,
-					Cookie: tc.cookie,
-					"Content-Type": "application/json",
+			const badRes = await execFetch(
+				app,
+				tc.path,
+				{
+					method: tc.method,
+					headers: {
+						Origin: ORIGIN,
+						Cookie: tc.cookie,
+						"Content-Type": "application/json",
+					},
+					body: JSON.stringify(tc.shortBody),
 				},
-				body: JSON.stringify(tc.shortBody),
-			});
+				{ ...env, ...tc.envOverrides },
+			);
 			expect(badRes.status, `Expected 400 for ${action}`).toBe(400);
 			expect(
 				errorResponseSchema.parse(await badRes.json()).error.code,
@@ -696,7 +735,7 @@ describe("T4.16 — Automated Admin RBAC, REASON_REQUIRED, Atomic Audit Matrix &
 			// 2) Lý do hợp lệ (>= 10 ký tự) -> thành công & ghi audit_logs trong CÙNG 1 db.batch
 			const reasonText = `Lý do xác nhận hợp lệ cho ${action}`;
 			const spy = wrapBatchAuditSpyDb(env.DB);
-			const spyEnv: Env = { ...env, DB: spy.db };
+			const spyEnv: Env = { ...env, ...tc.envOverrides, DB: spy.db };
 
 			const okRes = await execFetch(
 				app,
