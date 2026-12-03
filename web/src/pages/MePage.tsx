@@ -5,7 +5,7 @@ import { Link, Navigate, useNavigate } from "react-router";
 import { useConsentDialog } from "@/components/ConsentContext";
 import { AppealDialog } from "@/components/events/AppealDialog";
 import { formatBlockExpiry } from "@/components/events/BlockedBanner";
-import { getInitials } from "@/components/Layout";
+import { UserAvatar } from "@/components/Layout";
 import { LoadError, Loading } from "@/components/Status";
 import { StatusPill } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -151,23 +151,15 @@ function Profile({ me }: { me: MeResponse }) {
 			className="mx-auto max-w-2xl rounded-lg border border-border bg-surface p-6 shadow-sm sm:p-8"
 		>
 			<div className="flex items-center gap-4">
-				{me.avatar_url ? (
-					<img
-						src={me.avatar_url}
-						alt={copy.me.avatarAlt(me.display_name)}
-						width={64}
-						height={64}
-						className="size-16 rounded-full object-cover"
-						referrerPolicy="no-referrer"
-					/>
-				) : (
-					<div
-						aria-hidden
-						className="flex size-16 items-center justify-center rounded-full border border-brand-100 bg-tint text-xl font-bold text-brand-text"
-					>
-						{getInitials(me.display_name)}
-					</div>
-				)}
+				<UserAvatar
+					src={me.avatar_url}
+					alt={copy.me.avatarAlt(me.display_name)}
+					width={64}
+					height={64}
+					imgClassName="size-16 rounded-full object-cover"
+					fallbackClassName="flex size-16 items-center justify-center rounded-full border border-brand-100 bg-tint text-brand-text"
+					iconClassName="size-8"
+				/>
 				<div>
 					<p className="text-sm text-ink-muted">{copy.me.title}</p>
 					<h1

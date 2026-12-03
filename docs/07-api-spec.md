@@ -29,6 +29,7 @@ Base: `https://race.tenclb.vn`. JSON. Xác thực bằng cookie `sid`. Lỗi: `{
 | GET | `/api/events` | Danh sách sự kiện công khai (`eventsListResponseSchema`: `events[]` theo `eventSummarySchema`, kèm `joined`, `my_team_id`, `participant_count`). |
 | GET | `/api/stats/overview` | Số liệu tổng hợp toàn bộ sự kiện công khai cho dashboard ([14](14-dashboard-tong-quan.md)); cần đăng nhập + consent như mọi endpoint mục này, khách → 401 ([20 §8 ý 4](20-roadmap-buoc-4-admin-va-van-hanh.md)). Không có dữ liệu từng VĐV; cache 60 s. *(Sprint 4)* |
 | GET | `/api/events/:slug` | Chi tiết sự kiện (`eventDetailSchema`: `teams[]`, `rules_readable`, `rules_summary[]`, `total_km_event`, `valid_activities_count`, `leaderboard_visibility`). **Không bao giờ** trả `rules_json`, `blocked_at`, `blocked_by`, `blocked_reason`, `ended_early_by`. |
+| GET | `/api/events/:slug/stats` | Số tổng hợp của một sự kiện cho tab Tổng quan ([14 §4](14-dashboard-tong-quan.md)): `{ activities, valid_activities, valid_rate, km_14d: [{date, km, sunday}] }`. Đăng nhập + consent; không có dữ liệu từng VĐV. |
 | POST | `/api/events/:slug/join` | Body `{ team_id? }` (`joinEventSchema`). Tạo participant, kích hoạt backfill + chấm (`403 BLOCKED`, `409 ALREADY_JOINED`, `409 EVENT_NOT_JOINABLE`, `409 TEAM_LOCKED`). |
 | POST | `/api/events/:slug/leave` | Rời sự kiện trước `start_at` (`409 LEAVE_NOT_ALLOWED` nếu đã bắt đầu). |
 | PUT | `/api/events/:slug/team` | Body `{ team_id }` (`changeTeamSchema`). Đổi đội trước `team_lock_at` (`409 TEAM_LOCKED`, `403 BLOCKED`). |

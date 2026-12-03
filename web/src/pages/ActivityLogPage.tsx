@@ -9,7 +9,7 @@ import { Calendar, Lock, Search } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { AuthGate } from "@/components/events/AuthGate";
-import { getInitials } from "@/components/Layout";
+import { UserAvatar } from "@/components/Layout";
 import { formatKm } from "@/components/me/me-format";
 import { LoadError } from "@/components/Status";
 import { PoweredByStrava } from "@/components/StravaBrand";
@@ -570,23 +570,16 @@ export function ActivityLogPage() {
 											>
 												<td className="px-4 py-3.5">
 													<div className="flex items-center gap-2.5">
-														{row.avatar_url ? (
-															<img
-																src={row.avatar_url}
-																alt={copy.me.avatarAlt(row.display_name)}
-																width={32}
-																height={32}
-																className="size-8 shrink-0 rounded-full object-cover"
-																referrerPolicy="no-referrer"
-															/>
-														) : (
-															<span
-																aria-hidden
-																className="grid size-8 shrink-0 place-items-center rounded-full border border-brand-100 bg-tint text-xs font-bold text-brand-text"
-															>
-																{getInitials(row.display_name)}
-															</span>
-														)}
+														<UserAvatar
+															src={row.avatar_url}
+															alt={copy.me.avatarAlt(row.display_name)}
+															width={32}
+															height={32}
+															lazy
+															imgClassName="size-8 shrink-0 rounded-full object-cover"
+															fallbackClassName="grid size-8 shrink-0 place-items-center rounded-full border border-brand-100 bg-tint text-brand-text"
+															iconClassName="size-4"
+														/>
 														<div className="min-w-0">
 															<div className="truncate font-bold text-ink">
 																{row.display_name}

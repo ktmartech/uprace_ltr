@@ -73,40 +73,11 @@ export const eventsCopy = {
 			default: "Không gửi được kháng nghị. Vui lòng thử lại.",
 		},
 	},
-	dashboard: {
-		heading: "Tổng quan toàn bộ sự kiện",
-		subtitle: (eventCount: number) =>
-			`Số liệu tổng hợp của ${eventCount} sự kiện đang công khai. Cập nhật theo thời gian thực từ Strava.`,
-		liveBadge: "Trực tiếp",
-		kpi: {
-			eventsLabel: "Tổng sự kiện",
-			eventsSub: (live: number, upcoming: number) =>
-				`${live} đang diễn ra · ${upcoming} sắp tới`,
-			participationsLabel: "Lượt tham gia",
-			participationsSub: (uniqueAthletes: string) => `${uniqueAthletes} VĐV`,
-			totalKmLabel: "Tổng quãng đường CLB",
-			totalKmUnit: " km",
-			totalKmSub: "km thực hợp lệ",
-			validActivitiesLabel: "Hoạt động hợp lệ",
-			validRateUnit: "%",
-			validActivitiesSub: (valid: string, total: string) =>
-				`${valid}/${total} hoạt động`,
-		},
-		topEventsTitle: "Quãng đường theo sự kiện",
-		topEventsEmpty: "Chưa có dữ liệu quãng đường sự kiện.",
-		topEventAriaLabel: (name: string, km: string) =>
-			`Mở sự kiện ${name} (${km} km)`,
-		statusTitle: "Trạng thái sự kiện",
-		statusStackAriaLabel: "Phân bổ trạng thái sự kiện",
-		statusLegend: {
-			live: "Đang diễn ra",
-			grace: "Ân hạn đồng bộ",
-			upcoming: "Sắp diễn ra",
-			ended: "Đã kết thúc",
-		},
-		chart14dTitle: "Km toàn CLB 14 ngày",
-		chart14dAriaLabel: "Biểu đồ km 14 ngày toàn CLB",
-		chart14dEmpty: "Chưa có dữ liệu 14 ngày gần nhất.",
+	eventStats: {
+		title: "Km hợp lệ 14 ngày",
+		chartAriaLabel: "Biểu đồ km 14 ngày của giải",
+		validRate: (percent: number, valid: string, total: string) =>
+			`Tỷ lệ hợp lệ ${percent}% (${valid}/${total} hoạt động)`,
 		sundayLegend: "Chủ nhật",
 		weekdayLegend: "Ngày thường",
 		barLabel: (ddMm: string, km: string, isSunday: boolean) =>

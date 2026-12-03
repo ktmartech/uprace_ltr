@@ -52,7 +52,7 @@ import type {
 	PatchMeRequest,
 	ResyncResponse,
 } from "@shared/me";
-import type { OverviewResponse } from "@shared/stats";
+import type { EventStatsResponse } from "@shared/stats";
 
 export type {
 	ActivityAdminDetail,
@@ -73,6 +73,7 @@ export type {
 	DailyRow,
 	EventBoardsResponse,
 	EventDetail,
+	EventStatsResponse,
 	EventStatus,
 	EventSummary,
 	EventsListResponse,
@@ -90,7 +91,6 @@ export type {
 	MyActivityRow,
 	MyBlockItem,
 	MyProgress,
-	OverviewResponse,
 	PatchMeRequest,
 	PublicEventBoard,
 	ResyncResponse,
@@ -283,6 +283,7 @@ export const eventKeys = {
 	all: ["events"] as const,
 	list: () => ["events", "list"] as const,
 	detail: (slug: string) => ["events", "detail", slug] as const,
+	stats: (slug: string) => ["events", "stats", slug] as const,
 	boards: (slug: string) => ["events", "boards", slug] as const,
 	leaderboards: (slug: string) => ["events", "leaderboard", slug] as const,
 	leaderboard: (slug: string, params?: Partial<LeaderboardQuery>) =>
@@ -334,10 +335,6 @@ export const eventKeys = {
 	},
 	clubActivities: (slug: string, params?: Partial<ActivityLogQuery>) =>
 		["events", "clubActivities", slug, params ?? {}] as const,
-} as const;
-
-export const statsKeys = {
-	overview: () => ["stats", "overview"] as const,
 } as const;
 
 export const activityKeys = {
@@ -550,10 +547,12 @@ export async function resyncMyActivities(): Promise<ResyncResponse> {
 	return resyncResponseSchema.parse(await res.json());
 }
 
-export async function fetchStatsOverview(): Promise<OverviewResponse> {
-	const res = await request("/api/stats/overview");
-	const { overviewSchema } = await import("@shared/stats");
-	return overviewSchema.parse(await res.json());
+export async function fetchEventStats(
+	slug: string,
+): Promise<EventStatsResponse> {
+	const res = await request(`/api/events/${encodeURIComponent(slug)}/stats`);
+	const { eventStatsSchema } = await import("@shared/stats");
+	return eventStatsSchema.parse(await res.json());
 }
 
 export async function fetchEventBoards(

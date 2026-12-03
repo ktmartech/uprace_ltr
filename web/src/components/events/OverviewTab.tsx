@@ -17,6 +17,7 @@ import {
 	formatInt,
 	formatKm,
 } from "@/components/events/EventCard";
+import { EventStatsPanel } from "@/components/events/EventStatsPanel";
 import { PoweredByStrava } from "@/components/StravaBrand";
 import { Badge } from "@/components/ui/badge";
 import { eventsCopy } from "@/copy/events";
@@ -100,6 +101,8 @@ export function OverviewTab({ detail }: OverviewTabProps) {
 						label={eventsCopy.overview.validActivitiesLabel}
 					/>
 				</div>
+
+				<EventStatsPanel slug={detail.slug} />
 
 				<section className="mb-6">
 					<h2 className="mb-2.5 text-base font-bold text-ink">

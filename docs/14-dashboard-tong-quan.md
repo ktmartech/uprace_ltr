@@ -1,6 +1,8 @@
 # 14 — Dashboard tổng quan toàn bộ sự kiện
 
-Bổ sung cho [02](02-phan-tich-nghiep-vu.md) (UC-11) và [07](07-api-spec.md). Mockup: khối **Tổng quan toàn bộ sự kiện** ở trang **Sự kiện**, nằm giữa mục "Sự kiện nổi bật" và "Tất cả sự kiện".
+Bổ sung cho [02](02-phan-tich-nghiep-vu.md) (UC-11) và [07](07-api-spec.md).
+
+> **Cập nhật 2026-12-03:** trang **Sự kiện** không còn khối tổng quan toàn CLB. Số liệu hiển thị theo từng giải ở tab **Tổng quan** của chi tiết sự kiện (`GET /api/events/:slug/stats`, §4): tỷ lệ hợp lệ và biểu đồ km 14 ngày, cạnh 3 thẻ số sẵn có. `/api/stats/overview` vẫn còn ở API nhưng giao diện không gọi; §1–§2 mô tả endpoint này.
 
 ## 1. Mục đích
 
@@ -34,6 +36,7 @@ Hai biểu đồ:
 | Method | Path | Mô tả |
 |--------|------|-------|
 | GET | `/api/stats/overview` | Đăng nhập + consent. `{ events: {total, live, upcoming, ended, by_status}, participations, total_km, activities, valid_rate, km_14d: [{date, km, sunday}], top_events: [{slug, code, status, total_km}] }` |
+| GET | `/api/events/:slug/stats` | Đăng nhập + consent. `{ activities, valid_activities, valid_rate, km_14d: [{date, km, sunday}] }`. Cửa sổ tối đa 14 ngày, kết thúc ở hôm nay hoặc ngày bế mạc, không trước ngày khai mạc; rỗng khi giải chưa bắt đầu. 1 truy vấn D1, client giữ 60 s. |
 
 - Không truy vấn thẳng bảng lớn mỗi lần mở trang. Dùng bảng tổng hợp theo sự kiện (`user_event_stats` đã có, [04](04-thiet-ke-du-lieu.md)) cộng với đếm theo ngày; kết quả cache 60 giây bằng Cache API theo khoá cố định (không theo người xem). Quy mô ~100 VĐV thì rất nhẹ.
 - Cập nhật trực tiếp: khi có thay đổi BXH, DO đã phát snapshot; client có thể tải lại `overview` mỗi vài phút hoặc theo sự kiện WebSocket `snapshot`.

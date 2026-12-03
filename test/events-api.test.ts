@@ -13,6 +13,7 @@ import {
 } from "@shared/events";
 import { CONSENT_VERSION } from "@shared/me";
 import { DEFAULT_RULES, type Rules } from "@shared/rules";
+import { eventStatsSchema } from "@shared/stats";
 import { describe, expect, it } from "vitest";
 import { prepareAnonymizeUser } from "../src/auth/anonymize";
 import {
@@ -822,6 +823,26 @@ describe("T3.3 & T3.4 — Events & Participation API (/api/events)", () => {
 			.first<{ s: number }>();
 		expect(detail.total_km_event).toBe(expectedPoints?.s);
 		expect(detail.valid_activities_count).toBe(2);
+
+		// Số liệu tab Tổng quan: bỏ hoạt động xoá mềm và VĐV đã rời; VĐV bị chặn không tính hợp lệ
+		const statsRes = await callApi(app, "GET", `/api/events/${ev.slug}/stats`, {
+			cookie: cookieA,
+		});
+		expect(statsRes.status).toBe(200);
+		expect(statsRes.headers.get("Cache-Control")).toBe("private, no-store");
+		const stats = eventStatsSchema.parse(await statsRes.json());
+		expect(stats.activities).toBe(4);
+		expect(stats.valid_activities).toBe(2);
+		expect(stats.valid_rate).toBe(0.5);
+		expect(stats.km_14d.length).toBeGreaterThan(0);
+		expect(stats.km_14d.reduce((sum, day) => sum + day.km, 0)).toBe(
+			Math.round(16.5),
+		);
+		await expectError(
+			await callApi(app, "GET", `/api/events/${ev.slug}/stats`),
+			401,
+			"UNAUTHENTICATED",
+		);
 
 		expect(detail.teams).toEqual([
 			{

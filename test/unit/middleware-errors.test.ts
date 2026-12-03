@@ -17,6 +17,7 @@ import { validateRequest } from "../../src/middleware/validate";
 function assertSecurityHeaders(headers: Headers): void {
 	const csp = headers.get("content-security-policy") ?? "";
 	expect(csp).toContain("default-src 'self'");
+	expect(csp).toContain("https://*.googleusercontent.com");
 	expect(csp).toContain("frame-ancestors 'none'");
 	expect(csp).toContain("object-src 'none'");
 	expect(headers.get("x-content-type-options")).toBe("nosniff");

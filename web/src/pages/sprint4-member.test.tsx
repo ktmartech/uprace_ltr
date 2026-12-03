@@ -11,7 +11,7 @@ import type {
 	IndividualLeaderboardResponse,
 } from "@shared/leaderboard";
 import type { MyBlockItem, MyProgress } from "@shared/me";
-import type { OverviewResponse } from "@shared/stats";
+import type { EventStatsResponse } from "@shared/stats";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -788,22 +788,11 @@ describe("Sprint 4 Member UI — P1 & P2 (T4.15 + T4.4)", () => {
 		adminFlow.unmount();
 	});
 
-	it("[BR-33][BR-35] renders ClubDashboard 14-day chart + KPIs on EventsPage, and multi-board BoardTab passes ?board=<slug> to /leaderboard", async () => {
+	it("[BR-33][BR-35] renders the 14-day event chart on the Overview tab, and multi-board BoardTab passes ?board=<slug> to /leaderboard", async () => {
 		const user = userEvent.setup();
 		api.me = { ...member, consent_at: NOW_SEC - 500 };
 
-		const sampleEvent = makeEventSummary();
-		const overviewPayload: OverviewResponse = {
-			events: {
-				total: 4,
-				live: 2,
-				upcoming: 1,
-				grace: 1,
-				ended: 1,
-			},
-			participations: 156,
-			unique_athletes: 92,
-			total_km: 4820,
+		const statsPayload: EventStatsResponse = {
 			activities: 640,
 			valid_activities: 608,
 			valid_rate: 0.95,
@@ -812,46 +801,27 @@ describe("Sprint 4 Member UI — P1 & P2 (T4.15 + T4.4)", () => {
 				km: idx === 12 ? 320 : 140,
 				sunday: idx === 5 || idx === 12,
 			})),
-			top_events: [
-				{
-					slug: "dlpc-sprint4",
-					name: "Giải Chạy CLB Mùa Đông",
-					status: "running",
-					total_km: 2950,
-				},
-			],
 		};
 
 		server.use(
-			http.get("*/api/events", () =>
-				HttpResponse.json({ events: [sampleEvent] }),
-			),
-			http.get("*/api/stats/overview", () =>
-				HttpResponse.json(overviewPayload),
+			http.get("*/api/events/:slug/stats", () =>
+				HttpResponse.json(statsPayload),
 			),
 		);
 
-		const eventsView = renderMemberRouter("/events");
+		const overviewView = renderMemberRouter("/events/dlpc-sprint4");
 
-		expect(
-			await screen.findByRole("heading", {
-				name: eventsCopy.dashboard.heading,
-			}),
-		).toBeInTheDocument();
-		expect(screen.getByText("4.820")).toBeInTheDocument();
-		expect(screen.getByText("95")).toBeInTheDocument();
-		expect(screen.getByText("92 VĐV")).toBeInTheDocument();
-
-		const chart14d = screen.getByRole("list", {
-			name: eventsCopy.dashboard.chart14dAriaLabel,
+		const chart14d = await screen.findByRole("list", {
+			name: eventsCopy.eventStats.chartAriaLabel,
 		});
-		const barItems = within(chart14d).getAllByRole("listitem");
-		expect(barItems).toHaveLength(14);
-		const sundayBarItem = within(chart14d).getByLabelText(
-			/Ngày 29\/11: 320 km \(CN\)/,
-		);
-		expect(sundayBarItem).toHaveAttribute("data-sunday", "true");
-		eventsView.unmount();
+		expect(within(chart14d).getAllByRole("listitem")).toHaveLength(14);
+		expect(
+			within(chart14d).getByLabelText(/Ngày 29\/11: 320 km \(CN\)/),
+		).toHaveAttribute("data-sunday", "true");
+		expect(
+			screen.getByText(eventsCopy.eventStats.validRate(95, "608", "640")),
+		).toBeInTheDocument();
+		overviewView.unmount();
 
 		// Multi-board BoardTab: renders boards strip and passes ?board=<slug> on selection
 		const boardsPayload: EventBoardsResponse = {

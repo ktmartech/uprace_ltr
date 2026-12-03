@@ -1,6 +1,8 @@
 import { AppError } from "@shared/errors";
 import type { EventStatus } from "@shared/events";
 import {
+	type EventStatsResponse,
+	eventStatsSchema,
 	type OverviewDayKm,
 	type OverviewResponse,
 	type OverviewTopEvent,
@@ -374,6 +376,95 @@ export async function getCachedOrComputeStatsOverview(
 	}
 
 	return computed;
+}
+
+export const EVENT_DAILY_STATS_SQL = `SELECT
+	date,
+	COUNT(*) AS activities,
+	COALESCE(SUM(is_valid), 0) AS valid_activities,
+	COALESCE(SUM(CASE WHEN is_valid THEN distance_km ELSE 0 END), 0) AS km
+FROM (
+	SELECT
+		ar.local_date AS date,
+		ar.distance_km,
+		(
+			ar.final_status = 'valid'
+			AND COALESCE(ues.blocked, 0) = 0
+			AND (?2 = 1 OR NOT EXISTS (
+				SELECT 1
+				FROM user_blocks ub
+				WHERE ub.user_id = ar.user_id
+					AND ub.status = 'active'
+					AND (ub.event_id = ar.event_id OR ub.event_id IS NULL)
+					AND (ub.expires_at IS NULL OR ub.expires_at > ?3)
+			))
+		) AS is_valid
+	FROM activity_results ar
+	JOIN activities a ON a.id = ar.activity_id
+	JOIN users u ON u.id = ar.user_id
+	LEFT JOIN user_event_stats ues ON ues.event_id = ar.event_id AND ues.user_id = ar.user_id
+	WHERE ar.event_id = ?1
+		AND a.deleted_at IS NULL
+		AND (?2 = 1 OR (u.status != 'revoked' AND u.strava_athlete_hash IS NULL))
+)
+GROUP BY date`;
+
+interface EventDailyStatsDbRow {
+	date: string;
+	activities: number;
+	valid_activities: number;
+	km: number;
+}
+
+/**
+ * Số tổng hợp của một sự kiện (docs/14 §4). Biểu đồ lấy tối đa 14 ngày, kết thúc ở
+ * hôm nay hoặc ngày bế mạc, và không lùi trước ngày khai mạc (theo múi giờ sự kiện).
+ */
+export async function computeEventStatsFromD1(
+	db: D1Database,
+	event: {
+		readonly id: number;
+		readonly status: EventStatus;
+		readonly start_at: number;
+		readonly end_at: number;
+		readonly timezone: string;
+	},
+	nowSec: number,
+): Promise<EventStatsResponse> {
+	const { results } = await db
+		.prepare(EVENT_DAILY_STATS_SQL)
+		.bind(event.id, event.status === "finalized" ? 1 : 0, nowSec)
+		.all<EventDailyStatsDbRow>();
+
+	let activities = 0;
+	let validActivities = 0;
+	const kmByDate = new Map<string, number>();
+	for (const row of results) {
+		activities += Number(row.activities);
+		validActivities += Number(row.valid_activities);
+		kmByDate.set(row.date, Number(row.km));
+	}
+
+	const startIso = epochToZonedIsoDate(event.start_at, event.timezone);
+	const endIso = epochToZonedIsoDate(
+		Math.min(nowSec, event.end_at),
+		event.timezone,
+	);
+	const windowDates =
+		nowSec < event.start_at
+			? []
+			: build14DayWindow(endIso).filter((date) => date >= startIso);
+
+	return eventStatsSchema.parse({
+		activities,
+		valid_activities: validActivities,
+		valid_rate: activities > 0 ? round4(validActivities / activities) : 0,
+		km_14d: windowDates.map((date) => ({
+			date,
+			km: Math.max(0, Math.round(kmByDate.get(date) ?? 0)),
+			sunday: isIsoDateSunday(date),
+		})),
+	});
 }
 
 /**

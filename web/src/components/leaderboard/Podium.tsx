@@ -1,4 +1,4 @@
-import { getInitials } from "@/components/Layout";
+import { UserAvatar } from "@/components/Layout";
 import { formatLeaderboardKm, leaderboardCopy } from "@/copy/leaderboard";
 import { cn } from "@/lib/utils";
 
@@ -23,37 +23,25 @@ function PodiumAvatar({
 	athlete: PodiumAthlete;
 	isFirst: boolean;
 }) {
-	if (athlete.avatar_url) {
-		return (
-			<img
-				src={athlete.avatar_url}
-				alt=""
-				aria-hidden
-				width={52}
-				height={52}
-				referrerPolicy="no-referrer"
-				className={cn(
-					"size-13 shrink-0 rounded-full object-cover",
-					isFirst
-						? "border-2 border-podium-gold"
-						: "border-[1.5px] border-brand-100",
-				)}
-			/>
-		);
-	}
-
 	return (
-		<span
-			aria-hidden
-			className={cn(
-				"grid size-13 shrink-0 place-items-center rounded-full text-sm font-bold",
+		<UserAvatar
+			src={athlete.avatar_url}
+			width={52}
+			height={52}
+			imgClassName={cn(
+				"size-13 shrink-0 rounded-full object-cover",
+				isFirst
+					? "border-2 border-podium-gold"
+					: "border-[1.5px] border-brand-100",
+			)}
+			fallbackClassName={cn(
+				"grid size-13 shrink-0 place-items-center rounded-full",
 				isFirst
 					? "border-2 border-podium-gold bg-warn-bg text-warn-text"
 					: "border-[1.5px] border-brand-100 bg-tint text-brand-text",
 			)}
-		>
-			{getInitials(athlete.display_name)}
-		</span>
+			iconClassName="size-6"
+		/>
 	);
 }
 

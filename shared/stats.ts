@@ -47,3 +47,17 @@ export const overviewSchema = z
 	})
 	.strict();
 export type OverviewResponse = z.infer<typeof overviewSchema>;
+
+/**
+ * Hợp đồng `GET /api/events/:slug/stats` (docs/14 §4): số tổng hợp của MỘT sự kiện cho tab Tổng quan.
+ * `km_14d` rỗng khi giải chưa bắt đầu; không có dữ liệu từng VĐV.
+ */
+export const eventStatsSchema = z
+	.object({
+		activities: z.number().int().nonnegative(),
+		valid_activities: z.number().int().nonnegative(),
+		valid_rate: z.number().min(0).max(1),
+		km_14d: z.array(overviewDayKmSchema).max(14),
+	})
+	.strict();
+export type EventStatsResponse = z.infer<typeof eventStatsSchema>;

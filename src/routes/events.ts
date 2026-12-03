@@ -27,6 +27,7 @@ import {
 	loadVisibleEvent,
 } from "../services/event-access";
 import { prepareEnqueueBackfill, runUserBackfill } from "../strava/backfill";
+import { computeEventStatsFromD1 } from "./stats";
 
 export interface EventsRouteOptions {
 	stravaFetch?: typeof fetch;
@@ -480,6 +481,16 @@ export function createEventsRoutes(options: EventsRouteOptions = {}) {
 		};
 
 		return respondProjectedJson(c, eventDetailSchema, detail);
+	});
+
+	routes.get("/:slug/stats", ...eventGuard, async (c) => {
+		const db = c.env.DB;
+		const event = await loadVisibleEvent(
+			db,
+			c.req.param("slug"),
+			currentUser(c),
+		);
+		return c.json(await computeEventStatsFromD1(db, event, nowFn()));
 	});
 
 	routes.post("/:slug/join", ...eventGuard, async (c) => {

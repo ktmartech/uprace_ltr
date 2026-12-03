@@ -18,7 +18,7 @@ import {
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { AuthGate } from "@/components/events/AuthGate";
-import { getInitials } from "@/components/Layout";
+import { UserAvatar } from "@/components/Layout";
 import { formatDateTimeInTz, formatKm } from "@/components/me/me-format";
 import { LoadError } from "@/components/Status";
 import { PoweredByStrava } from "@/components/StravaBrand";
@@ -982,23 +982,15 @@ export function ActivityDetailPage() {
 			<header className="rounded-2xl border border-border bg-surface p-5 shadow-xs sm:p-6">
 				<div className="flex flex-wrap items-start justify-between gap-4">
 					<div className="flex items-start gap-3.5">
-						{detail.athlete.avatar_url ? (
-							<img
-								src={detail.athlete.avatar_url}
-								alt={copy.me.avatarAlt(detail.athlete.name)}
-								width={48}
-								height={48}
-								className="size-12 shrink-0 rounded-full object-cover"
-								referrerPolicy="no-referrer"
-							/>
-						) : (
-							<span
-								aria-hidden
-								className="grid size-12 shrink-0 place-items-center rounded-full border border-brand-100 bg-tint text-sm font-bold text-brand-text"
-							>
-								{getInitials(detail.athlete.name)}
-							</span>
-						)}
+						<UserAvatar
+							src={detail.athlete.avatar_url}
+							alt={copy.me.avatarAlt(detail.athlete.name)}
+							width={48}
+							height={48}
+							imgClassName="size-12 shrink-0 rounded-full object-cover"
+							fallbackClassName="grid size-12 shrink-0 place-items-center rounded-full border border-brand-100 bg-tint text-brand-text"
+							iconClassName="size-6"
+						/>
 
 						<div className="min-w-0">
 							<div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-ink-2">

@@ -10,7 +10,7 @@ import type {
 	TeamDetailResponse,
 } from "@shared/leaderboard";
 import type { MeResponse, MyActivitiesResponse, MyProgress } from "@shared/me";
-import type { OverviewResponse } from "@shared/stats";
+import type { EventStatsResponse } from "@shared/stats";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 
@@ -160,20 +160,15 @@ export const server = setupServer(
 		};
 		return HttpResponse.json(body);
 	}),
-	http.get("*/api/stats/overview", ({ request }) => {
+	http.get("*/api/events/:slug/stats", ({ request }) => {
 		record(request);
 		if (!api.me) return unauthenticated();
 		if (api.me.consent_at === null) return consentRequired();
-		const body: OverviewResponse = {
-			events: { total: 0, live: 0, upcoming: 0, grace: 0, ended: 0 },
-			participations: 0,
-			unique_athletes: 0,
-			total_km: 0,
+		const body: EventStatsResponse = {
 			activities: 0,
 			valid_activities: 0,
 			valid_rate: 0,
 			km_14d: [],
-			top_events: [],
 		};
 		return HttpResponse.json(body);
 	}),

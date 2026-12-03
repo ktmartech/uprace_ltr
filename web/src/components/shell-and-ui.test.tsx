@@ -2,7 +2,13 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { EventsListResponse } from "@shared/events";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { useState } from "react";
@@ -152,13 +158,37 @@ describe("Application Shell (T3.11b)", () => {
 		expect(document.querySelector(".sim-bar")).toBeNull();
 	});
 
-	it("[BR-25] renders initials in user-chip when avatar_url is null and auto-opens ConsentDialog on /events when consent_at is null", async () => {
+	it("[BR-25] renders User icon fallback in user-chip when avatar_url is null or fails to load, and auto-opens ConsentDialog when consent_at is null", async () => {
 		api.me = { ...member, display_name: "Nguyễn Tất Thủy", avatar_url: null };
-		renderApp("/events");
+		const nullAvatarView = renderApp("/events");
 
 		const dialog = await screen.findByRole("dialog");
 		expect(dialog).toHaveTextContent(copy.consent.visibleHeading);
-		expect(screen.getByText("NT")).toBeInTheDocument();
+		const fallback = screen.getByTestId("avatar-user-fallback");
+		expect(fallback.querySelector("svg")).not.toBeNull();
+		nullAvatarView.unmount();
+
+		// Khi avatar_url lỗi tải (onError), tự chuyển sang icon User thay vì hiện ảnh vỡ
+		api.me = {
+			...member,
+			consent_at: 1_796_000_000,
+			avatar_url: "https://broken.example.com/missing.jpg",
+		};
+		const brokenView = renderApp("/me");
+		const avatarImg = await screen.findByRole("img", {
+			name: copy.me.avatarAlt(member.display_name),
+		});
+		fireEvent.error(avatarImg);
+		expect(
+			screen.queryByRole("img", {
+				name: copy.me.avatarAlt(member.display_name),
+			}),
+		).toBeNull();
+		const meFallback = within(screen.getByRole("main")).getByTestId(
+			"avatar-user-fallback",
+		);
+		expect(meFallback.querySelector("svg")).not.toBeNull();
+		brokenView.unmount();
 	});
 
 	it("handles getInitials edge cases (single word, Vietnamese diacritics, empty/whitespace fallback)", () => {

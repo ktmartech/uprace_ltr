@@ -64,6 +64,60 @@ export function getInitials(displayName: string): string {
 	return `${first}${last}`.toUpperCase();
 }
 
+export interface UserAvatarProps {
+	src: string | null | undefined;
+	alt?: string;
+	width: number;
+	height: number;
+	imgClassName: string;
+	fallbackClassName: string;
+	iconClassName?: string;
+	lazy?: boolean;
+}
+
+/** Avatar người dùng với fallback tự động sang icon `User` khi thiếu URL hoặc tải ảnh lỗi. */
+export function UserAvatar({
+	src,
+	alt = "",
+	width,
+	height,
+	imgClassName,
+	fallbackClassName,
+	iconClassName = "size-4",
+	lazy: lazyLoad = false,
+}: UserAvatarProps) {
+	const [failedSrc, setFailedSrc] = useState<string | null>(null);
+	const trimmedSrc = src?.trim() || null;
+	const showImg = trimmedSrc !== null && failedSrc !== trimmedSrc;
+
+	if (showImg) {
+		return (
+			<img
+				src={trimmedSrc}
+				alt={alt}
+				aria-hidden={alt === "" ? true : undefined}
+				width={width}
+				height={height}
+				loading={lazyLoad ? "lazy" : undefined}
+				decoding={lazyLoad ? "async" : undefined}
+				referrerPolicy="no-referrer"
+				onError={() => setFailedSrc(trimmedSrc)}
+				className={imgClassName}
+			/>
+		);
+	}
+
+	return (
+		<span
+			aria-hidden
+			data-testid="avatar-user-fallback"
+			className={fallbackClassName}
+		>
+			<User aria-hidden className={iconClassName} />
+		</span>
+	);
+}
+
 function LiveIndicator({ status }: { status: LiveConnectionStatus }) {
 	if (status === "ws") {
 		return (
@@ -333,24 +387,14 @@ function ShellContent() {
 												: "border-border bg-surface text-ink hover:bg-subtle",
 										)}
 									>
-										{signedIn.avatar_url ? (
-											<img
-												src={signedIn.avatar_url}
-												alt=""
-												aria-hidden
-												width={30}
-												height={30}
-												className="size-7.5 rounded-full object-cover"
-												referrerPolicy="no-referrer"
-											/>
-										) : (
-											<span
-												aria-hidden
-												className="grid size-7.5 place-items-center rounded-full border border-brand-100 bg-tint text-xs font-bold text-brand-text"
-											>
-												{getInitials(signedIn.display_name)}
-											</span>
-										)}
+										<UserAvatar
+											src={signedIn.avatar_url}
+											width={30}
+											height={30}
+											imgClassName="size-7.5 rounded-full object-cover"
+											fallbackClassName="grid size-7.5 place-items-center rounded-full border border-brand-100 bg-tint text-brand-text"
+											iconClassName="size-4"
+										/>
 										<span className="max-w-36 truncate">
 											{signedIn.display_name}
 										</span>

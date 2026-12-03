@@ -1,7 +1,7 @@
 import { Ban, Lock, ShieldCheck } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useConsentDialog } from "@/components/ConsentContext";
-import { getInitials } from "@/components/Layout";
+import { UserAvatar } from "@/components/Layout";
 import { ConnectWithStravaButton } from "@/components/StravaBrand";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,9 +43,8 @@ export function RankBadge({ rank }: { rank: number | null }) {
 	);
 }
 
-/** Avatar VĐV với fallback 2 chữ cái đầu (`getInitials`). */
+/** Avatar VĐV với fallback icon `User` khi thiếu ảnh hoặc tải lỗi. */
 export function AthleteAvatar({
-	displayName,
 	avatarUrl,
 	muted = false,
 	size = "md",
@@ -56,43 +55,31 @@ export function AthleteAvatar({
 	size?: "sm" | "md";
 }) {
 	const dim = size === "sm" ? 30 : 36;
-	const sizeClass = size === "sm" ? "size-7.5 text-xs" : "size-9 text-xs";
-
-	if (avatarUrl) {
-		return (
-			<img
-				src={avatarUrl}
-				alt=""
-				aria-hidden
-				width={dim}
-				height={dim}
-				loading="lazy"
-				decoding="async"
-				referrerPolicy="no-referrer"
-				className={cn(
-					"shrink-0 rounded-full object-cover",
-					sizeClass,
-					muted
-						? "border border-border opacity-75 grayscale"
-						: "border border-brand-100",
-				)}
-			/>
-		);
-	}
+	const sizeClass = size === "sm" ? "size-7.5" : "size-9";
+	const iconSizeClass = size === "sm" ? "size-4" : "size-4.5";
 
 	return (
-		<span
-			aria-hidden
-			className={cn(
-				"inline-grid shrink-0 place-items-center rounded-full font-bold",
+		<UserAvatar
+			src={avatarUrl}
+			width={dim}
+			height={dim}
+			lazy
+			imgClassName={cn(
+				"shrink-0 rounded-full object-cover",
+				sizeClass,
+				muted
+					? "border border-border opacity-75 grayscale"
+					: "border border-brand-100",
+			)}
+			fallbackClassName={cn(
+				"inline-grid shrink-0 place-items-center rounded-full",
 				sizeClass,
 				muted
 					? "border border-border bg-muted text-ink-muted"
 					: "border border-brand-100 bg-tint text-brand-text",
 			)}
-		>
-			{getInitials(displayName)}
-		</span>
+			iconClassName={iconSizeClass}
+		/>
 	);
 }
 
