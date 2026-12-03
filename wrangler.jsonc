@@ -31,6 +31,7 @@
 	},
 	"vars": {
 		"APP_URL": "https://ltr.uprace.workers.dev",
-		"DEFAULT_TZ": "Asia/Ho_Chi_Minh"
+		"DEFAULT_TZ": "Asia/Ho_Chi_Minh",
+		"STRAVA_SUBSCRIPTION_ID": "393879"
 	}
 }

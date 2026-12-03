@@ -26,15 +26,21 @@ flowchart LR
 ## Phase A — Hạ tầng, Secret, Webhook & Admin thứ 2 *(làm ngay, ~20–30 phút)*
 
 ### Bước A.1 — Bổ sung `OPS_TOKEN` và `BACKUP_PASSPHRASE` (Cảnh báo & Sao lưu tự động)
-Hiện tại Worker thiếu `OPS_TOKEN`, còn GitHub Actions thiếu `OPS_TOKEN` và `BACKUP_PASSPHRASE` nên 2 workflow `.github/workflows/ops-ping.yml` và `.github/workflows/d1-backup.yml` chưa chạy được.
+> [!NOTE]
+> **Đã thực hiện ngày 2026-12-03:** `OPS_TOKEN` đã đặt trên Worker và GitHub; `BACKUP_PASSPHRASE` đã đặt trên GitHub. **Ops health ping** xanh (`HTTP 200`, run `47038502818`); **D1 encrypted backup** xanh (run `47038678571`, artifact giữ đến 2026-12-17); `pnpm run backup:rehearsal` đạt (dữ liệu cục bộ).
+> **Còn lại:** thử cảnh báo đỏ `503` trên prod; giải mã artifact production bằng passphrase đã lưu (xem [22 §4](22-runbook-van-hanh.md)); xác nhận ≥ 2 người BTC giữ passphrase.
+>
+> Các bước dưới đây giữ lại để dùng khi dựng lại hoặc xoay vòng secret.
 
-1. **Sinh 2 chuỗi ngẫu nhiên an toàn trên Windows PowerShell** (chỉ lưu tạm trong RAM phiên hiện tại + chép thẳng vào trình quản lý mật khẩu của BTC, **không** ghi ra file trong repo):
+1. **Sinh 2 chuỗi ngẫu nhiên bằng bộ sinh ngẫu nhiên mật mã trên Windows PowerShell** (chép thẳng vào clipboard → trình quản lý mật khẩu của BTC, **không** in ra màn hình, **không** ghi ra file trong repo; dùng xong xoá clipboard bằng `Set-Clipboard -Value " "`):
    ```powershell
-   # Sinh OPS_TOKEN (>= 32 ký tự URL-safe, không khoảng trắng)
-   [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }) -as [byte[]]).TrimEnd('=') -replace '\+','-' -replace '/','_'
+   # Sinh OPS_TOKEN (43 ký tự URL-safe, không khoảng trắng)
+   $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+   [Convert]::ToBase64String($b).TrimEnd('=').Replace('+','-').Replace('/','_') | Set-Clipboard
 
-   # Sinh BACKUP_PASSPHRASE (24-512 ký tự, dùng mã hoá AES-256-CBC cho D1 backup)
-   [Convert]::ToBase64String((1..36 | ForEach-Object { Get-Random -Maximum 256 }) -as [byte[]]).TrimEnd('=')
+   # Sinh BACKUP_PASSPHRASE (48 ký tự; chạy SAU khi đã lưu và nạp xong OPS_TOKEN)
+   $b = New-Object byte[] 36; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+   [Convert]::ToBase64String($b) | Set-Clipboard
    ```
 2. **Nạp `OPS_TOKEN` lên Cloudflare Worker:**
    ```powershell
@@ -53,6 +59,11 @@ Hiện tại Worker thiếu `OPS_TOKEN`, còn GitHub Actions thiếu `OPS_TOKEN`
      ```
 
 ### Bước A.2 — Đăng ký Strava Webhook Subscription trên Production
+
+> [!NOTE]
+> **Đã thực hiện ngày 2026-12-03:** tạo mới `STRAVA_VERIFY_TOKEN` và `STRAVA_WEBHOOK_PATH_SECRET` trên Worker; đăng ký subscription `393879` và ghi vào `wrangler.jsonc`; `POST /webhooks/strava` không kèm secret trả `404`.
+> **Còn lại:** deploy `main` kèm `STRAVA_SUBSCRIPTION_ID` (trước đó Worker bỏ qua sự kiện webhook) và xác nhận một hoạt động thật tới được hệ thống.
+
 Hiện `wrangler.jsonc` chưa có `STRAVA_SUBSCRIPTION_ID` nên Strava chưa đẩy bài chạy real-time về server.
 
 1. Nạp ẩn 3 biến môi trường trong phiên PowerShell hiện tại (nhập khi hộp thoại hỏi, không để giá trị nằm trong lịch sử lệnh) rồi kiểm tra và tạo subscription:
@@ -190,7 +201,7 @@ Thực hiện đúng lịch tại [22 — Runbook vận hành §6.2](22-runbook-
 
 | Hạng mục | Phase thực hiện | Kiểm tra đạt |
 |---|---|---|
-| `OPS_TOKEN` + `BACKUP_PASSPHRASE` đã đặt; `ops-ping` & `d1-backup` chạy xanh | Phase A (A.1) | `[ ]` |
+| `OPS_TOKEN` + `BACKUP_PASSPHRASE` đã đặt; `ops-ping` & `d1-backup` chạy xanh | Phase A (A.1) | `[x]` 2026-12-03 |
 | `STRAVA_SUBSCRIPTION_ID` đã đăng ký prod & verify webhook trả `404` khi thiếu secret | Phase A (A.2) | `[ ]` |
 | Có tối thiểu ≥ 2 Admin trên prod (`admin_count >= 2`) | Phase A (A.3) | `[ ]` |
 | Đã gửi email Strava `developers@strava.com` & lưu lịch trực ngoài repo | Phase B (B.1–B.2) | `[ ]` |
