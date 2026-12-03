@@ -14,8 +14,43 @@ import { z } from "zod";
 export const ACTIVITY_NAME_MAX_LENGTH = 120;
 export const DEVICE_NAME_MAX_LENGTH = 100;
 export const EXTERNAL_ID_MAX_LENGTH = 120;
+const LAP_NAME_MAX_LENGTH = 80;
+const BEST_EFFORT_NAME_MAX_LENGTH = 48;
+const MAX_STORED_LAPS = 200;
+const MAX_STORED_BEST_EFFORTS = 30;
 
 const CONTROL_OR_INVISIBLE_RE = /[\p{Cc}\p{Cf}]/gu;
+
+export function isFootSportType(sportType: string): boolean {
+	const norm = sportType.trim().toLowerCase();
+	return (
+		norm === "run" ||
+		norm === "trailrun" ||
+		norm === "virtualrun" ||
+		norm === "walk" ||
+		norm === "hike" ||
+		norm === "snowshoe"
+	);
+}
+
+export function normalizeDisplayCadence(
+	rawCadence: number | null | undefined,
+	sportType: string,
+): number | null {
+	if (
+		rawCadence === null ||
+		rawCadence === undefined ||
+		!Number.isFinite(rawCadence) ||
+		rawCadence <= 0
+	) {
+		return null;
+	}
+	const adjusted =
+		isFootSportType(sportType) && rawCadence < 130
+			? rawCadence * 2
+			: rawCadence;
+	return Math.round(adjusted * 10) / 10;
+}
 
 /**
  * Strava trả `start_latlng` là `[lat, lng]`, `[]` (khi không có GPS / nhập tay / vùng ẩn), hoặc `null`.
@@ -51,6 +86,33 @@ const stravaSplitMetricSchema = z.object({
 	distance: z.number().nonnegative(),
 	moving_time: z.number().nonnegative().optional(),
 	elapsed_time: z.number().nonnegative().optional(),
+	elevation_difference: z.number().finite().nullable().optional(),
+	average_heartrate: z.number().nonnegative().nullable().optional(),
+	average_grade_adjusted_speed: z.number().nonnegative().nullable().optional(),
+	pace_zone: z.number().int().nonnegative().nullable().optional(),
+});
+
+const stravaLapSchema = z.object({
+	lap_index: z.number().int().positive().optional(),
+	name: z.string().nullable().optional(),
+	distance: z.number().nonnegative(),
+	moving_time: z.number().nonnegative().optional(),
+	elapsed_time: z.number().nonnegative().optional(),
+	average_speed: z.number().nonnegative().nullable().optional(),
+	max_speed: z.number().nonnegative().nullable().optional(),
+	total_elevation_gain: z.number().finite().nullable().optional(),
+	average_heartrate: z.number().nonnegative().nullable().optional(),
+	max_heartrate: z.number().nonnegative().nullable().optional(),
+	average_cadence: z.number().nonnegative().nullable().optional(),
+	average_watts: z.number().nonnegative().nullable().optional(),
+});
+
+const stravaBestEffortSchema = z.object({
+	name: z.string().min(1),
+	distance: z.number().nonnegative(),
+	moving_time: z.number().nonnegative().optional(),
+	elapsed_time: z.number().nonnegative().optional(),
+	pr_rank: z.number().int().min(1).max(3).nullable().optional(),
 });
 
 const stravaBaseFields = {
@@ -65,6 +127,8 @@ const stravaBaseFields = {
 	moving_time: z.number().nonnegative(),
 	elapsed_time: z.number().nonnegative(),
 	total_elevation_gain: z.number().nullable().optional(),
+	elev_high: z.number().finite().nullable().optional(),
+	elev_low: z.number().finite().nullable().optional(),
 	start_date: z.string().min(1),
 	start_date_local: z.string().nullable().optional(),
 	utc_offset: z.number().finite().nullable().optional(),
@@ -84,7 +148,11 @@ const stravaBaseFields = {
 	max_speed: z.number().nonnegative().nullable().optional(),
 	average_cadence: z.number().nonnegative().nullable().optional(),
 	average_watts: z.number().nonnegative().nullable().optional(),
+	max_watts: z.number().nonnegative().nullable().optional(),
+	weighted_average_watts: z.number().nonnegative().nullable().optional(),
 	device_watts: z.boolean().nullable().optional(),
+	kilojoules: z.number().nonnegative().nullable().optional(),
+	calories: z.number().nonnegative().nullable().optional(),
 	has_heartrate: z.boolean().optional().default(false),
 	average_heartrate: z.number().positive().nullable().optional(),
 	max_heartrate: z.number().positive().nullable().optional(),
@@ -105,11 +173,13 @@ function isValidIsoTimestamp(raw: string): boolean {
 	return Number.isFinite(ms) && ms > 0;
 }
 
-/** Schema phản hồi `GET /api/v3/activities/{id}` (chỉ nhận các trường tại docs/09 §2, tự bỏ trường thừa). */
+/** Schema phản hồi `GET /api/v3/activities/{id}` (chỉ nhận các trường tại docs/09 §2 + Gói B, tự bỏ trường thừa). */
 export const stravaActivityDetailSchema = z
 	.object({
 		...stravaBaseFields,
 		splits_metric: z.array(stravaSplitMetricSchema).nullable().optional(),
+		laps: z.array(stravaLapSchema).nullable().optional(),
+		best_efforts: z.array(stravaBestEffortSchema).nullable().optional(),
 	})
 	.refine(hasResolvableSportType, {
 		error: "Either sport_type or type must be present",
@@ -160,9 +230,17 @@ export interface ActivityRow {
 	upload_id: number | null;
 	flagged: 0 | 1;
 	elev_gain_m: number | null;
+	elev_high_m: number | null;
+	elev_low_m: number | null;
 	avg_cadence: number | null;
 	avg_watts: number | null;
+	max_watts: number | null;
+	weighted_avg_watts: number | null;
 	device_watts: 0 | 1 | null;
+	kilojoules: number | null;
+	calories: number | null;
+	laps_json: string | null;
+	best_efforts_json: string | null;
 	has_heartrate: 0 | 1;
 	avg_hr: number | null;
 	max_hr: number | null;
@@ -256,13 +334,159 @@ function compactSplitsJson(
 	splits: readonly z.infer<typeof stravaSplitMetricSchema>[] | null | undefined,
 ): string | null {
 	if (!splits || splits.length === 0) return null;
-	const compact: { d: number; t: number }[] = [];
+	const compact: {
+		d: number;
+		t: number;
+		et?: number;
+		elev?: number;
+		hr?: number;
+		gap_s_per_km?: number;
+		zone?: number;
+	}[] = [];
 	for (const s of splits) {
 		const rawTime = s.moving_time ?? s.elapsed_time;
 		if (rawTime === undefined || s.distance <= 0) continue;
-		compact.push({
+		const item: (typeof compact)[number] = {
 			d: Math.round(s.distance * 10) / 10,
 			t: Math.round(rawTime),
+		};
+		if (s.elapsed_time !== undefined) {
+			item.et = Math.round(s.elapsed_time);
+		}
+		if (
+			typeof s.elevation_difference === "number" &&
+			Number.isFinite(s.elevation_difference)
+		) {
+			item.elev = Math.round(s.elevation_difference * 10) / 10;
+		}
+		if (
+			typeof s.average_heartrate === "number" &&
+			Number.isFinite(s.average_heartrate) &&
+			s.average_heartrate > 0
+		) {
+			item.hr = Math.round(s.average_heartrate * 10) / 10;
+		}
+		if (
+			typeof s.average_grade_adjusted_speed === "number" &&
+			Number.isFinite(s.average_grade_adjusted_speed) &&
+			s.average_grade_adjusted_speed > 0
+		) {
+			item.gap_s_per_km = Math.round(1000 / s.average_grade_adjusted_speed);
+		}
+		if (typeof s.pace_zone === "number" && Number.isInteger(s.pace_zone)) {
+			item.zone = s.pace_zone;
+		}
+		compact.push(item);
+	}
+	return compact.length > 0 ? JSON.stringify(compact) : null;
+}
+
+function speedToPaceSecPerKm(
+	speedMs: number | null | undefined,
+): number | null {
+	if (
+		speedMs === null ||
+		speedMs === undefined ||
+		!Number.isFinite(speedMs) ||
+		speedMs <= 0
+	) {
+		return null;
+	}
+	return Math.max(0, Math.round(1000 / speedMs));
+}
+
+function compactLapsJson(
+	laps: readonly z.infer<typeof stravaLapSchema>[] | null | undefined,
+	sportType: string,
+): string | null {
+	if (!laps || laps.length === 0) return null;
+	const compact: {
+		lap: number;
+		name: string | null;
+		d: number;
+		t: number;
+		et: number;
+		avg_pace_s_per_km: number | null;
+		max_pace_s_per_km: number | null;
+		elev_gain_m: number | null;
+		avg_hr: number | null;
+		max_hr: number | null;
+		avg_cadence: number | null;
+		avg_watts: number | null;
+	}[] = [];
+
+	for (let i = 0; i < Math.min(laps.length, MAX_STORED_LAPS); i++) {
+		const lap = laps[i];
+		if (!lap || lap.distance <= 0) continue;
+		const movingSec = Math.round(lap.moving_time ?? lap.elapsed_time ?? 0);
+		const elapsedSec = Math.round(lap.elapsed_time ?? movingSec);
+		const d = Math.round(lap.distance * 10) / 10;
+		const avgPace =
+			lap.average_speed && lap.average_speed > 0
+				? speedToPaceSecPerKm(lap.average_speed)
+				: d > 0 && movingSec > 0
+					? Math.round(movingSec / (d / 1000))
+					: null;
+
+		compact.push({
+			lap: lap.lap_index ?? compact.length + 1,
+			name: sanitizeOptionalText(lap.name, LAP_NAME_MAX_LENGTH),
+			d,
+			t: movingSec,
+			et: elapsedSec,
+			avg_pace_s_per_km: avgPace,
+			max_pace_s_per_km: speedToPaceSecPerKm(lap.max_speed),
+			elev_gain_m:
+				typeof lap.total_elevation_gain === "number"
+					? Math.round(lap.total_elevation_gain * 10) / 10
+					: null,
+			avg_hr:
+				typeof lap.average_heartrate === "number" && lap.average_heartrate > 0
+					? Math.round(lap.average_heartrate * 10) / 10
+					: null,
+			max_hr:
+				typeof lap.max_heartrate === "number" && lap.max_heartrate > 0
+					? Math.round(lap.max_heartrate * 10) / 10
+					: null,
+			avg_cadence: normalizeDisplayCadence(lap.average_cadence, sportType),
+			avg_watts:
+				typeof lap.average_watts === "number" && lap.average_watts >= 0
+					? Math.round(lap.average_watts * 10) / 10
+					: null,
+		});
+	}
+	return compact.length > 0 ? JSON.stringify(compact) : null;
+}
+
+function compactBestEffortsJson(
+	efforts: readonly z.infer<typeof stravaBestEffortSchema>[] | null | undefined,
+): string | null {
+	if (!efforts || efforts.length === 0) return null;
+	const compact: {
+		name: string;
+		d: number;
+		t: number;
+		et: number;
+		avg_pace_s_per_km: number | null;
+		pr_rank: number | null;
+	}[] = [];
+
+	for (let i = 0; i < Math.min(efforts.length, MAX_STORED_BEST_EFFORTS); i++) {
+		const ef = efforts[i];
+		if (!ef || ef.distance <= 0) continue;
+		const name = sanitizeOptionalText(ef.name, BEST_EFFORT_NAME_MAX_LENGTH);
+		if (!name) continue;
+		const movingSec = Math.round(ef.moving_time ?? ef.elapsed_time ?? 0);
+		const elapsedSec = Math.round(ef.elapsed_time ?? movingSec);
+		const d = Math.round(ef.distance * 10) / 10;
+		compact.push({
+			name,
+			d,
+			t: movingSec,
+			et: elapsedSec,
+			avg_pace_s_per_km:
+				d > 0 && movingSec > 0 ? Math.round(movingSec / (d / 1000)) : null,
+			pr_rank: ef.pr_rank ?? null,
 		});
 	}
 	return compact.length > 0 ? JSON.stringify(compact) : null;
@@ -296,7 +520,11 @@ export function parseStravaActivitySummary(
 
 async function buildBaseColumns(
 	act: StravaActivitySummary,
-	splitsJson: string | null,
+	detailExtras: {
+		readonly splitsJson: string | null;
+		readonly lapsJson: string | null;
+		readonly bestEffortsJson: string | null;
+	},
 	opts: { firstSeenAt: number; now: number },
 ): Promise<ActivityColumnsWithoutUser> {
 	const sportType = (act.sport_type?.trim() || act.type?.trim()) ?? "Run";
@@ -340,16 +568,24 @@ async function buildBaseColumns(
 		device_name: sanitizeOptionalText(act.device_name, DEVICE_NAME_MAX_LENGTH),
 		average_speed: avgSpeed,
 		max_speed: act.max_speed ?? null,
-		splits_json: splitsJson,
+		splits_json: detailExtras.splitsJson,
 		visibility: resolveVisibility(act.visibility, act.private),
 		gear_id: sanitizeOptionalText(act.gear_id, 40),
 		external_id: sanitizeOptionalText(act.external_id, EXTERNAL_ID_MAX_LENGTH),
 		upload_id: act.upload_id ?? null,
 		flagged: act.flagged ? 1 : 0,
 		elev_gain_m: act.total_elevation_gain ?? null,
+		elev_high_m: act.elev_high ?? null,
+		elev_low_m: act.elev_low ?? null,
 		avg_cadence: act.average_cadence ?? null,
 		avg_watts: act.average_watts ?? null,
+		max_watts: act.max_watts ?? null,
+		weighted_avg_watts: act.weighted_average_watts ?? null,
 		device_watts: deviceWatts,
+		kilojoules: act.kilojoules ?? null,
+		calories: act.calories ?? null,
+		laps_json: detailExtras.lapsJson,
+		best_efforts_json: detailExtras.bestEffortsJson,
 		has_heartrate: hasHr,
 		avg_hr: avgHr,
 		max_hr: maxHr,
@@ -390,8 +626,15 @@ export async function mapActivity(
 	options: MapActivityOptions,
 ): Promise<ActivityRow | ActivityColumnsWithoutUser> {
 	const detail = parseStravaActivityDetail(detailInput);
+	const sportType = (detail.sport_type?.trim() || detail.type?.trim()) ?? "Run";
 	const splitsJson = compactSplitsJson(detail.splits_metric);
-	const cols = await buildBaseColumns(detail, splitsJson, options);
+	const lapsJson = compactLapsJson(detail.laps, sportType);
+	const bestEffortsJson = compactBestEffortsJson(detail.best_efforts);
+	const cols = await buildBaseColumns(
+		detail,
+		{ splitsJson, lapsJson, bestEffortsJson },
+		options,
+	);
 	if (options.userId !== undefined) {
 		return { user_id: options.userId, ...cols };
 	}
@@ -414,7 +657,11 @@ export async function mapSummaryActivity(
 	options: MapActivityOptions,
 ): Promise<MappedSummaryResult<ActivityRow | ActivityColumnsWithoutUser>> {
 	const summary = parseStravaActivitySummary(summaryInput);
-	const cols = await buildBaseColumns(summary, null, options);
+	const cols = await buildBaseColumns(
+		summary,
+		{ splitsJson: null, lapsJson: null, bestEffortsJson: null },
+		options,
+	);
 	const row =
 		options.userId !== undefined ? { user_id: options.userId, ...cols } : cols;
 	return {

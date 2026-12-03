@@ -4,6 +4,9 @@ import { isoDateSchema } from "./primitives.ts";
 
 const emptyQueryToUndefined = (v: unknown) => (v === "" ? undefined : v);
 
+/**
+ * Split rút gọn tối thiểu dùng cho `tier = "member"` khi `visibility = "full"` (rule 07: tuyệt đối không lộ HR/độ cao/GAP cho người khác).
+ */
 export const activitySplitItemSchema = z
 	.object({
 		d: z.number().positive(),
@@ -11,6 +14,60 @@ export const activitySplitItemSchema = z
 	})
 	.strict();
 export type ActivitySplitItem = z.infer<typeof activitySplitItemSchema>;
+
+/**
+ * Split đầy đủ cho `owner` và `admin` (từ `splits_metric[]` của Strava, tương thích ngược bản ghi cũ chỉ có `{d, t}`).
+ */
+export const activityRichSplitItemSchema = z
+	.object({
+		d: z.number().positive(),
+		t: z.number().nonnegative(),
+		et: z.number().nonnegative().optional(),
+		elev: z.number().optional(),
+		hr: z.number().nonnegative().optional(),
+		gap_s_per_km: z.number().nonnegative().optional(),
+		zone: z.number().int().nonnegative().optional(),
+	})
+	.strict();
+export type ActivityRichSplitItem = z.infer<typeof activityRichSplitItemSchema>;
+
+/**
+ * Vòng bấm tay / tự động từ đồng hồ (`laps[]` từ `GET /activities/{id}`, chỉ `owner` và `admin`).
+ */
+export const activityLapItemSchema = z
+	.object({
+		lap: z.number().int().positive(),
+		name: z.string().nullable(),
+		d: z.number().positive(),
+		t: z.number().nonnegative(),
+		et: z.number().nonnegative(),
+		avg_pace_s_per_km: z.number().nonnegative().nullable(),
+		max_pace_s_per_km: z.number().nonnegative().nullable(),
+		elev_gain_m: z.number().nullable(),
+		avg_hr: z.number().nonnegative().nullable(),
+		max_hr: z.number().nonnegative().nullable(),
+		avg_cadence: z.number().nonnegative().nullable(),
+		avg_watts: z.number().nonnegative().nullable(),
+	})
+	.strict();
+export type ActivityLapItem = z.infer<typeof activityLapItemSchema>;
+
+/**
+ * Thành tích tốt nhất trong buổi chạy theo các cự ly chuẩn Strava (`best_efforts[]`: 400m, 1k, 5k, 10k, HM..., chỉ `owner` và `admin`).
+ */
+export const activityBestEffortItemSchema = z
+	.object({
+		name: z.string().min(1),
+		d: z.number().positive(),
+		t: z.number().nonnegative(),
+		et: z.number().nonnegative(),
+		avg_pace_s_per_km: z.number().nonnegative().nullable(),
+		pr_rank: z.number().int().min(1).max(3).nullable(),
+	})
+	.strict();
+export type ActivityBestEffortItem = z.infer<
+	typeof activityBestEffortItemSchema
+>;
 
 // ───────────── Nhật ký hoạt động CLB (`GET /api/events/:slug/activities`, docs/13 §3, §5, §8) ─────────────
 
@@ -140,8 +197,9 @@ export type ActivityAdminTimelineItem = z.infer<
 /**
  * Tier `member`: thành viên khác xem hoạt động công khai (docs/13 §8).
  * `.strict()` chặn hoàn toàn `start_time`, `device_name`, `reasons`, `override_reason`,
- * `avg_hr`, `max_hr`, `avg_cadence`, `elev_gain_m`, `risk_score`, `metrics`, `hashes`, `gear_id`, `strava_url`.
- * `splits` chỉ có mặt khi sự kiện bật `activity_log.visibility = "full"`.
+ * `avg_hr`, `max_hr`, `avg_cadence`, `elev_gain_m`, `avg_watts`, `calories`, `laps`, `best_efforts`,
+ * `risk_score`, `metrics`, `hashes`, `gear_id`, `strava_url`.
+ * `splits` chỉ có mặt khi sự kiện bật `activity_log.visibility = "full"` và chỉ gồm `{d, t}`.
  */
 export const activityMemberSchema = z
 	.object({
@@ -171,7 +229,8 @@ export type ActivityMemberDetail = z.infer<typeof activityMemberSchema>;
 
 /**
  * Tier `owner`: chính chủ xem hoạt động của mình (docs/13 §3, §8).
- * Có `start_time`, `device_name`, `elev_gain_m`, `avg_hr`, `avg_cadence`, `splits`, `reasons`, `override_reason`, `timeline` (ẩn tên admin).
+ * Có đầy đủ chỉ số Strava (pace/max pace/elapsed pace, HR/max HR, cadence chuẩn hoá spm, sải chân,
+ * công suất/cảm biến, năng lượng kJ/kcal, đỉnh/đáy độ cao, splits chi tiết, laps, best_efforts) + `timeline` (ẩn tên admin).
  * `.strict()` chặn `risk_score`, `metrics`, `hashes`, `gear_id`.
  */
 export const activityOwnerSchema = z
@@ -191,11 +250,24 @@ export const activityOwnerSchema = z
 		moving_time_s: z.number().int().nonnegative(),
 		elapsed_time_s: z.number().int().nonnegative(),
 		avg_pace_s_per_km: z.number().nonnegative().nullable(),
+		max_pace_s_per_km: z.number().nonnegative().nullable().default(null),
+		elapsed_pace_s_per_km: z.number().nonnegative().nullable().default(null),
 		elev_gain_m: z.number().nullable(),
+		elev_high_m: z.number().nullable().default(null),
+		elev_low_m: z.number().nullable().default(null),
 		avg_hr: z.number().nullable(),
 		max_hr: z.number().nullable(),
 		avg_cadence: z.number().nullable(),
-		splits: z.array(activitySplitItemSchema),
+		avg_stride_m: z.number().positive().nullable().default(null),
+		avg_watts: z.number().nonnegative().nullable().default(null),
+		max_watts: z.number().nonnegative().nullable().default(null),
+		weighted_avg_watts: z.number().nonnegative().nullable().default(null),
+		device_watts: z.boolean().nullable().default(null),
+		kilojoules: z.number().nonnegative().nullable().default(null),
+		calories: z.number().nonnegative().nullable().default(null),
+		splits: z.array(activityRichSplitItemSchema),
+		laps: z.array(activityLapItemSchema).default([]),
+		best_efforts: z.array(activityBestEffortItemSchema).default([]),
 		strava_url: stravaActivityUrlSchema,
 		result: z
 			.object({
@@ -215,7 +287,7 @@ export const activityOwnerSchema = z
 export type ActivityOwnerDetail = z.infer<typeof activityOwnerSchema>;
 
 /**
- * Tier `admin`: đầy đủ thông tin chống gian lận + lịch sử xử lý có tên admin (docs/13 §3, §4, §8).
+ * Tier `admin`: đầy đủ thông tin Strava + chống gian lận + lịch sử xử lý có tên admin (docs/13 §3, §4, §8).
  */
 export const activityAdminSchema = z
 	.object({
@@ -236,11 +308,24 @@ export const activityAdminSchema = z
 		elapsed_time_s: z.number().int().nonnegative(),
 		stopped_time_s: z.number().int().nonnegative(),
 		avg_pace_s_per_km: z.number().nonnegative().nullable(),
+		max_pace_s_per_km: z.number().nonnegative().nullable().default(null),
+		elapsed_pace_s_per_km: z.number().nonnegative().nullable().default(null),
 		elev_gain_m: z.number().nullable(),
+		elev_high_m: z.number().nullable().default(null),
+		elev_low_m: z.number().nullable().default(null),
 		avg_hr: z.number().nullable(),
 		max_hr: z.number().nullable(),
 		avg_cadence: z.number().nullable(),
-		splits: z.array(activitySplitItemSchema),
+		avg_stride_m: z.number().positive().nullable().default(null),
+		avg_watts: z.number().nonnegative().nullable().default(null),
+		max_watts: z.number().nonnegative().nullable().default(null),
+		weighted_avg_watts: z.number().nonnegative().nullable().default(null),
+		device_watts: z.boolean().nullable().default(null),
+		kilojoules: z.number().nonnegative().nullable().default(null),
+		calories: z.number().nonnegative().nullable().default(null),
+		splits: z.array(activityRichSplitItemSchema),
+		laps: z.array(activityLapItemSchema).default([]),
+		best_efforts: z.array(activityBestEffortItemSchema).default([]),
 		strava_url: stravaActivityUrlSchema,
 		risk_score: z.number().int().nonnegative(),
 		metrics: z.record(z.string(), z.unknown()).nullable(),
@@ -277,7 +362,7 @@ export type ActivityDetailResponse = z.infer<
 	typeof activityDetailResponseSchema
 >;
 
-// ───────────── Streams lúc xem (`GET /api/activities/:id/streams`, docs/13 §6, docs/20 §8.3) ─────────────
+// ───────────── Streams lúc xem (`GET /api/activities/:id/streams`, docs/13 §6) ─────────────
 
 export const streamSvgPointSchema = z
 	.object({
@@ -287,21 +372,84 @@ export const streamSvgPointSchema = z
 	.strict();
 export type StreamSvgPoint = z.infer<typeof streamSvgPointSchema>;
 
+export const streamLatLngTupleSchema = z.tuple([
+	z.number().min(-90).max(90),
+	z.number().min(-180).max(180),
+]);
+export type StreamLatLngTuple = z.infer<typeof streamLatLngTupleSchema>;
+
+export const streamKmMarkerSchema = z
+	.object({
+		km: z.number().int().positive(),
+		lat: z.number().min(-90).max(90),
+		lng: z.number().min(-180).max(180),
+		svg_x: z.number().min(0).max(100),
+		svg_y: z.number().min(0).max(100),
+	})
+	.strict();
+export type StreamKmMarker = z.infer<typeof streamKmMarkerSchema>;
+
 export const streamKmPointSchema = z
 	.object({
 		km: z.number().int().positive(),
 		pace_s_per_km: z.number().nonnegative().nullable(),
+		gap_s_per_km: z.number().nonnegative().nullable().optional(),
 		hr: z.number().nonnegative().nullable(),
 		elev_m: z.number().nullable(),
+		elev_diff_m: z.number().nullable().optional(),
+		grade_pct: z.number().nullable().optional(),
+		cadence: z.number().nonnegative().nullable().optional(),
+		watts: z.number().nonnegative().nullable().optional(),
 	})
 	.strict();
 export type StreamKmPoint = z.infer<typeof streamKmPointSchema>;
 
+/**
+ * Mẫu chuỗi liên tục (~350 điểm) để vẽ đồ thị phân tích kiểu Strava Analysis + đồng bộ con trỏ bản đồ.
+ */
+export const streamSamplePointSchema = z
+	.object({
+		d: z.number().nonnegative(),
+		t: z.number().nonnegative(),
+		pace_s_per_km: z.number().nonnegative().nullable(),
+		gap_s_per_km: z.number().nonnegative().nullable(),
+		hr: z.number().nonnegative().nullable(),
+		elev_m: z.number().nullable(),
+		grade_pct: z.number().nullable(),
+		cadence: z.number().nonnegative().nullable(),
+		stride_m: z.number().positive().nullable(),
+		watts: z.number().nonnegative().nullable(),
+		temp_c: z.number().nullable(),
+		moving: z.boolean(),
+		lat: z.number().min(-90).max(90).nullable(),
+		lng: z.number().min(-180).max(180).nullable(),
+		svg_x: z.number().min(0).max(100).nullable(),
+		svg_y: z.number().min(0).max(100).nullable(),
+	})
+	.strict();
+export type StreamSamplePoint = z.infer<typeof streamSamplePointSchema>;
+
+export const streamZoneBucketSchema = z
+	.object({
+		zone: z.number().int().min(1).max(5),
+		label: z.string().min(1),
+		range_text: z.string().min(1),
+		seconds: z.number().int().nonnegative(),
+		pct: z.number().min(0).max(100),
+	})
+	.strict();
+export type StreamZoneBucket = z.infer<typeof streamZoneBucketSchema>;
+
 export const activityStreamsResponseSchema = z
 	.object({
 		activity_id: z.number().int().positive(),
+		track: z.array(streamLatLngTupleSchema).default([]),
 		points: z.array(streamSvgPointSchema),
+		km_markers: z.array(streamKmMarkerSchema).default([]),
 		km_series: z.array(streamKmPointSchema),
+		samples: z.array(streamSamplePointSchema).default([]),
+		hr_zones: z.array(streamZoneBucketSchema).default([]),
+		pace_zones: z.array(streamZoneBucketSchema).default([]),
 		cached: z.boolean(),
 	})
 	.strict();

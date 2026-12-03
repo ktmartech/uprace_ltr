@@ -22,8 +22,9 @@ const UPSERT_ACTIVITY_SQL = `INSERT INTO activities (
   id, user_id, sport_type, name, distance_m, moving_time_s, elapsed_time_s,
   start_at, start_date_local, manual, trainer, has_gps, device_name,
   average_speed, max_speed, splits_json, visibility,
-  gear_id, external_id, upload_id, flagged, elev_gain_m,
-  avg_cadence, avg_watts, device_watts, has_heartrate, avg_hr, max_hr,
+  gear_id, external_id, upload_id, flagged, elev_gain_m, elev_high_m, elev_low_m,
+  avg_cadence, avg_watts, max_watts, weighted_avg_watts, device_watts, kilojoules, calories,
+  laps_json, best_efforts_json, has_heartrate, avg_hr, max_hr,
   hr_coverage, hr_speed_corr, hr_warmup_rise, hr_efficiency,
   utc_offset, start_lat, start_lng, polyline_hash, stream_hash,
   metrics_json, streams_checked_at, first_seen_at, fetched_at, deleted_at
@@ -31,11 +32,12 @@ const UPSERT_ACTIVITY_SQL = `INSERT INTO activities (
   ?1, ?2, ?3, ?4, ?5, ?6, ?7,
   ?8, ?9, ?10, ?11, ?12, ?13,
   ?14, ?15, ?16, ?17,
-  ?18, ?19, ?20, ?21, ?22,
-  ?23, ?24, ?25, ?26, ?27, ?28,
-  ?29, ?30, ?31, ?32,
-  ?33, ?34, ?35, ?36, ?37,
-  ?38, ?39, ?40, ?41, ?42
+  ?18, ?19, ?20, ?21, ?22, ?23, ?24,
+  ?25, ?26, ?27, ?28, ?29, ?30, ?31,
+  ?32, ?33, ?34, ?35, ?36,
+  ?37, ?38, ?39, ?40,
+  ?41, ?42, ?43, ?44, ?45,
+  ?46, ?47, ?48, ?49, ?50
 )
 ON CONFLICT(id) DO UPDATE SET
   user_id          = excluded.user_id,
@@ -63,9 +65,29 @@ ON CONFLICT(id) DO UPDATE SET
   upload_id        = COALESCE(excluded.upload_id, activities.upload_id),
   flagged          = excluded.flagged,
   elev_gain_m      = excluded.elev_gain_m,
+  elev_high_m      = COALESCE(excluded.elev_high_m, activities.elev_high_m),
+  elev_low_m       = COALESCE(excluded.elev_low_m, activities.elev_low_m),
   avg_cadence      = excluded.avg_cadence,
   avg_watts        = excluded.avg_watts,
+  max_watts        = COALESCE(excluded.max_watts, activities.max_watts),
+  weighted_avg_watts = COALESCE(excluded.weighted_avg_watts, activities.weighted_avg_watts),
   device_watts     = COALESCE(excluded.device_watts, activities.device_watts),
+  kilojoules       = COALESCE(excluded.kilojoules, activities.kilojoules),
+  calories         = CASE
+    WHEN excluded.calories IS NOT NULL THEN excluded.calories
+    WHEN abs(excluded.distance_m - activities.distance_m) <= 1e-6 THEN activities.calories
+    ELSE NULL
+  END,
+  laps_json        = CASE
+    WHEN excluded.laps_json IS NOT NULL THEN excluded.laps_json
+    WHEN abs(excluded.distance_m - activities.distance_m) <= 1e-6 THEN activities.laps_json
+    ELSE NULL
+  END,
+  best_efforts_json = CASE
+    WHEN excluded.best_efforts_json IS NOT NULL THEN excluded.best_efforts_json
+    WHEN abs(excluded.distance_m - activities.distance_m) <= 1e-6 THEN activities.best_efforts_json
+    ELSE NULL
+  END,
   has_heartrate    = excluded.has_heartrate,
   avg_hr           = excluded.avg_hr,
   max_hr           = excluded.max_hr,
@@ -109,7 +131,7 @@ ON CONFLICT(id) DO UPDATE SET
   deleted_at       = excluded.deleted_at`;
 
 /**
- * Chuẩn bị câu lệnh upsert `activities` (42 tham số bind).
+ * Chuẩn bị câu lệnh upsert `activities` (50 tham số bind).
  * Giữ `first_seen_at` nhỏ nhất (`min(activities.first_seen_at, excluded.first_seen_at)`) và cập nhật `fetched_at`.
  */
 export function prepareUpsertActivity(
@@ -141,9 +163,17 @@ export function prepareUpsertActivity(
 			row.upload_id,
 			row.flagged,
 			row.elev_gain_m,
+			row.elev_high_m,
+			row.elev_low_m,
 			row.avg_cadence,
 			row.avg_watts,
+			row.max_watts,
+			row.weighted_avg_watts,
 			row.device_watts,
+			row.kilojoules,
+			row.calories,
+			row.laps_json,
+			row.best_efforts_json,
 			row.has_heartrate,
 			row.avg_hr,
 			row.max_hr,

@@ -126,9 +126,17 @@ CREATE TABLE activities (
   upload_id          INTEGER,
   flagged            INTEGER NOT NULL DEFAULT 0,   -- Strava tự gắn cờ
   elev_gain_m        REAL,
+  elev_high_m        REAL,                  -- độ cao lớn nhất trong buổi (m, migration 0008)
+  elev_low_m         REAL,                  -- độ cao thấp nhất trong buổi (m, migration 0008)
   avg_cadence        REAL,
   avg_watts          REAL,
+  max_watts          REAL,                  -- công suất cực đại (W, migration 0008)
+  weighted_avg_watts REAL,                  -- công suất chuẩn hoá Strava (W, migration 0008)
   device_watts       INTEGER,               -- 1 nếu công suất đo từ cảm biến
+  kilojoules         REAL,                  -- công cơ học (kJ, migration 0008)
+  calories           REAL,                  -- năng lượng tiêu hao (kcal, migration 0008)
+  laps_json          TEXT,                  -- vòng bấm đồng hồ rút gọn từ laps[] (migration 0008)
+  best_efforts_json  TEXT,                  -- thành tích tốt nhất 400m..Marathon từ best_efforts[] (migration 0008)
   has_heartrate      INTEGER NOT NULL DEFAULT 0,
   avg_hr             REAL,                  -- chỉ dùng nội bộ, không hiển thị cho người khác
   max_hr             REAL,

@@ -1125,6 +1125,12 @@ describe("T4.10 — Club Activity Log, 3-Tier Activity Detail & On-Demand Stream
 		const memberSummaryKeys = collectAllKeysDeep(rawMemberSummary);
 		for (const forbidden of [
 			"splits",
+			"laps",
+			"best_efforts",
+			"calories",
+			"avg_watts",
+			"max_pace_s_per_km",
+			"avg_stride_m",
 			"start_time",
 			"device_name",
 			"reasons",
@@ -1298,6 +1304,11 @@ describe("T4.10 — Club Activity Log, 3-Tier Activity Detail & On-Demand Stream
 				velocity_smooth: { data: rawDist.map(() => 3.33) },
 				heartrate: { data: rawHr },
 				altitude: { data: rawAlt },
+				cadence: { data: rawDist.map(() => 88) },
+				watts: { data: rawDist.map(() => 240) },
+				grade_smooth: { data: rawDist.map((_, idx) => (idx % 3) - 1) },
+				temp: { data: rawDist.map(() => 26) },
+				moving: { data: rawDist.map(() => true) },
 				latlng: { data: rawLatLng },
 			});
 		};
@@ -1356,7 +1367,7 @@ describe("T4.10 — Club Activity Log, 3-Tier Activity Detail & On-Demand Stream
 		expect(forbiddenRes.status).toBe(403);
 		expect(stravaCalls).toHaveLength(0);
 
-		// Owner gọi lần 1 (cache miss) -> dùng đúng token chủ hoạt động, chuẩn hoá SVG <= 200 điểm, không lộ toạ độ gốc, không ghi streams vào D1
+		// Owner gọi lần 1 (cache miss) -> dùng đúng token chủ hoạt động, trả track đường phố + cọc km + mẫu liên tục + HR/Pace zones, 0 ghi streams vào D1
 		const metrics = wrapMetricsDb(env.DB);
 		const ownerStreamRes = await app.request(
 			`${ORIGIN}/api/activities/${actId}/streams`,
@@ -1365,8 +1376,6 @@ describe("T4.10 — Club Activity Log, 3-Tier Activity Detail & On-Demand Stream
 		);
 		expect(ownerStreamRes.status).toBe(200);
 		const rawStreamText = await ownerStreamRes.text();
-		expect(rawStreamText).not.toContain("106.65");
-		expect(rawStreamText).not.toContain("10.7");
 		for (const exec of metrics.executions) {
 			expect(exec.sql.toUpperCase()).not.toContain("UPDATE ACTIVITIES");
 			expect(exec.sql.toUpperCase()).not.toContain("INSERT INTO ACTIVITIES");
@@ -1375,20 +1384,32 @@ describe("T4.10 — Club Activity Log, 3-Tier Activity Detail & On-Demand Stream
 		expect(stravaCalls).toHaveLength(1);
 		expect(stravaCalls[0]?.auth).toBe("Bearer owner_access_token_secret_xyz");
 		expect(stravaCalls[0]?.url).toContain(
-			`/activities/${actId}/streams?keys=distance%2Ctime%2Cvelocity_smooth%2Cheartrate%2Caltitude%2Clatlng&key_by_type=true`,
+			`/activities/${actId}/streams?keys=distance%2Ctime%2Cvelocity_smooth%2Cheartrate%2Caltitude%2Ccadence%2Cwatts%2Cgrade_smooth%2Ctemp%2Cmoving%2Clatlng&key_by_type=true`,
 		);
 
 		const parsedStreams = activityStreamsResponseSchema.parse(
 			JSON.parse(rawStreamText),
 		);
 		expect(parsedStreams.cached).toBe(false);
+		expect(parsedStreams.track.length).toBe(320);
 		expect(parsedStreams.points.length).toBe(200);
+		expect(parsedStreams.km_markers.map((m) => m.km)).toEqual([1, 2, 3]);
+		expect(parsedStreams.samples.length).toBe(320);
+		// Run cadence 88 rpm -> chuẩn hoá 176 spm + tính sải chân & GAP + HR/Pace Zones
+		expect(parsedStreams.samples[1]?.cadence).toBe(176);
+		expect(parsedStreams.samples[1]?.watts).toBe(240);
+		expect(parsedStreams.samples[1]?.temp_c).toBe(26);
+		expect(parsedStreams.samples[1]?.stride_m).toBeGreaterThan(1);
+		expect(parsedStreams.hr_zones).toHaveLength(5);
+		expect(parsedStreams.pace_zones).toHaveLength(5);
 		// Điểm đầu ở phía Nam (y lớn hơn) -> điểm cuối ở phía Bắc (y nhỏ hơn = 0)
 		const startPt = parsedStreams.points[0];
 		const endPt = parsedStreams.points[parsedStreams.points.length - 1];
 		expect((startPt?.y ?? 0) > (endPt?.y ?? 100)).toBe(true);
 		expect(parsedStreams.km_series.map((k) => k.km)).toEqual([1, 2, 3, 4]);
 		expect(parsedStreams.km_series[0]?.pace_s_per_km).toBe(300);
+		expect(parsedStreams.km_series[0]?.cadence).toBe(176);
+		expect(parsedStreams.km_series[0]?.watts).toBe(240);
 
 		// Admin gọi trong cửa sổ 300s -> trả từ cache isolate (cached=true, 0 Strava call mới) VÀ vẫn ghi audit view_private_activity(result='streams')!
 		currentNow += 120;

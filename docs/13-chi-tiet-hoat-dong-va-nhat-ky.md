@@ -90,9 +90,9 @@ Tuân thủ [09 §1](09-chong-gian-lan-va-truong-du-lieu.md) (không lưu polyli
 |----------|--------|---------|
 | Cự ly, thời gian, pace TB, thiết bị, độ cao tăng, avg HR/cadence | `activities` (đã lưu) | |
 | Km điểm, hệ số, trạng thái, mã lý do | `activity_results` | `final_status` đã gộp override |
-| Splits (pace từng km) | `activities.splits_json` | Rút gọn `{d, t}` |
+| Splits (pace từng km), Laps, Best Efforts, Công suất, Calo | `activities.splits_json`, `laps_json`, `best_efforts_json`, `avg_watts`, `weighted_avg_watts`, `max_watts`, `calories`, `kilojoules`, `elev_high_m`, `elev_low_m` | `member` (`visibility = full`) chỉ nhận `{d, t}`; toàn bộ HR/độ cao/GAP/Laps/Best Efforts/Công suất chỉ `owner` và `admin` |
 | Chỉ số stream, hash, gear | `activities.metrics_json`, `polyline_hash`, `stream_hash`, `gear_id` | Chỉ admin |
-| **Bản đồ, HR/độ cao theo km** | **Gọi Strava lúc xem** (proxy bằng token đã mã hoá của chủ hoạt động), không ghi DB | Chỉ chủ và admin; tính vào rate limit ([05 §5](05-tich-hop-strava.md)), giới hạn 10 req/phút/user, gần quota → `503`; cache bộ nhớ isolate ≤ 5 phút; chủ revoke thì không có. Bản đồ vẽ **SVG từ polyline**, không tile bản đồ, không thư viện bản đồ ([20 §8 ý 3](20-roadmap-buoc-4-admin-va-van-hanh.md)) |
+| **Bản đồ đường phố & đồ thị phân tích liên tục** | **Gọi Strava lúc xem** (`GET /activities/{id}/streams?keys=distance,time,velocity_smooth,heartrate,altitude,cadence,watts,grade_smooth,temp,moving,latlng`, proxy bằng token đã mã hoá của chủ hoạt động), **0 ghi DB** | Chỉ chủ và admin; tính vào rate limit ([05 §5](05-tich-hop-strava.md)), giới hạn 10 req/phút/user, gần quota → `503`; cache bộ nhớ isolate ≤ 5 phút; chủ revoke thì không có. Bản đồ nền đường phố **Leaflet** (OSM / CARTO Light & Dark, tô màu theo Pace/HR/Độ cao, cọc số km, đồng bộ con trỏ hai chiều với đồ thị Pace/GAP/HR/Độ cao/Cadence/Công suất/Nhiệt độ + HR/Pace Zones; tự fallback sang SVG chuẩn hoá nếu thiếu `track`) |
 | Dòng xử lý | `webhook_events` + `audit_logs` | |
 
 Mockup: tuyến, splits và nhịp tim được **sinh giả lập** từ id hoạt động (ổn định giữa các lần xem), không phải dữ liệu thật.

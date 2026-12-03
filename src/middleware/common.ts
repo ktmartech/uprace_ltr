@@ -81,6 +81,8 @@ export const appSecureHeaders: MiddlewareHandler<AppEnvConfig> = secureHeaders({
 			"https://*.fbcdn.net",
 			"https://*.fbsbx.com",
 			"https://graph.facebook.com",
+			"https://*.tile.openstreetmap.org",
+			"https://*.basemaps.cartocdn.com",
 		],
 		fontSrc: ["'self'"],
 		connectSrc: ["'self'", "wss:", "ws:"],

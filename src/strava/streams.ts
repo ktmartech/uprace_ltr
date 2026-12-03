@@ -51,7 +51,21 @@ export const stravaStreamsResponseSchema = z.object({
 	cadence: z
 		.object({ data: z.array(z.number().finite().nullable()) })
 		.optional(),
+	watts: z.object({ data: z.array(z.number().finite().nullable()) }).optional(),
+	watts: z
+		.object({ data: z.array(z.number().finite().nullable()) })
+		.optional(),
 	altitude: z.object({ data: z.array(z.number().finite()) }).optional(),
+	grade_smooth: z
+		.object({ data: z.array(z.number().finite().nullable()) })
+		.optional(),
+	temp: z.object({ data: z.array(z.number().finite().nullable()) }).optional(),
+	grade_smooth: z
+		.object({ data: z.array(z.number().finite().nullable()) })
+		.optional(),
+	temp: z
+		.object({ data: z.array(z.number().finite().nullable()) })
+		.optional(),
 	latlng: z
 		.object({
 			data: z.array(z.tuple([z.number().finite(), z.number().finite()])),

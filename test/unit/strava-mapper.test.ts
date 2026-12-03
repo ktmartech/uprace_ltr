@@ -50,12 +50,12 @@ describe("src/strava/mapper.ts — mapActivity, mapSummaryActivity & diffActivit
 			average_speed: 3.116,
 			max_speed: 4.45,
 			splits_json: JSON.stringify([
-				{ d: 1001.2, t: 322 },
-				{ d: 999.4, t: 320 },
-				{ d: 1000.5, t: 321 },
-				{ d: 999.8, t: 319 },
-				{ d: 1000.1, t: 324 },
-				{ d: 239.6, t: 76 },
+				{ d: 1001.2, t: 322, et: 326, elev: 2.1, hr: 149.2, zone: 2 },
+				{ d: 999.4, t: 320, et: 320, elev: 3, hr: 156.8, zone: 2 },
+				{ d: 1000.5, t: 321, et: 332, elev: -1.4, hr: 160.1, zone: 2 },
+				{ d: 999.8, t: 319, et: 319, elev: 1.8, hr: 162.4, zone: 2 },
+				{ d: 1000.1, t: 324, et: 340, elev: 0.9, hr: 163, zone: 2 },
+				{ d: 239.6, t: 76, et: 78, elev: 0.2, hr: 165.2, zone: 2 },
 			]),
 			visibility: "everyone",
 			gear_id: "g1582910",
@@ -63,9 +63,17 @@ describe("src/strava/mapper.ts — mapActivity, mapSummaryActivity & diffActivit
 			upload_id: 1450998811,
 			flagged: 0,
 			elev_gain_m: 18.4,
+			elev_high_m: 12.6,
+			elev_low_m: 4.2,
 			avg_cadence: 87.2,
 			avg_watts: null,
+			max_watts: null,
+			weighted_avg_watts: null,
 			device_watts: null,
+			kilojoules: null,
+			calories: 382,
+			laps_json: null,
+			best_efforts_json: null,
 			has_heartrate: 1,
 			avg_hr: 158.4,
 			max_hr: 176.0,
@@ -273,5 +281,113 @@ describe("src/strava/mapper.ts — mapActivity, mapSummaryActivity & diffActivit
 				{ firstSeenAt: FIRST_SEEN, now: NOW },
 			),
 		).rejects.toThrow(/start_date/);
+	});
+
+	it("7) maps rich Gói B telemetry: laps[], best_efforts[], GAP splits, weighted_average_watts, max_watts, kilojoules, and normalizes Run lap cadence ×2 to spm", async () => {
+		const row = await mapActivity(
+			{
+				...WATCH_RUN_DETAIL,
+				average_watts: 242.4,
+				max_watts: 388,
+				weighted_average_watts: 256,
+				device_watts: true,
+				kilojoules: 408.2,
+				splits_metric: [
+					{
+						distance: 1000,
+						moving_time: 280,
+						elapsed_time: 282,
+						elevation_difference: 12.4,
+						average_heartrate: 168.3,
+						average_grade_adjusted_speed: 3.846,
+						pace_zone: 4,
+					},
+				],
+				laps: [
+					{
+						lap_index: 1,
+						name: "Interval 1km #1",
+						distance: 1000,
+						moving_time: 245,
+						elapsed_time: 245,
+						average_speed: 4.08,
+						max_speed: 4.65,
+						total_elevation_gain: 6.2,
+						average_heartrate: 174.2,
+						max_heartrate: 183,
+						average_cadence: 91.5, // Run half-cadence -> 183 spm
+						average_watts: 295.4,
+					},
+				],
+				best_efforts: [
+					{
+						name: "1k",
+						distance: 1000,
+						moving_time: 245,
+						elapsed_time: 245,
+						pr_rank: 1,
+					},
+					{
+						name: "5k",
+						distance: 5000,
+						moving_time: 1490,
+						elapsed_time: 1502,
+						pr_rank: 2,
+					},
+				],
+			},
+			{ userId: 9, firstSeenAt: FIRST_SEEN, now: NOW },
+		);
+
+		expect(row.avg_watts).toBe(242.4);
+		expect(row.max_watts).toBe(388);
+		expect(row.weighted_avg_watts).toBe(256);
+		expect(row.device_watts).toBe(1);
+		expect(row.kilojoules).toBe(408.2);
+		expect(JSON.parse(row.splits_json ?? "[]")).toEqual([
+			{
+				d: 1000,
+				t: 280,
+				et: 282,
+				elev: 12.4,
+				hr: 168.3,
+				gap_s_per_km: 260,
+				zone: 4,
+			},
+		]);
+		expect(JSON.parse(row.laps_json ?? "[]")).toEqual([
+			{
+				lap: 1,
+				name: "Interval 1km #1",
+				d: 1000,
+				t: 245,
+				et: 245,
+				avg_pace_s_per_km: 245,
+				max_pace_s_per_km: 215,
+				elev_gain_m: 6.2,
+				avg_hr: 174.2,
+				max_hr: 183,
+				avg_cadence: 183,
+				avg_watts: 295.4,
+			},
+		]);
+		expect(JSON.parse(row.best_efforts_json ?? "[]")).toEqual([
+			{
+				name: "1k",
+				d: 1000,
+				t: 245,
+				et: 245,
+				avg_pace_s_per_km: 245,
+				pr_rank: 1,
+			},
+			{
+				name: "5k",
+				d: 5000,
+				t: 1490,
+				et: 1502,
+				avg_pace_s_per_km: 298,
+				pr_rank: 2,
+			},
+		]);
 	});
 });

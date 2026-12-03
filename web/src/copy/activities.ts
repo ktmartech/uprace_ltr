@@ -1,6 +1,6 @@
 /**
  * Chuỗi giao diện tiếng Việt cho Nhật ký hoạt động CLB (`/activities`)
- * và Chi tiết hoạt động 3 tier (`/activities/:id`) (`T4.15`, `docs/13`, rule 11 §i18n).
+ * và Chi tiết hoạt động 3 tier (`/activities/:id`) (`T4.15` + Gói B Strava Telemetry, `docs/13`, rule 11 §i18n).
  */
 
 const HASH_PREFIX = "#";
@@ -29,9 +29,12 @@ export function formatDurationHms(totalSeconds: number | null): string {
 	return `${minutes}:${ss}`;
 }
 
-export function formatPaceMmSs(paceSecPerKm: number | null): string {
+export function formatPaceMmSs(
+	paceSecPerKm: number | null | undefined,
+): string {
 	if (
 		paceSecPerKm === null ||
+		paceSecPerKm === undefined ||
 		!Number.isFinite(paceSecPerKm) ||
 		paceSecPerKm <= 0
 	) {
@@ -41,6 +44,21 @@ export function formatPaceMmSs(paceSecPerKm: number | null): string {
 	const minutes = Math.floor(rounded / 60);
 	const seconds = rounded % 60;
 	return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+export function formatSignedElevM(
+	elevDiffM: number | null | undefined,
+): string {
+	if (
+		elevDiffM === null ||
+		elevDiffM === undefined ||
+		!Number.isFinite(elevDiffM)
+	) {
+		return "—";
+	}
+	const rounded = Math.round(elevDiffM);
+	if (rounded > 0) return `+${rounded} m`;
+	return `${rounded} m`;
 }
 
 export function formatSportLabelVi(sport: string): string {
@@ -135,43 +153,115 @@ export const activitiesCopy = {
 			distance: "Quãng đường",
 			distanceUnit: " km",
 			movingTime: "Thời gian di chuyển",
+			elapsedSub: (hms: string) => `Tổng: ${hms}`,
 			avgPace: "Pace TB",
 			avgPaceUnit: " /km",
+			maxPaceSub: (pace: string) => `Đỉnh: ${pace}/km`,
 			elevGain: "Độ cao đạt",
 			elevUnit: " m",
+			elevRangeSub: (low: number, high: number) =>
+				`Đáy ${low}m · Đỉnh ${high}m`,
 			avgHr: "Nhịp tim TB",
 			hrUnit: " bpm",
+			maxHrSub: (maxHr: number) => `Tối đa: ${maxHr} bpm`,
 			cadence: "Cadence",
 			cadenceUnit: " spm",
+			strideSub: (strideM: string) => `Sải chân: ${strideM} m`,
+			avgWatts: "Công suất TB",
+			wattsUnit: " W",
+			weightedWattsSub: (np: number) => `Chuẩn hoá: ${np} W`,
+			maxWattsSub: (maxW: number) => `Đỉnh: ${maxW} W`,
+			sensorPowerBadge: "Cảm biến",
+			estimatedPowerBadge: "Ước tính",
+			calories: "Năng lượng",
+			caloriesUnit: " kcal",
+			kilojoulesSub: (kj: number) => `Công cơ học: ${kj} kJ`,
 			hiddenTitle: "Chỉ chủ hoạt động và Ban Tổ Chức xem được",
 		},
 		lockedMap: {
 			title: "Bản đồ & dữ liệu chi tiết đang ẩn",
 			description:
-				"Theo quy định quyền riêng tư của Strava, tuyến đường GPS, nhịp tim, cadence, độ cao và giờ xuất phát là dữ liệu riêng tư của vận động viên — chỉ chính chủ sở hữu hoạt động và Ban Tổ Chức được phép xem.",
+				"Theo quy định quyền riêng tư của Strava, tuyến đường GPS, nhịp tim, cadence, công suất, độ cao và giờ xuất phát là dữ liệu riêng tư của vận động viên — chỉ chính chủ sở hữu hoạt động và Ban Tổ Chức được phép xem.",
 		},
 		routeCard: {
 			title: "Tuyến đường hoạt động",
-			svgAriaLabel: "Tuyến đường GPS chuẩn hoá của hoạt động",
+			svgAriaLabel: "Bản đồ tuyến đường GPS của hoạt động",
 			startLabel: "Điểm xuất phát",
 			endLabel: "Điểm kết thúc",
-			loading: "Đang tải tuyến đường từ Strava…",
+			cursorLabel: "Vị trí đang trỏ",
+			kmMarkersToggle: "Cọc km",
+			resetViewLabel: "Toàn tuyến",
+			styleLabel: "Nền bản đồ",
+			styles: {
+				street: "Đường phố",
+				light: "Sáng rõ",
+				dark: "Nền tối",
+			},
+			colorByLabel: "Tô màu tuyến",
+			colorModes: {
+				solid: "Mặc định",
+				pace: "Theo Pace",
+				hr: "Theo Nhịp tim",
+				elev: "Theo Độ cao",
+			},
+			legendSlowFast: "Chậm → Nhanh",
+			legendLowHigh: "Thấp → Cao",
+			loading: "Đang tải bản đồ tuyến đường từ Strava…",
 			emptyPoints:
 				"Hoạt động này không có dữ liệu tuyến đường GPS (ví dụ: chạy trên máy hoặc trong nhà).",
 			quotaHigh:
-				"Tạm hoãn tải tuyến đường chi tiết để bảo toàn hạn mức kết nối Strava. Vui lòng thử lại sau ít phút.",
+				"Tạm hoãn tải luồng chi tiết để bảo toàn hạn mức kết nối Strava. Vui lòng thử lại sau ít phút.",
 			unavailable: "Không tải được dữ liệu tuyến đường từ Strava lúc này.",
 			stravaNote:
-				"Tuyến đường lấy trực tiếp từ Strava lúc xem, không lưu toạ độ thô trên máy chủ.",
+				"Tuyến đường & luồng cảm biến lấy trực tiếp từ Strava lúc xem (chỉ chủ sở hữu & BTC), không lưu toạ độ thô trên máy chủ.",
 		},
 		charts: {
-			title: "Biểu đồ theo từng km",
-			paceTitle: "Pace theo km (/km)",
-			paceAriaLabel: "Biểu đồ pace theo từng km",
-			hrTitle: "Nhịp tim theo km (bpm)",
-			hrAriaLabel: "Biểu đồ nhịp tim theo từng km",
-			elevTitle: "Độ cao theo km (m)",
-			elevAriaLabel: "Biểu đồ độ cao theo từng km",
+			title: "Phân tích chuyên sâu (Strava Telemetry)",
+			legacyTitle: "Biểu đồ theo từng km",
+			xAxisDistance: "Theo km",
+			xAxisTime: "Theo thời gian",
+			scrubberHint:
+				"Rê chuột hoặc chạm kéo trên biểu đồ để xem thông số tức thời & vị trí tương ứng trên bản đồ đường phố.",
+			scrubberAriaLabel: "Thanh trượt vị trí phân tích tuyến đường",
+			clearPin: "Bỏ ghim",
+			pausedBadge: "Đang dừng",
+			statsSummary: (minText: string, avgText: string, maxText: string) =>
+				`Thấp: ${minText} · TB: ${avgText} · Cao: ${maxText}`,
+			paceTitle: "Pace & GAP (/km)",
+			paceLegend: "Pace thực",
+			gapLegend: "GAP (quy đổi đường bằng)",
+			paceAriaLabel: "Biểu đồ pace và GAP theo hành trình",
+			hrTitle: "Nhịp tim (bpm)",
+			hrAriaLabel: "Biểu đồ nhịp tim liên tục",
+			elevTitle: "Độ cao (m) & Độ dốc (%)",
+			elevAriaLabel: "Biểu đồ độ cao và độ dốc",
+			cadenceTitle: "Guồng chân (spm) & Sải chân",
+			cadenceAriaLabel: "Biểu đồ cadence liên tục",
+			wattsTitle: "Công suất (W)",
+			wattsAriaLabel: "Biểu đồ công suất liên tục",
+			tempTitle: "Nhiệt độ thiết bị (°C)",
+			tempAriaLabel: "Biểu đồ nhiệt độ cảm biến",
+			readout: {
+				distance: "Mốc quãng đường",
+				time: "Thời gian",
+				pace: "Pace tức thời",
+				gap: "GAP",
+				hr: "Nhịp tim",
+				elev: "Độ cao · Dốc",
+				cadence: "Cadence · Sải",
+				watts: "Công suất",
+				temp: "Nhiệt độ",
+			},
+		},
+		zones: {
+			title: "Phân bố vùng cường độ (Zones)",
+			hrTab: "Vùng nhịp tim (HR Zones)",
+			paceTab: "Vùng tốc độ (Pace Zones)",
+		},
+		segments: {
+			splitsTab: "Chặng km (Splits)",
+			lapsTab: (count: number) => `Vòng bấm đồng hồ (${count})`,
+			bestEffortsTab: (count: number) => `Thành tích tốt nhất (${count})`,
 		},
 		splits: {
 			title: "Chi tiết từng km (Splits)",
@@ -179,9 +269,36 @@ export const activitiesCopy = {
 			colDistance: "Cự ly",
 			colTime: "Thời gian",
 			colPace: "Pace",
+			colGap: "GAP",
 			colVisual: "Nhịp độ",
+			colElev: "±Độ cao",
 			colHr: "Nhịp tim",
-			colElev: "Độ cao",
+			colCadence: "Cadence",
+			colWatts: "Công suất",
+		},
+		laps: {
+			title: "Vòng bấm đồng hồ (Laps)",
+			colLap: "Vòng",
+			colDistance: "Cự ly",
+			colMovingTime: "Di chuyển",
+			colElapsedTime: "Tổng TG",
+			colPace: "Pace TB",
+			colMaxPace: "Pace đỉnh",
+			colElev: "+Độ cao",
+			colHr: "HR TB / Max",
+			colCadence: "Cadence",
+			colWatts: "Công suất",
+			defaultLapName: (idx: number) => `Lap ${idx}`,
+		},
+		bestEfforts: {
+			title: "Thành tích tốt nhất trong buổi (Best Efforts)",
+			colEffort: "Cự ly chuẩn",
+			colTime: "Thành tích",
+			colPace: "Pace TB",
+			colPr: "Kỷ lục Strava",
+			prGold: "PR #1",
+			prSilver: "PR #2",
+			prBronze: "PR #3",
 		},
 		scoring: {
 			title: "Kết quả chấm điểm",

@@ -189,6 +189,88 @@
 	font-variant-numeric: tabular-nums;
 }
 
+/* Tuỳ biến bản đồ đường phố Leaflet theo hệ thống token sáng/tối (không rò z-index lên sticky header). */
+.activity-leaflet-root {
+	isolation: isolate;
+}
+.activity-leaflet-root .leaflet-container {
+	background: var(--color-subtle);
+	font-family: var(--font-sans);
+	color: var(--color-ink);
+}
+.activity-leaflet-root .leaflet-control-attribution {
+	background: color-mix(in srgb, var(--color-surface) 86%, transparent);
+	color: var(--color-ink-muted);
+	font-size: 10px;
+	padding: 2px 6px;
+	border-top-left-radius: 6px;
+}
+.activity-leaflet-root .leaflet-control-attribution a {
+	color: var(--color-ink-2);
+}
+.activity-leaflet-root .leaflet-control-zoom {
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-sm);
+	overflow: hidden;
+	box-shadow: var(--shadow-xs);
+}
+.activity-leaflet-root .leaflet-control-zoom a {
+	background: var(--color-surface);
+	color: var(--color-ink);
+	border-bottom-color: var(--color-border-subtle);
+}
+.activity-leaflet-root .leaflet-control-zoom a:hover {
+	background: var(--color-subtle);
+	color: var(--color-brand-text);
+}
+
+.route-pin-start,
+.route-pin-end,
+.route-pin-cursor,
+.route-km-pill {
+	display: grid;
+	place-items: center;
+	font-variant-numeric: tabular-nums;
+}
+.route-pin-start > span {
+	width: 14px;
+	height: 14px;
+	border-radius: 9999px;
+	background: var(--color-ok);
+	border: 2.5px solid var(--color-surface);
+	box-shadow: var(--shadow-sm);
+}
+.route-pin-end > span {
+	width: 14px;
+	height: 14px;
+	border-radius: 9999px;
+	background: var(--color-brand-600);
+	border: 2.5px solid var(--color-surface);
+	box-shadow: var(--shadow-sm);
+}
+.route-pin-cursor > span {
+	width: 16px;
+	height: 16px;
+	border-radius: 9999px;
+	background: var(--color-strava);
+	border: 3px solid var(--color-surface);
+	box-shadow: var(--shadow-md);
+}
+.route-km-pill > span {
+	min-width: 20px;
+	height: 18px;
+	padding: 0 5px;
+	border-radius: 9999px;
+	background: var(--color-surface);
+	color: var(--color-ink);
+	border: 1.5px solid var(--color-ink-muted);
+	font-size: 10px;
+	font-weight: 800;
+	line-height: 15px;
+	text-align: center;
+	box-shadow: var(--shadow-xs);
+}
+
 @media (prefers-reduced-motion: reduce) {
 	html {
 		/* biome-ignore lint/complexity/noImportantStyles: reduced-motion tắt cuộn mượt */

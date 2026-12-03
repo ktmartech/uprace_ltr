@@ -505,8 +505,13 @@ describe("Sprint 4 Member UI — P1 & P2 (T4.15 + T4.4)", () => {
 				streamCalls += 1;
 				return HttpResponse.json({
 					activity_id: 2001,
+					track: [],
 					points: [],
+					km_markers: [],
 					km_series: [],
+					samples: [],
+					hr_zones: [],
+					pace_zones: [],
 					cached: false,
 				} satisfies ActivityStreamsResponse);
 			}),
@@ -571,7 +576,7 @@ describe("Sprint 4 Member UI — P1 & P2 (T4.15 + T4.4)", () => {
 		).toBeNull();
 		memberFlow.unmount();
 
-		// 4. tier === "owner" on ActivityDetailPage -> calls /streams, renders SVG polyline & "Xem trên Strava"
+		// 4. tier === "owner" on ActivityDetailPage -> calls /streams, renders Leaflet street map + Strava telemetry charts + Zones + Laps + Best Efforts & "Xem trên Strava"
 		const ownerDetailPayload: ActivityOwnerDetail = {
 			tier: "owner",
 			id: 3005,
@@ -593,13 +598,50 @@ describe("Sprint 4 Member UI — P1 & P2 (T4.15 + T4.4)", () => {
 			moving_time_s: 4500,
 			elapsed_time_s: 4620,
 			avg_pace_s_per_km: 300,
+			max_pace_s_per_km: 225,
+			elapsed_pace_s_per_km: 308,
 			elev_gain_m: 145,
+			elev_high_m: 1512,
+			elev_low_m: 1478,
 			avg_hr: 156,
 			max_hr: 178,
 			avg_cadence: 176,
+			avg_stride_m: 1.14,
+			avg_watts: 248,
+			max_watts: 365,
+			weighted_avg_watts: 256,
+			device_watts: true,
+			kilojoules: 1116,
+			calories: 980,
 			splits: [
-				{ d: 1000, t: 305 },
-				{ d: 1000, t: 295 },
+				{ d: 1000, t: 305, elev: 4.2, hr: 152, gap_s_per_km: 294 },
+				{ d: 1000, t: 295, elev: -2.1, hr: 160, gap_s_per_km: 301 },
+			],
+			laps: [
+				{
+					lap: 1,
+					name: "Tempo 5km",
+					d: 5000,
+					t: 1450,
+					et: 1455,
+					avg_pace_s_per_km: 290,
+					max_pace_s_per_km: 230,
+					elev_gain_m: 42,
+					avg_hr: 164,
+					max_hr: 176,
+					avg_cadence: 180,
+					avg_watts: 268,
+				},
+			],
+			best_efforts: [
+				{
+					name: "5k",
+					d: 5000,
+					t: 1442,
+					et: 1442,
+					avg_pace_s_per_km: 288,
+					pr_rank: 1,
+				},
 			],
 			strava_url: "https://www.strava.com/activities/3005",
 			result: {
@@ -625,15 +667,117 @@ describe("Sprint 4 Member UI — P1 & P2 (T4.15 + T4.4)", () => {
 
 		const ownerStreamsPayload: ActivityStreamsResponse = {
 			activity_id: 3005,
+			track: [
+				[11.9404, 108.4419],
+				[11.9442, 108.4485],
+				[11.9478, 108.4521],
+			],
 			points: [
 				{ x: 10, y: 80 },
 				{ x: 45, y: 25 },
 				{ x: 90, y: 60 },
 			],
-			km_series: [
-				{ km: 1, pace_s_per_km: 305, hr: 152, elev_m: 12 },
-				{ km: 2, pace_s_per_km: 295, hr: 160, elev_m: 24 },
+			km_markers: [
+				{ km: 1, lat: 11.9442, lng: 108.4485, svg_x: 45, svg_y: 25 },
 			],
+			km_series: [
+				{
+					km: 1,
+					pace_s_per_km: 305,
+					gap_s_per_km: 294,
+					hr: 152,
+					elev_m: 1485,
+					elev_diff_m: 4.2,
+					cadence: 175,
+					watts: 245,
+				},
+				{
+					km: 2,
+					pace_s_per_km: 295,
+					gap_s_per_km: 301,
+					hr: 160,
+					elev_m: 1492,
+					elev_diff_m: -2.1,
+					cadence: 178,
+					watts: 255,
+				},
+			],
+			samples: [
+				{
+					d: 0,
+					t: 0,
+					pace_s_per_km: 305,
+					gap_s_per_km: 298,
+					hr: 148,
+					elev_m: 1480,
+					grade_pct: 1.5,
+					cadence: 174,
+					stride_m: 1.12,
+					watts: 240,
+					temp_c: 19.5,
+					moving: true,
+					lat: 11.9404,
+					lng: 108.4419,
+					svg_x: 10,
+					svg_y: 80,
+				},
+				{
+					d: 1000,
+					t: 300,
+					pace_s_per_km: 292,
+					gap_s_per_km: 280,
+					hr: 164,
+					elev_m: 1495,
+					grade_pct: 2.8,
+					cadence: 180,
+					stride_m: 1.15,
+					watts: 262,
+					temp_c: 20.0,
+					moving: true,
+					lat: 11.9478,
+					lng: 108.4521,
+					svg_x: 90,
+					svg_y: 60,
+				},
+			],
+			hr_zones: [
+				{
+					zone: 1,
+					label: "Z1 · Khởi động",
+					range_text: "< 107 bpm",
+					seconds: 300,
+					pct: 6.7,
+				},
+				{
+					zone: 2,
+					label: "Z2 · Bền cơ bản",
+					range_text: "107–124 bpm",
+					seconds: 900,
+					pct: 20.0,
+				},
+				{
+					zone: 3,
+					label: "Z3 · Nhịp độ (Tempo)",
+					range_text: "125–141 bpm",
+					seconds: 2100,
+					pct: 46.7,
+				},
+				{
+					zone: 4,
+					label: "Z4 · Ngưỡng (Threshold)",
+					range_text: "142–159 bpm",
+					seconds: 1000,
+					pct: 22.2,
+				},
+				{
+					zone: 5,
+					label: "Z5 · Tối đa (VO2Max)",
+					range_text: "≥ 160 bpm",
+					seconds: 200,
+					pct: 4.4,
+				},
+			],
+			pace_zones: [],
 			cached: false,
 		};
 
@@ -654,9 +798,46 @@ describe("Sprint 4 Member UI — P1 & P2 (T4.15 + T4.4)", () => {
 			}),
 		).toBeInTheDocument();
 
-		const polyline = await screen.findByTestId("activity-route-polyline");
-		expect(polyline).toHaveAttribute("points", "10,80 45,25 90,60");
+		expect(
+			await screen.findByTestId("activity-street-map"),
+		).toBeInTheDocument();
+		expect(
+			await screen.findByTestId("activity-route-polyline"),
+		).toBeInTheDocument();
 		expect(streamCalls).toBe(1);
+
+		// Hiển thị dải Công suất cảm biến + Năng lượng + đồ thị Strava Telemetry + HR Zones
+		expect(
+			screen.getByText(activitiesCopy.detail.kpi.sensorPowerBadge),
+		).toBeInTheDocument();
+		expect(screen.getByText(/980/)).toBeInTheDocument();
+		expect(
+			screen.getByRole("heading", {
+				name: activitiesCopy.detail.charts.title,
+			}),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("heading", {
+				name: activitiesCopy.detail.zones.title,
+			}),
+		).toBeInTheDocument();
+
+		// Chuyển tab sang Vòng bấm đồng hồ (Laps) và Thành tích tốt nhất (Best Efforts)
+		await user.click(
+			screen.getByRole("tab", {
+				name: activitiesCopy.detail.segments.lapsTab(1),
+			}),
+		);
+		expect(await screen.findByText("Tempo 5km")).toBeInTheDocument();
+
+		await user.click(
+			screen.getByRole("tab", {
+				name: activitiesCopy.detail.segments.bestEffortsTab(1),
+			}),
+		);
+		expect(
+			await screen.findByText(activitiesCopy.detail.bestEfforts.prGold),
+		).toBeInTheDocument();
 
 		const stravaLink = screen.getByRole("link", {
 			name: new RegExp(activitiesCopy.detail.viewOnStrava, "i"),

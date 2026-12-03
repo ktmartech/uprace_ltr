@@ -124,7 +124,11 @@ Mapping sang bảng `activities`:
 | `manual`, `trainer` | `manual`, `trainer` | |
 | `map.summary_polyline` khác rỗng | `has_gps` | Không lưu polyline. |
 | `device_name` | `device_name` | "Garmin Forerunner 255", "Strava App"… dùng ưu tiên dedupe. |
-| `splits_metric[]` | `splits_json` | Rút gọn `[{d: distance, t: moving_time}]`. |
+| `splits_metric[]` | `splits_json` | Rút gọn `[{d, t, et?, elev?, hr?, gap_s_per_km?, zone?}]` (member `visibility='full'` chỉ chiếu `{d, t}`). |
+| `laps[]` | `laps_json` | Vòng bấm đồng hồ rút gọn (chỉ `owner` & `admin`). |
+| `best_efforts[]` | `best_efforts_json` | Thành tích nhanh nhất 400m..Marathon kèm `pr_rank` (chỉ `owner` & `admin`). |
+| `elev_high`, `elev_low` | `elev_high_m`, `elev_low_m` | Đỉnh/đáy độ cao trong buổi (m). |
+| `average_watts`, `max_watts`, `weighted_average_watts`, `device_watts`, `kilojoules`, `calories` | `avg_watts`, `max_watts`, `weighted_avg_watts`, `device_watts`, `kilojoules`, `calories` | Công suất (cảm biến vs ước tính) & năng lượng tiêu hao. |
 | `max_speed`, `average_speed` | như tên | m/s |
 | `visibility` / `private` | `visibility` | |
 

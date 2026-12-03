@@ -1,9 +1,6 @@
 import type {
 	ActivityAdminDetail,
 	ActivityDetailResponse,
-	ActivitySplitItem,
-	StreamKmPoint,
-	StreamSvgPoint,
 } from "@shared/activities";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -11,12 +8,20 @@ import {
 	ChevronLeft,
 	CircleAlert,
 	ExternalLink,
+	Flame,
 	Lock,
 	ShieldAlert,
 	X,
+	Zap,
 } from "lucide-react";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
+import {
+	ActivitySegmentsCard,
+	IntensityZonesCard,
+	TelemetryAnalysisCard,
+} from "@/components/activities/ActivityTelemetrySection";
+import { RouteStreetMapCard } from "@/components/activities/RouteStreetMap";
 import { AuthGate } from "@/components/events/AuthGate";
 import { UserAvatar } from "@/components/Layout";
 import { formatDateTimeInTz, formatKm } from "@/components/me/me-format";
@@ -97,12 +102,14 @@ function KpiStatCell({
 	label,
 	value,
 	unit,
+	subtext,
 	muted = false,
 	title,
 }: {
 	label: string;
 	value: string;
 	unit?: string;
+	subtext?: string | null;
 	muted?: boolean;
 	title?: string;
 }) {
@@ -127,388 +134,12 @@ function KpiStatCell({
 			<div className="mt-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">
 				{label}
 			</div>
-		</div>
-	);
-}
-
-function RouteSvgCard({
-	points,
-	isLoading,
-	error,
-}: {
-	points: readonly StreamSvgPoint[];
-	isLoading: boolean;
-	error: unknown;
-}) {
-	if (isLoading) {
-		return (
-			<section className="rounded-xl border border-border bg-surface p-5">
-				<h2 className="mb-3 text-base font-bold text-ink">
-					{activitiesCopy.detail.routeCard.title}
-				</h2>
-				<div
-					role="status"
-					aria-label={activitiesCopy.detail.routeCard.loading}
-					className="h-56 animate-pulse rounded-lg bg-muted"
-				/>
-			</section>
-		);
-	}
-
-	if (error) {
-		const isQuotaOrRateLimit =
-			error instanceof ApiError &&
-			(error.status === 429 ||
-				error.status === 503 ||
-				error.code === "RATE_LIMITED" ||
-				error.code === "STRAVA_QUOTA_HIGH");
-
-		return (
-			<section className="rounded-xl border border-border bg-surface p-5">
-				<h2 className="mb-3 text-base font-bold text-ink">
-					{activitiesCopy.detail.routeCard.title}
-				</h2>
-				<p className="rounded-lg border border-warn-border bg-warn-bg p-4 text-xs leading-relaxed text-warn-text">
-					{isQuotaOrRateLimit
-						? activitiesCopy.detail.routeCard.quotaHigh
-						: activitiesCopy.detail.routeCard.unavailable}
-				</p>
-			</section>
-		);
-	}
-
-	const startPoint = points[0];
-	const endPoint = points[points.length - 1];
-
-	if (points.length < 2 || !startPoint || !endPoint) {
-		return (
-			<section className="rounded-xl border border-border bg-surface p-5">
-				<h2 className="mb-3 text-base font-bold text-ink">
-					{activitiesCopy.detail.routeCard.title}
-				</h2>
-				<p className="rounded-lg border border-border-subtle bg-subtle p-4 text-xs text-ink-muted">
-					{activitiesCopy.detail.routeCard.emptyPoints}
-				</p>
-			</section>
-		);
-	}
-
-	const polylinePoints = points.map((p) => `${p.x},${p.y}`).join(" ");
-
-	return (
-		<section className="overflow-hidden rounded-xl border border-border bg-surface">
-			<div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-5 py-3.5">
-				<h2 className="text-base font-bold text-ink">
-					{activitiesCopy.detail.routeCard.title}
-				</h2>
-				<div className="inline-flex items-center gap-3 text-xs text-ink-muted">
-					<span className="inline-flex items-center gap-1.5">
-						<span aria-hidden className="size-2.5 rounded-full bg-ok" />
-						<span>{activitiesCopy.detail.routeCard.startLabel}</span>
-					</span>
-					<span className="inline-flex items-center gap-1.5">
-						<span aria-hidden className="size-2.5 rounded-full bg-brand-600" />
-						<span>{activitiesCopy.detail.routeCard.endLabel}</span>
-					</span>
+			{!muted && subtext && (
+				<div className="mt-0.5 text-[11px] font-medium text-ink-2 tabular-nums">
+					{subtext}
 				</div>
-			</div>
-
-			<div className="bg-subtle p-4 sm:p-6">
-				<svg
-					viewBox="0 0 100 100"
-					role="img"
-					aria-label={activitiesCopy.detail.routeCard.svgAriaLabel}
-					className="mx-auto h-64 w-full max-w-xl overflow-visible rounded-lg border border-border-subtle bg-canvas p-3"
-				>
-					<polyline
-						points={polylinePoints}
-						fill="none"
-						strokeWidth="3.6"
-						strokeLinecap="round"
-						strokeLinejoin="round"
-						className="stroke-surface"
-					/>
-					<polyline
-						data-testid="activity-route-polyline"
-						points={polylinePoints}
-						fill="none"
-						strokeWidth="2.2"
-						strokeLinecap="round"
-						strokeLinejoin="round"
-						className="stroke-strava"
-					/>
-					<circle
-						cx={startPoint.x}
-						cy={startPoint.y}
-						r="2.8"
-						strokeWidth="1"
-						className="fill-ok stroke-surface"
-					/>
-					<circle
-						cx={endPoint.x}
-						cy={endPoint.y}
-						r="2.8"
-						strokeWidth="1"
-						className="fill-brand-600 stroke-surface"
-					/>
-				</svg>
-			</div>
-
-			<div className="border-t border-border-subtle px-5 py-2.5 text-xs text-ink-muted">
-				{activitiesCopy.detail.routeCard.stravaNote}
-			</div>
-		</section>
-	);
-}
-
-function KmSparkline({
-	values,
-	ariaLabel,
-	strokeClass,
-	invert = false,
-}: {
-	values: readonly number[];
-	ariaLabel: string;
-	strokeClass: string;
-	invert?: boolean;
-}) {
-	if (values.length === 0) return null;
-	if (values.length === 1) {
-		return (
-			<svg
-				viewBox="0 0 100 28"
-				role="img"
-				aria-label={ariaLabel}
-				className="h-14 w-full rounded-md bg-subtle p-2"
-			>
-				<line
-					x1="8"
-					y1="14"
-					x2="92"
-					y2="14"
-					strokeWidth="2"
-					strokeLinecap="round"
-					className={strokeClass}
-				/>
-			</svg>
-		);
-	}
-
-	const minVal = Math.min(...values);
-	const maxVal = Math.max(...values);
-	const span = Math.max(1, maxVal - minVal);
-
-	const points = values
-		.map((val, idx) => {
-			const x = (idx / (values.length - 1)) * 92 + 4;
-			const ratio = (val - minVal) / span;
-			const normalized = invert ? ratio : 1 - ratio;
-			const y = normalized * 20 + 4;
-			return `${x.toFixed(1)},${y.toFixed(1)}`;
-		})
-		.join(" ");
-
-	return (
-		<svg
-			viewBox="0 0 100 28"
-			role="img"
-			aria-label={ariaLabel}
-			className="h-16 w-full rounded-md bg-subtle p-2"
-		>
-			<polyline
-				points={points}
-				fill="none"
-				strokeWidth="2"
-				strokeLinecap="round"
-				strokeLinejoin="round"
-				className={strokeClass}
-			/>
-		</svg>
-	);
-}
-
-function KmSeriesChartsCard({
-	kmSeries,
-}: {
-	kmSeries: readonly StreamKmPoint[];
-}) {
-	if (kmSeries.length === 0) return null;
-
-	const paceValues = kmSeries
-		.map((pt) => pt.pace_s_per_km)
-		.filter((v): v is number => v !== null && v > 0);
-	const hrValues = kmSeries
-		.map((pt) => pt.hr)
-		.filter((v): v is number => v !== null && v > 0);
-	const elevValues = kmSeries
-		.map((pt) => pt.elev_m)
-		.filter((v): v is number => v !== null);
-
-	if (
-		paceValues.length === 0 &&
-		hrValues.length === 0 &&
-		elevValues.length === 0
-	) {
-		return null;
-	}
-
-	return (
-		<section className="rounded-xl border border-border bg-surface p-5">
-			<h2 className="mb-4 text-base font-bold text-ink">
-				{activitiesCopy.detail.charts.title}
-			</h2>
-			<div className="space-y-4">
-				{paceValues.length > 0 && (
-					<div>
-						<div className="mb-1.5 text-xs font-bold text-ink-2">
-							{activitiesCopy.detail.charts.paceTitle}
-						</div>
-						<KmSparkline
-							values={paceValues}
-							ariaLabel={activitiesCopy.detail.charts.paceAriaLabel}
-							strokeClass="stroke-strava"
-							invert
-						/>
-					</div>
-				)}
-				{hrValues.length > 0 && (
-					<div>
-						<div className="mb-1.5 text-xs font-bold text-ink-2">
-							{activitiesCopy.detail.charts.hrTitle}
-						</div>
-						<KmSparkline
-							values={hrValues}
-							ariaLabel={activitiesCopy.detail.charts.hrAriaLabel}
-							strokeClass="stroke-danger"
-						/>
-					</div>
-				)}
-				{elevValues.length > 0 && (
-					<div>
-						<div className="mb-1.5 text-xs font-bold text-ink-2">
-							{activitiesCopy.detail.charts.elevTitle}
-						</div>
-						<KmSparkline
-							values={elevValues}
-							ariaLabel={activitiesCopy.detail.charts.elevAriaLabel}
-							strokeClass="stroke-brand-600"
-						/>
-					</div>
-				)}
-			</div>
-		</section>
-	);
-}
-
-function SplitsTableCard({
-	splits,
-	kmSeries,
-	showHrElev,
-}: {
-	splits: readonly ActivitySplitItem[];
-	kmSeries: readonly StreamKmPoint[];
-	showHrElev: boolean;
-}) {
-	if (splits.length === 0) return null;
-
-	const paces = splits.map((s) => (s.d > 0 ? (s.t / s.d) * 1000 : 0));
-	const positivePaces = paces.filter((p) => p > 0);
-	const fastest = positivePaces.length > 0 ? Math.min(...positivePaces) : 0;
-	const slowest = positivePaces.length > 0 ? Math.max(...positivePaces) : 1;
-	const range = Math.max(1, slowest - fastest);
-
-	return (
-		<section className="overflow-hidden rounded-xl border border-border bg-surface">
-			<div className="border-b border-border-subtle px-5 py-3.5">
-				<h2 className="text-base font-bold text-ink">
-					{activitiesCopy.detail.splits.title}
-				</h2>
-			</div>
-			<div className="overflow-x-auto">
-				<table className="w-full border-collapse text-left text-sm">
-					<thead>
-						<tr className="border-b border-border bg-subtle text-xs font-bold uppercase tracking-wide text-ink-muted">
-							<th className="px-4 py-2.5">
-								{activitiesCopy.detail.splits.colKm}
-							</th>
-							<th className="px-4 py-2.5 text-right">
-								{activitiesCopy.detail.splits.colDistance}
-							</th>
-							<th className="px-4 py-2.5 text-right">
-								{activitiesCopy.detail.splits.colTime}
-							</th>
-							<th className="px-4 py-2.5 text-right">
-								{activitiesCopy.detail.splits.colPace}
-							</th>
-							<th className="w-2/5 px-4 py-2.5">
-								{activitiesCopy.detail.splits.colVisual}
-							</th>
-							{showHrElev && (
-								<>
-									<th className="px-4 py-2.5 text-right">
-										{activitiesCopy.detail.splits.colHr}
-									</th>
-									<th className="px-4 py-2.5 text-right">
-										{activitiesCopy.detail.splits.colElev}
-									</th>
-								</>
-							)}
-						</tr>
-					</thead>
-					<tbody className="divide-y divide-border-subtle tabular-nums">
-						{splits.map((split, index) => {
-							const kmNumber = index + 1;
-							const distKm = split.d / 1000;
-							const paceSec = split.d > 0 ? (split.t / split.d) * 1000 : null;
-							const widthPct =
-								paceSec !== null
-									? Math.round(30 + ((slowest - paceSec) / range) * 70)
-									: 0;
-							const seriesItem = kmSeries.find((k) => k.km === kmNumber);
-
-							return (
-								<tr key={kmNumber} className="hover:bg-subtle">
-									<td className="px-4 py-2.5 font-bold text-ink">{kmNumber}</td>
-									<td className="px-4 py-2.5 text-right text-ink-2">
-										{formatKm(distKm)} km
-									</td>
-									<td className="px-4 py-2.5 text-right text-ink-2">
-										{formatDurationHms(split.t)}
-									</td>
-									<td className="px-4 py-2.5 text-right font-semibold text-ink">
-										{formatPaceMmSs(paceSec)}
-									</td>
-									<td className="px-4 py-2.5">
-										<div className="h-2 w-full overflow-hidden rounded-pill bg-muted">
-											<div
-												aria-hidden
-												className="h-full rounded-pill bg-strava"
-												style={{ width: `${widthPct}%` }}
-											/>
-										</div>
-									</td>
-									{showHrElev && (
-										<>
-											<td className="px-4 py-2.5 text-right text-ink-2">
-												{seriesItem?.hr !== null && seriesItem?.hr !== undefined
-													? `${Math.round(seriesItem.hr)}`
-													: activitiesCopy.common.dash}
-											</td>
-											<td className="px-4 py-2.5 text-right text-ink-2">
-												{seriesItem?.elev_m !== null &&
-												seriesItem?.elev_m !== undefined
-													? `${Math.round(seriesItem.elev_m)} m`
-													: activitiesCopy.common.dash}
-											</td>
-										</>
-									)}
-								</tr>
-							);
-						})}
-					</tbody>
-				</table>
-			</div>
-		</section>
+			)}
+		</div>
 	);
 }
 
@@ -813,6 +444,15 @@ export function ActivityDetailPage() {
 
 	const parsedId = Number(rawId);
 	const isValidId = Number.isInteger(parsedId) && parsedId > 0;
+	const [sampleSelection, setSampleSelection] = useState<{
+		activityId: number;
+		index: number | null;
+	}>({ activityId: 0, index: null });
+	const activeSampleIndex =
+		sampleSelection.activityId === parsedId ? sampleSelection.index : null;
+	const setActiveSampleIndex = (index: number | null) => {
+		setSampleSelection({ activityId: parsedId, index });
+	};
 
 	const me = useMe();
 	const canFetch = isValidId && !me.isPending && !me.isError && me.data != null;
@@ -948,7 +588,14 @@ export function ActivityDetailPage() {
 
 	const statusMeta = mapDetailStatusPill(detail);
 	const splits = detail.splits ?? [];
+	const laps = isPrivileged ? detail.laps : [];
+	const bestEfforts = isPrivileged ? detail.best_efforts : [];
 	const kmSeries = isPrivileged ? (streamsQuery.data?.km_series ?? []) : [];
+	const samples = isPrivileged ? (streamsQuery.data?.samples ?? []) : [];
+	const track = isPrivileged ? (streamsQuery.data?.track ?? []) : [];
+	const kmMarkers = isPrivileged ? (streamsQuery.data?.km_markers ?? []) : [];
+	const hrZones = isPrivileged ? (streamsQuery.data?.hr_zones ?? []) : [];
+	const paceZones = isPrivileged ? (streamsQuery.data?.pace_zones ?? []) : [];
 
 	const elevValue = isPrivileged
 		? detail.elev_gain_m !== null
@@ -967,6 +614,39 @@ export function ActivityDetailPage() {
 			? String(Math.round(detail.avg_cadence))
 			: activitiesCopy.common.dash
 		: activitiesCopy.common.dash;
+
+	const movingSubtext =
+		isPrivileged && detail.elapsed_time_s > detail.moving_time_s
+			? activitiesCopy.detail.kpi.elapsedSub(
+					formatDurationHms(detail.elapsed_time_s),
+				)
+			: null;
+	const paceSubtext =
+		isPrivileged && detail.max_pace_s_per_km !== null
+			? activitiesCopy.detail.kpi.maxPaceSub(
+					formatPaceMmSs(detail.max_pace_s_per_km),
+				)
+			: null;
+	const elevSubtext =
+		isPrivileged && detail.elev_low_m !== null && detail.elev_high_m !== null
+			? activitiesCopy.detail.kpi.elevRangeSub(
+					Math.round(detail.elev_low_m),
+					Math.round(detail.elev_high_m),
+				)
+			: null;
+	const hrSubtext =
+		isPrivileged && detail.max_hr !== null
+			? activitiesCopy.detail.kpi.maxHrSub(Math.round(detail.max_hr))
+			: null;
+	const cadenceSubtext =
+		isPrivileged && detail.avg_stride_m !== null
+			? activitiesCopy.detail.kpi.strideSub(detail.avg_stride_m.toFixed(2))
+			: null;
+	const showPowerOrEnergyStrip =
+		isPrivileged &&
+		(detail.avg_watts !== null ||
+			detail.weighted_avg_watts !== null ||
+			detail.calories !== null);
 
 	return (
 		<div className="space-y-5">
@@ -1085,6 +765,7 @@ export function ActivityDetailPage() {
 				<KpiStatCell
 					label={activitiesCopy.detail.kpi.movingTime}
 					value={formatDurationHms(detail.moving_time_s)}
+					subtext={movingSubtext}
 				/>
 				<KpiStatCell
 					label={activitiesCopy.detail.kpi.avgPace}
@@ -1094,6 +775,7 @@ export function ActivityDetailPage() {
 							? activitiesCopy.detail.kpi.avgPaceUnit
 							: undefined
 					}
+					subtext={paceSubtext}
 				/>
 				<KpiStatCell
 					label={activitiesCopy.detail.kpi.elevGain}
@@ -1103,6 +785,7 @@ export function ActivityDetailPage() {
 							? activitiesCopy.detail.kpi.elevUnit
 							: undefined
 					}
+					subtext={elevSubtext}
 					muted={!isPrivileged}
 					title={
 						!isPrivileged ? activitiesCopy.detail.kpi.hiddenTitle : undefined
@@ -1116,6 +799,7 @@ export function ActivityDetailPage() {
 							? activitiesCopy.detail.kpi.hrUnit
 							: undefined
 					}
+					subtext={hrSubtext}
 					muted={!isPrivileged}
 					title={
 						!isPrivileged ? activitiesCopy.detail.kpi.hiddenTitle : undefined
@@ -1129,6 +813,7 @@ export function ActivityDetailPage() {
 							? activitiesCopy.detail.kpi.cadenceUnit
 							: undefined
 					}
+					subtext={cadenceSubtext}
 					muted={!isPrivileged}
 					title={
 						!isPrivileged ? activitiesCopy.detail.kpi.hiddenTitle : undefined
@@ -1136,12 +821,80 @@ export function ActivityDetailPage() {
 				/>
 			</div>
 
+			{/* Dải Công suất & Năng lượng bổ sung (chỉ hiện khi thiết bị/Strava có dữ liệu) */}
+			{showPowerOrEnergyStrip && isPrivileged && (
+				<div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-border bg-surface px-5 py-3 text-xs tabular-nums">
+					{(detail.avg_watts !== null ||
+						detail.weighted_avg_watts !== null) && (
+						<div className="inline-flex flex-wrap items-center gap-2">
+							<Zap aria-hidden className="size-4 text-warn" />
+							<span className="font-semibold text-ink-muted">
+								{activitiesCopy.detail.kpi.avgWatts}:
+							</span>
+							<strong className="font-display text-sm font-extrabold text-ink">
+								{Math.round(detail.avg_watts ?? detail.weighted_avg_watts ?? 0)}
+								{activitiesCopy.detail.kpi.wattsUnit}
+							</strong>
+							{detail.device_watts !== null && (
+								<Badge variant={detail.device_watts ? "blue" : "neutral"}>
+									{detail.device_watts
+										? activitiesCopy.detail.kpi.sensorPowerBadge
+										: activitiesCopy.detail.kpi.estimatedPowerBadge}
+								</Badge>
+							)}
+							{detail.weighted_avg_watts !== null && (
+								<span className="text-ink-2">
+									·{" "}
+									{activitiesCopy.detail.kpi.weightedWattsSub(
+										Math.round(detail.weighted_avg_watts),
+									)}
+								</span>
+							)}
+							{detail.max_watts !== null && (
+								<span className="text-ink-muted">
+									·{" "}
+									{activitiesCopy.detail.kpi.maxWattsSub(
+										Math.round(detail.max_watts),
+									)}
+								</span>
+							)}
+						</div>
+					)}
+
+					{detail.calories !== null && (
+						<div className="inline-flex flex-wrap items-center gap-2">
+							<Flame aria-hidden className="size-4 text-strava" />
+							<span className="font-semibold text-ink-muted">
+								{activitiesCopy.detail.kpi.calories}:
+							</span>
+							<strong className="font-display text-sm font-extrabold text-ink">
+								{Math.round(detail.calories)}
+								{activitiesCopy.detail.kpi.caloriesUnit}
+							</strong>
+							{detail.kilojoules !== null && (
+								<span className="text-ink-muted">
+									·{" "}
+									{activitiesCopy.detail.kpi.kilojoulesSub(
+										Math.round(detail.kilojoules),
+									)}
+								</span>
+							)}
+						</div>
+					)}
+				</div>
+			)}
+
 			{/* Hai cột chính & bên */}
 			<div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
 				<div className="min-w-0 space-y-5">
 					{isPrivileged ? (
-						<RouteSvgCard
+						<RouteStreetMapCard
+							track={track}
 							points={streamsQuery.data?.points ?? []}
+							kmMarkers={kmMarkers}
+							samples={samples}
+							activeSampleIndex={activeSampleIndex}
+							onSelectSampleIndex={setActiveSampleIndex}
 							isLoading={streamsQuery.isPending}
 							error={streamsQuery.isError ? streamsQuery.error : null}
 						/>
@@ -1161,12 +914,25 @@ export function ActivityDetailPage() {
 						</section>
 					)}
 
-					{isPrivileged && <KmSeriesChartsCard kmSeries={kmSeries} />}
+					{isPrivileged && (
+						<TelemetryAnalysisCard
+							samples={samples}
+							kmSeries={kmSeries}
+							activeSampleIndex={activeSampleIndex}
+							onSelectSampleIndex={setActiveSampleIndex}
+						/>
+					)}
 
-					<SplitsTableCard
+					{isPrivileged && (
+						<IntensityZonesCard hrZones={hrZones} paceZones={paceZones} />
+					)}
+
+					<ActivitySegmentsCard
 						splits={splits}
+						laps={laps}
+						bestEfforts={bestEfforts}
 						kmSeries={kmSeries}
-						showHrElev={isPrivileged}
+						showPrivilegedCols={isPrivileged}
 					/>
 				</div>
 

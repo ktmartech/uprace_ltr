@@ -1,20 +1,30 @@
 import {
 	type ActivityAdminDetail,
 	type ActivityAdminTimelineItem,
+	type ActivityBestEffortItem,
 	type ActivityDetailResponse,
+	type ActivityLapItem,
 	type ActivityMemberDetail,
 	type ActivityOwnerDetail,
 	type ActivityOwnerTimelineItem,
+	type ActivityRichSplitItem,
 	type ActivitySplitItem,
 	type ActivityStreamsResponse,
 	activityAdminSchema,
+	activityBestEffortItemSchema,
 	activityDetailResponseSchema,
+	activityLapItemSchema,
 	activityMemberSchema,
 	activityOwnerSchema,
+	activityRichSplitItemSchema,
 	activitySplitItemSchema,
 	activityStreamsResponseSchema,
+	type StreamKmMarker,
 	type StreamKmPoint,
+	type StreamLatLngTuple,
+	type StreamSamplePoint,
 	type StreamSvgPoint,
+	type StreamZoneBucket,
 } from "@shared/activities";
 import { AppError } from "@shared/errors";
 import type { MyActivityStatus } from "@shared/me";
@@ -42,6 +52,7 @@ import {
 	StravaClient,
 	StravaReauthRequiredError,
 } from "../strava/client";
+import { isFootSportType, normalizeDisplayCadence } from "../strava/mapper";
 import { parseStravaStreamsResponse } from "../strava/streams";
 import { mapActivityReasonsForDisplay } from "./event-activities";
 
@@ -50,8 +61,10 @@ export const ACTIVITY_STREAMS_RATE_LIMIT_PER_MIN = 10;
 export const STREAMS_MEMORY_CACHE_TTL_SEC = 300;
 export const STREAMS_MEMORY_CACHE_MAX_ENTRIES = 100;
 export const VIEW_STRAVA_STREAM_KEYS =
-	"distance,time,velocity_smooth,heartrate,altitude,latlng";
+	"distance,time,velocity_smooth,heartrate,altitude,cadence,watts,grade_smooth,temp,moving,latlng";
 export const MAX_SVG_STREAM_POINTS = 200;
+export const MAX_TRACK_STREAM_POINTS = 400;
+export const MAX_TELEMETRY_SAMPLES = 360;
 
 export interface ActivitiesRouteOptions {
 	/** Thời gian hiện tại (epoch giây); mặc định `Math.floor(Date.now() / 1000)`. */
@@ -138,6 +151,9 @@ const activityDetailQuerySchema = z
 interface ActivityAccessBaseRow {
 	id: number;
 	user_id: number;
+	sport_type: string;
+	max_hr: number | null;
+	average_speed: number | null;
 	visibility: string | null;
 	owner_name: string;
 	owner_avatar_url: string | null;
@@ -155,10 +171,22 @@ interface MemberActivityDetailDbRow {
 interface OwnerActivityDetailDbRow extends MemberActivityDetailDbRow {
 	name: string | null;
 	device_name: string | null;
+	average_speed: number | null;
+	max_speed: number | null;
 	elev_gain_m: number | null;
+	elev_high_m: number | null;
+	elev_low_m: number | null;
 	avg_hr: number | null;
 	max_hr: number | null;
 	avg_cadence: number | null;
+	avg_watts: number | null;
+	max_watts: number | null;
+	weighted_avg_watts: number | null;
+	device_watts: number | null;
+	kilojoules: number | null;
+	calories: number | null;
+	laps_json: string | null;
+	best_efforts_json: string | null;
 	first_seen_at: number;
 }
 
@@ -218,6 +246,9 @@ interface AuditTimelineDbRow {
 export const SELECT_ACTIVITY_ACCESS_BASE_SQL = `SELECT
 	a.id,
 	a.user_id,
+	a.sport_type,
+	a.max_hr,
+	a.average_speed,
 	a.visibility,
 	u.display_name AS owner_name,
 	u.avatar_url AS owner_avatar_url
@@ -246,11 +277,23 @@ export const SELECT_ACTIVITY_OWNER_COLS_SQL = `SELECT
 	elapsed_time_s,
 	start_at,
 	device_name,
+	average_speed,
+	max_speed,
 	elev_gain_m,
+	elev_high_m,
+	elev_low_m,
 	avg_hr,
 	max_hr,
 	avg_cadence,
+	avg_watts,
+	max_watts,
+	weighted_avg_watts,
+	device_watts,
+	kilojoules,
+	calories,
 	splits_json,
+	laps_json,
+	best_efforts_json,
 	first_seen_at
 FROM activities
 WHERE id = ?1`;
@@ -264,11 +307,23 @@ export const SELECT_ACTIVITY_ADMIN_COLS_SQL = `SELECT
 	start_at,
 	device_name,
 	gear_id,
+	average_speed,
+	max_speed,
 	elev_gain_m,
+	elev_high_m,
+	elev_low_m,
 	avg_hr,
 	max_hr,
 	avg_cadence,
+	avg_watts,
+	max_watts,
+	weighted_avg_watts,
+	device_watts,
+	kilojoules,
+	calories,
 	splits_json,
+	laps_json,
+	best_efforts_json,
 	polyline_hash,
 	stream_hash,
 	metrics_json,
@@ -397,6 +452,11 @@ function parsePositiveActivityId(raw: string | undefined): number {
 	return id;
 }
 
+function round5(value: number): number {
+	const rounded = Math.round((value + Number.EPSILON) * 100_000) / 100_000;
+	return rounded === 0 ? 0 : rounded;
+}
+
 function round3(value: number): number {
 	const rounded = Math.round((value + Number.EPSILON) * 1000) / 1000;
 	return rounded === 0 ? 0 : rounded;
@@ -412,7 +472,11 @@ function round1(value: number): number {
 	return rounded === 0 ? 0 : rounded;
 }
 
-function parseSplitsJson(splitsJson: string | null): ActivitySplitItem[] {
+/**
+ * Tách riêng `splits` cho `tier = "member"` (`visibility = "full"`): chỉ chiếu `{d, t}`,
+ * tuyệt đối không lộ `hr`, `elev`, `gap_s_per_km`, `zone` (rule 07).
+ */
+function parseMemberSplitsJson(splitsJson: string | null): ActivitySplitItem[] {
 	if (!splitsJson) return [];
 	let raw: unknown;
 	try {
@@ -423,12 +487,155 @@ function parseSplitsJson(splitsJson: string | null): ActivitySplitItem[] {
 	if (!Array.isArray(raw)) return [];
 	const out: ActivitySplitItem[] = [];
 	for (const item of raw) {
-		const parsed = activitySplitItemSchema.safeParse(item);
+		if (item !== null && typeof item === "object") {
+			const rec = item as Record<string, unknown>;
+			const parsed = activitySplitItemSchema.safeParse({
+				d: rec.d,
+				t: rec.t,
+			});
+			if (parsed.success) {
+				out.push(parsed.data);
+			}
+		}
+	}
+	return out;
+}
+
+function parseRichSplitsJson(
+	splitsJson: string | null,
+): ActivityRichSplitItem[] {
+	if (!splitsJson) return [];
+	let raw: unknown;
+	try {
+		raw = JSON.parse(splitsJson);
+	} catch {
+		return [];
+	}
+	if (!Array.isArray(raw)) return [];
+	const out: ActivityRichSplitItem[] = [];
+	for (const item of raw) {
+		const parsed = activityRichSplitItemSchema.safeParse(item);
 		if (parsed.success) {
 			out.push(parsed.data);
 		}
 	}
 	return out;
+}
+
+function parseLapsJson(lapsJson: string | null): ActivityLapItem[] {
+	if (!lapsJson) return [];
+	let raw: unknown;
+	try {
+		raw = JSON.parse(lapsJson);
+	} catch {
+		return [];
+	}
+	if (!Array.isArray(raw)) return [];
+	const out: ActivityLapItem[] = [];
+	for (const item of raw) {
+		const parsed = activityLapItemSchema.safeParse(item);
+		if (parsed.success) {
+			out.push(parsed.data);
+		}
+	}
+	return out;
+}
+
+function parseBestEffortsJson(
+	bestEffortsJson: string | null,
+): ActivityBestEffortItem[] {
+	if (!bestEffortsJson) return [];
+	let raw: unknown;
+	try {
+		raw = JSON.parse(bestEffortsJson);
+	} catch {
+		return [];
+	}
+	if (!Array.isArray(raw)) return [];
+	const out: ActivityBestEffortItem[] = [];
+	for (const item of raw) {
+		const parsed = activityBestEffortItemSchema.safeParse(item);
+		if (parsed.success) {
+			out.push(parsed.data);
+		}
+	}
+	return out;
+}
+
+function computeStrideLengthM(
+	speedMs: number | null | undefined,
+	cadenceSpm: number | null | undefined,
+	isFootSport: boolean,
+): number | null {
+	if (
+		!isFootSport ||
+		speedMs === null ||
+		speedMs === undefined ||
+		!Number.isFinite(speedMs) ||
+		speedMs < 0.3 ||
+		cadenceSpm === null ||
+		cadenceSpm === undefined ||
+		!Number.isFinite(cadenceSpm) ||
+		cadenceSpm < 40
+	) {
+		return null;
+	}
+	const stride = speedMs / (cadenceSpm / 60);
+	if (!Number.isFinite(stride) || stride < 0.2 || stride > 3.2) {
+		return null;
+	}
+	return round2(stride);
+}
+
+function computeOwnerTelemetryFields(row: OwnerActivityDetailDbRow) {
+	const displayCadence = normalizeDisplayCadence(
+		row.avg_cadence,
+		row.sport_type,
+	);
+	const effectiveSpeedMs =
+		row.average_speed && row.average_speed > 0
+			? row.average_speed
+			: row.distance_m > 0 && row.moving_time_s > 0
+				? row.distance_m / row.moving_time_s
+				: null;
+	const avgStrideM = computeStrideLengthM(
+		effectiveSpeedMs,
+		displayCadence,
+		isFootSportType(row.sport_type),
+	);
+	const maxPace =
+		row.max_speed && row.max_speed > 0
+			? Math.max(0, Math.round(METERS_PER_KM / row.max_speed))
+			: null;
+	const elapsedPace =
+		row.distance_m > 0 && row.elapsed_time_s > 0
+			? Math.max(
+					0,
+					Math.round(row.elapsed_time_s / (row.distance_m / METERS_PER_KM)),
+				)
+			: null;
+	const deviceWatts =
+		row.device_watts === null || row.device_watts === undefined
+			? null
+			: row.device_watts === 1;
+
+	return {
+		max_pace_s_per_km: maxPace,
+		elapsed_pace_s_per_km: elapsedPace,
+		elev_high_m: row.elev_high_m ?? null,
+		elev_low_m: row.elev_low_m ?? null,
+		avg_cadence: displayCadence,
+		avg_stride_m: avgStrideM,
+		avg_watts: row.avg_watts ?? null,
+		max_watts: row.max_watts ?? null,
+		weighted_avg_watts: row.weighted_avg_watts ?? null,
+		device_watts: deviceWatts,
+		kilojoules: row.kilojoules ?? null,
+		calories: row.calories ?? null,
+		splits: parseRichSplitsJson(row.splits_json),
+		laps: parseLapsJson(row.laps_json),
+		best_efforts: parseBestEffortsJson(row.best_efforts_json),
+	};
 }
 
 function parseMetricsJson(
@@ -661,22 +868,84 @@ function toRateLimitInfo(raw: unknown): RateLimitInfo | null {
 	return { limit15min, usage15min, limitDaily, usageDaily };
 }
 
+interface SvgProjector {
+	project(lat: number, lng: number): StreamSvgPoint;
+}
+
+function createSvgProjector(
+	coords: readonly (readonly [number, number])[],
+): SvgProjector | null {
+	let minLat = Infinity;
+	let maxLat = -Infinity;
+	let minLng = Infinity;
+	let maxLng = -Infinity;
+	let validCount = 0;
+
+	for (const pair of coords) {
+		const lat = pair[0];
+		const lng = pair[1];
+		if (
+			typeof lat !== "number" ||
+			typeof lng !== "number" ||
+			!Number.isFinite(lat) ||
+			!Number.isFinite(lng) ||
+			lat < -90 ||
+			lat > 90 ||
+			lng < -180 ||
+			lng > 180
+		) {
+			continue;
+		}
+		validCount += 1;
+		if (lat < minLat) minLat = lat;
+		if (lat > maxLat) maxLat = lat;
+		if (lng < minLng) minLng = lng;
+		if (lng > maxLng) maxLng = lng;
+	}
+
+	if (validCount < 2) return null;
+
+	const midLatRad = ((minLat + maxLat) / 2) * (Math.PI / 180);
+	const cosLat = Math.max(0.01, Math.cos(midLatRad));
+	const width = (maxLng - minLng) * cosLat;
+	const height = maxLat - minLat;
+	const span = Math.max(width, height);
+
+	if (span <= 0 || !Number.isFinite(span)) {
+		return {
+			project: () => ({ x: 50, y: 50 }),
+		};
+	}
+
+	const scale = 100 / span;
+	const offsetX = (100 - width * scale) / 2;
+	const offsetY = (100 - height * scale) / 2;
+
+	return {
+		project(lat: number, lng: number): StreamSvgPoint {
+			const rawX = offsetX + (lng - minLng) * cosLat * scale;
+			const rawY = 100 - (offsetY + (lat - minLat) * scale);
+			return {
+				x: Math.min(100, Math.max(0, round2(rawX))),
+				y: Math.min(100, Math.max(0, round2(rawY))),
+			};
+		},
+	};
+}
+
 /**
- * Chuẩn hoá luồng `latlng` sang hệ toạ độ SVG `[0..100] × [0..100]`:
- * - Giữ nguyên tỷ lệ khung hình thực tế (hiệu chỉnh `cos(lat)` cho kinh độ).
- * - Lật trục `y` để hướng Bắc nằm ở trên (`y` nhỏ hơn).
- * - Giảm mẫu tối đa `maxPoints` điểm (luôn giữ điểm đầu & điểm cuối).
- * - Không bao giờ giữ hay trả kinh độ/vĩ độ thật.
+ * Giảm mẫu mảng toạ độ `[lat, lng]` xuống tối đa `maxPoints` điểm (làm tròn 5 chữ số thập phân ~1,1 m)
+ * để vẽ tuyến đường trên nền bản đồ đường phố Leaflet (chỉ trả cho `owner` hoặc `admin`, không lưu D1).
  */
-export function normalizeLatLngToSvgPoints(
+export function downsampleLatLngTrack(
 	latlng: readonly (readonly [number, number])[] | undefined,
-	maxPoints = MAX_SVG_STREAM_POINTS,
-): StreamSvgPoint[] {
+	maxPoints = MAX_TRACK_STREAM_POINTS,
+): StreamLatLngTuple[] {
 	if (!latlng || latlng.length < 2) {
 		return [];
 	}
 
-	const valid: [number, number][] = [];
+	const valid: StreamLatLngTuple[] = [];
 	for (const pair of latlng) {
 		const lat = pair[0];
 		const lng = pair[1];
@@ -692,78 +961,57 @@ export function normalizeLatLngToSvgPoints(
 		) {
 			continue;
 		}
-		valid.push([lat, lng]);
+		valid.push([round5(lat), round5(lng)]);
 	}
 
 	if (valid.length < 2) {
 		return [];
 	}
 
-	let sampled: [number, number][];
 	if (valid.length <= maxPoints) {
-		sampled = valid;
-	} else {
-		sampled = [];
-		const lastIdx = valid.length - 1;
-		for (let i = 0; i < maxPoints; i++) {
-			const idx = Math.round((i * lastIdx) / (maxPoints - 1));
-			const pt = valid[idx];
-			if (pt) {
-				sampled.push(pt);
-			}
+		return valid;
+	}
+
+	const sampled: StreamLatLngTuple[] = [];
+	const lastIdx = valid.length - 1;
+	for (let i = 0; i < maxPoints; i++) {
+		const idx = Math.round((i * lastIdx) / (maxPoints - 1));
+		const pt = valid[idx];
+		if (pt) {
+			sampled.push(pt);
 		}
 	}
-
-	let minLat = Infinity;
-	let maxLat = -Infinity;
-	let minLng = Infinity;
-	let maxLng = -Infinity;
-
-	for (const [lat, lng] of sampled) {
-		if (lat < minLat) minLat = lat;
-		if (lat > maxLat) maxLat = lat;
-		if (lng < minLng) minLng = lng;
-		if (lng > maxLng) maxLng = lng;
-	}
-
-	const midLatRad = ((minLat + maxLat) / 2) * (Math.PI / 180);
-	const cosLat = Math.max(0.01, Math.cos(midLatRad));
-	const width = (maxLng - minLng) * cosLat;
-	const height = maxLat - minLat;
-	const span = Math.max(width, height);
-
-	if (span <= 0 || !Number.isFinite(span)) {
-		return sampled.map(() => ({ x: 50, y: 50 }));
-	}
-
-	const scale = 100 / span;
-	const offsetX = (100 - width * scale) / 2;
-	const offsetY = (100 - height * scale) / 2;
-
-	return sampled.map(([lat, lng]) => {
-		const rawX = offsetX + (lng - minLng) * cosLat * scale;
-		const rawY = 100 - (offsetY + (lat - minLat) * scale);
-		return {
-			x: Math.min(100, Math.max(0, round2(rawX))),
-			y: Math.min(100, Math.max(0, round2(rawY))),
-		};
-	});
+	return sampled;
 }
 
-function interpolateTimeAtDistance(
-	dist: readonly number[],
-	time: readonly number[],
-	targetDist: number,
-): number {
-	const n = dist.length;
-	if (n === 0) return 0;
-	const firstD = dist[0] ?? 0;
-	const firstT = time[0] ?? 0;
-	if (targetDist <= firstD) return firstT;
+/**
+ * Chuẩn hoá luồng `latlng` sang hệ toạ độ SVG `[0..100] × [0..100]` (dự phòng khi không tải được tile bản đồ).
+ */
+export function normalizeLatLngToSvgPoints(
+	latlng: readonly (readonly [number, number])[] | undefined,
+	maxPoints = MAX_SVG_STREAM_POINTS,
+): StreamSvgPoint[] {
+	const sampled = downsampleLatLngTrack(latlng, maxPoints);
+	if (sampled.length < 2) {
+		return [];
+	}
+	const projector = createSvgProjector(sampled);
+	if (!projector) {
+		return [];
+	}
+	return sampled.map(([lat, lng]) => projector.project(lat, lng));
+}
 
-	const lastD = dist[n - 1] ?? 0;
-	const lastT = time[n - 1] ?? 0;
-	if (targetDist >= lastD) return lastT;
+function interpolateIndexFractionAtDistance(
+	dist: readonly number[],
+	targetDist: number,
+): { readonly lo: number; readonly hi: number; readonly frac: number } {
+	const n = dist.length;
+	if (n === 0) return { lo: 0, hi: 0, frac: 0 };
+	if (targetDist <= (dist[0] ?? 0)) return { lo: 0, hi: 0, frac: 0 };
+	if (targetDist >= (dist[n - 1] ?? 0)) {
+		return { lo: n - 1, hi: n - 1, frac: 0 };
+	}
 
 	let lo = 0;
 	let hi = n - 1;
@@ -775,32 +1023,473 @@ function interpolateTimeAtDistance(
 			hi = mid;
 		}
 	}
-
 	const d0 = dist[lo] ?? 0;
 	const d1 = dist[hi] ?? d0;
+	const span = d1 - d0;
+	const frac =
+		span > 0 ? Math.min(1, Math.max(0, (targetDist - d0) / span)) : 0;
+	return { lo, hi, frac };
+}
+
+function interpolateTimeAtDistance(
+	dist: readonly number[],
+	time: readonly number[],
+	targetDist: number,
+): number {
+	const n = dist.length;
+	if (n === 0) return 0;
+	const { lo, hi, frac } = interpolateIndexFractionAtDistance(dist, targetDist);
 	const t0 = time[lo] ?? 0;
 	const t1 = time[hi] ?? t0;
-	const span = d1 - d0;
-	if (span <= 0) return t0;
-	const frac = Math.min(1, Math.max(0, (targetDist - d0) / span));
 	return t0 + frac * (t1 - t0);
 }
 
 /**
- * Xây dựng chuỗi `km_series` theo từng km từ các luồng `distance`, `time`, `velocity_smooth`, `heartrate`, `altitude`.
+ * Ước tính Grade Adjusted Pace (GAP, giây/km) từ vận tốc tức thời và độ dốc (%) theo đa thức chi phí năng lượng Minetti (2002).
  */
-export function buildKmSeriesFromStreams(params: {
+export function computeGapPaceSPerKm(
+	speedMs: number | null | undefined,
+	gradePct: number | null | undefined,
+	isFootSport: boolean,
+): number | null {
+	if (
+		!isFootSport ||
+		speedMs === null ||
+		speedMs === undefined ||
+		!Number.isFinite(speedMs) ||
+		speedMs < 0.4
+	) {
+		return null;
+	}
+	const rawPace = METERS_PER_KM / speedMs;
+	if (!Number.isFinite(rawPace) || rawPace > 2400) {
+		return null;
+	}
+	if (
+		gradePct === null ||
+		gradePct === undefined ||
+		!Number.isFinite(gradePct)
+	) {
+		return Math.round(rawPace);
+	}
+	const g = Math.max(-0.35, Math.min(0.35, gradePct / 100));
+	const cr =
+		155.4 * g ** 5 -
+		30.4 * g ** 4 -
+		43.3 * g ** 3 +
+		46.3 * g ** 2 +
+		19.5 * g +
+		3.6;
+	const factor = Math.max(0.55, Math.min(3.2, cr / 3.6));
+	const gapSpeed = speedMs * factor;
+	return gapSpeed > 0
+		? Math.max(0, Math.round(METERS_PER_KM / gapSpeed))
+		: null;
+}
+
+function formatZonePaceLabel(paceSec: number): string {
+	const rounded = Math.max(0, Math.round(paceSec));
+	const mm = Math.floor(rounded / 60);
+	const ss = String(rounded % 60).padStart(2, "0");
+	return `${mm}:${ss}`;
+}
+
+export function buildHrZonesFromStreams(params: {
+	readonly time?: readonly number[];
+	readonly heartrate?: readonly (number | null)[];
+	readonly maxHrHint?: number | null;
+}): StreamZoneBucket[] {
+	const time = params.time;
+	const hr = params.heartrate;
+	if (!time || !hr || time.length < 2 || hr.length !== time.length) {
+		return [];
+	}
+
+	let observedMax = 0;
+	for (const v of hr) {
+		if (typeof v === "number" && Number.isFinite(v) && v > observedMax) {
+			observedMax = v;
+		}
+	}
+	const refMaxHr =
+		params.maxHrHint && params.maxHrHint >= 120
+			? Math.max(params.maxHrHint, observedMax)
+			: observedMax >= 120
+				? observedMax
+				: 0;
+	if (refMaxHr <= 0) return [];
+
+	const b1 = Math.round(refMaxHr * 0.6);
+	const b2 = Math.round(refMaxHr * 0.7);
+	const b3 = Math.round(refMaxHr * 0.8);
+	const b4 = Math.round(refMaxHr * 0.9);
+
+	const secBuckets = [0, 0, 0, 0, 0];
+	let totalValidDt = 0;
+
+	for (let i = 1; i < time.length; i++) {
+		const dt = (time[i] ?? 0) - (time[i - 1] ?? 0);
+		if (dt <= 0 || dt > 120) continue;
+		const hVal = hr[i];
+		if (typeof hVal !== "number" || !Number.isFinite(hVal) || hVal <= 0) {
+			continue;
+		}
+		totalValidDt += dt;
+		if (hVal < b1) secBuckets[0] = (secBuckets[0] ?? 0) + dt;
+		else if (hVal < b2) secBuckets[1] = (secBuckets[1] ?? 0) + dt;
+		else if (hVal < b3) secBuckets[2] = (secBuckets[2] ?? 0) + dt;
+		else if (hVal < b4) secBuckets[3] = (secBuckets[3] ?? 0) + dt;
+		else secBuckets[4] = (secBuckets[4] ?? 0) + dt;
+	}
+
+	if (totalValidDt <= 0) return [];
+
+	const meta = [
+		{ zone: 1, label: "Z1 · Khởi động", range_text: `< ${b1} bpm` },
+		{ zone: 2, label: "Z2 · Bền cơ bản", range_text: `${b1}–${b2 - 1} bpm` },
+		{
+			zone: 3,
+			label: "Z3 · Nhịp độ (Tempo)",
+			range_text: `${b2}–${b3 - 1} bpm`,
+		},
+		{
+			zone: 4,
+			label: "Z4 · Ngưỡng (Threshold)",
+			range_text: `${b3}–${b4 - 1} bpm`,
+		},
+		{ zone: 5, label: "Z5 · Tối đa (VO2Max)", range_text: `≥ ${b4} bpm` },
+	] as const;
+
+	return meta.map((m, idx) => {
+		const secs = Math.round(secBuckets[idx] ?? 0);
+		return {
+			zone: m.zone,
+			label: m.label,
+			range_text: m.range_text,
+			seconds: secs,
+			pct: round1(((secBuckets[idx] ?? 0) / totalValidDt) * 100),
+		};
+	});
+}
+
+export function buildPaceZonesFromStreams(params: {
+	readonly time?: readonly number[];
+	readonly velocitySmooth?: readonly number[];
+	readonly moving?: readonly boolean[];
+	readonly avgSpeedHint?: number | null;
+	readonly isFootSport: boolean;
+}): StreamZoneBucket[] {
+	if (!params.isFootSport) return [];
+	const time = params.time;
+	const vel = params.velocitySmooth;
+	if (!time || !vel || time.length < 2 || vel.length !== time.length) {
+		return [];
+	}
+	const mov = params.moving?.length === time.length ? params.moving : undefined;
+
+	let weightedSpeedSum = 0;
+	let movingDtSum = 0;
+	for (let i = 1; i < time.length; i++) {
+		const dt = (time[i] ?? 0) - (time[i - 1] ?? 0);
+		if (dt <= 0 || dt > 120) continue;
+		const v = vel[i] ?? 0;
+		const isMov = mov ? mov[i] === true : v >= 0.5;
+		if (!isMov || v < 0.5) continue;
+		weightedSpeedSum += v * dt;
+		movingDtSum += dt;
+	}
+
+	if (movingDtSum <= 0) return [];
+	const refSpeed =
+		params.avgSpeedHint && params.avgSpeedHint >= 0.8
+			? params.avgSpeedHint
+			: weightedSpeedSum / movingDtSum;
+	if (refSpeed < 0.8) return [];
+
+	const s1 = refSpeed * 0.82;
+	const s2 = refSpeed * 0.94;
+	const s3 = refSpeed * 1.04;
+	const s4 = refSpeed * 1.15;
+
+	const secBuckets = [0, 0, 0, 0, 0];
+	for (let i = 1; i < time.length; i++) {
+		const dt = (time[i] ?? 0) - (time[i - 1] ?? 0);
+		if (dt <= 0 || dt > 120) continue;
+		const v = vel[i] ?? 0;
+		const isMov = mov ? mov[i] === true : v >= 0.5;
+		if (!isMov || v < 0.5) continue;
+		if (v < s1) secBuckets[0] = (secBuckets[0] ?? 0) + dt;
+		else if (v < s2) secBuckets[1] = (secBuckets[1] ?? 0) + dt;
+		else if (v < s3) secBuckets[2] = (secBuckets[2] ?? 0) + dt;
+		else if (v < s4) secBuckets[3] = (secBuckets[3] ?? 0) + dt;
+		else secBuckets[4] = (secBuckets[4] ?? 0) + dt;
+	}
+
+	const p1 = formatZonePaceLabel(METERS_PER_KM / s1);
+	const p2 = formatZonePaceLabel(METERS_PER_KM / s2);
+	const p3 = formatZonePaceLabel(METERS_PER_KM / s3);
+	const p4 = formatZonePaceLabel(METERS_PER_KM / s4);
+
+	const meta = [
+		{ zone: 1, label: "Z1 · Nhẹ / Hồi phục", range_text: `Chậm hơn ${p1}/km` },
+		{ zone: 2, label: "Z2 · Nền tảng (Easy)", range_text: `${p2} – ${p1}/km` },
+		{ zone: 3, label: "Z3 · Ổn định (Steady)", range_text: `${p3} – ${p2}/km` },
+		{ zone: 4, label: "Z4 · Tempo / Ngưỡng", range_text: `${p4} – ${p3}/km` },
+		{
+			zone: 5,
+			label: "Z5 · Biến tốc / Nước rút",
+			range_text: `Nhanh hơn ${p4}/km`,
+		},
+	] as const;
+
+	return meta.map((m, idx) => {
+		const secs = Math.round(secBuckets[idx] ?? 0);
+		return {
+			zone: m.zone,
+			label: m.label,
+			range_text: m.range_text,
+			seconds: secs,
+			pct: round1(((secBuckets[idx] ?? 0) / movingDtSum) * 100),
+		};
+	});
+}
+
+export function buildTelemetrySamplesAndMarkers(params: {
+	readonly sportType: string;
 	readonly distance?: readonly number[];
 	readonly time?: readonly number[];
 	readonly velocitySmooth?: readonly number[];
 	readonly heartrate?: readonly (number | null)[];
 	readonly altitude?: readonly number[];
+	readonly cadence?: readonly (number | null)[];
+	readonly watts?: readonly (number | null)[];
+	readonly gradeSmooth?: readonly (number | null)[];
+	readonly temp?: readonly (number | null)[];
+	readonly moving?: readonly boolean[];
+	readonly latlng?: readonly (readonly [number, number])[];
+	readonly maxSamples?: number;
+}): {
+	readonly samples: StreamSamplePoint[];
+	readonly kmMarkers: StreamKmMarker[];
+} {
+	const maxSamples = params.maxSamples ?? MAX_TELEMETRY_SAMPLES;
+	const isFoot = isFootSportType(params.sportType);
+	const n =
+		params.distance?.length ??
+		params.time?.length ??
+		params.velocitySmooth?.length ??
+		params.heartrate?.length ??
+		0;
+
+	const latlng = params.latlng;
+	const projector = latlng ? createSvgProjector(latlng) : null;
+
+	const kmMarkers: StreamKmMarker[] = [];
+	const dist = params.distance;
+	if (
+		dist &&
+		latlng &&
+		dist.length >= 2 &&
+		latlng.length === dist.length &&
+		projector
+	) {
+		const startDist = dist[0] ?? 0;
+		const totalDistM = (dist[dist.length - 1] ?? 0) - startDist;
+		const fullKms = Math.floor(totalDistM / METERS_PER_KM);
+		for (let km = 1; km <= Math.min(fullKms, 200); km++) {
+			const targetD = startDist + km * METERS_PER_KM;
+			const { lo, hi, frac } = interpolateIndexFractionAtDistance(
+				dist,
+				targetD,
+			);
+			const p0 = latlng[lo];
+			const p1 = latlng[hi] ?? p0;
+			if (!p0 || !p1) continue;
+			const lat = round5(p0[0] + frac * (p1[0] - p0[0]));
+			const lng = round5(p0[1] + frac * (p1[1] - p0[1]));
+			if (lat < -90 || lat > 90 || lng < -180 || lng > 180) continue;
+			const svgPt = projector.project(lat, lng);
+			kmMarkers.push({
+				km,
+				lat,
+				lng,
+				svg_x: svgPt.x,
+				svg_y: svgPt.y,
+			});
+		}
+	}
+
+	if (n < 2) {
+		return { samples: [], kmMarkers };
+	}
+
+	const time = params.time?.length === n ? params.time : undefined;
+	const vel =
+		params.velocitySmooth?.length === n ? params.velocitySmooth : undefined;
+	const hr = params.heartrate?.length === n ? params.heartrate : undefined;
+	const alt = params.altitude?.length === n ? params.altitude : undefined;
+	const cad = params.cadence?.length === n ? params.cadence : undefined;
+	const watts = params.watts?.length === n ? params.watts : undefined;
+	const grade =
+		params.gradeSmooth?.length === n ? params.gradeSmooth : undefined;
+	const temp = params.temp?.length === n ? params.temp : undefined;
+	const mov = params.moving?.length === n ? params.moving : undefined;
+	const coords = latlng?.length === n ? latlng : undefined;
+
+	const startD = dist ? (dist[0] ?? 0) : 0;
+	const startT = time ? (time[0] ?? 0) : 0;
+
+	const indices: number[] = [];
+	if (n <= maxSamples) {
+		for (let i = 0; i < n; i++) indices.push(i);
+	} else {
+		const lastIdx = n - 1;
+		for (let s = 0; s < maxSamples; s++) {
+			indices.push(Math.round((s * lastIdx) / (maxSamples - 1)));
+		}
+	}
+
+	const samples: StreamSamplePoint[] = [];
+	for (const idx of indices) {
+		const dRel = dist ? Math.max(0, round1((dist[idx] ?? startD) - startD)) : 0;
+		const tRel = time
+			? Math.max(0, Math.round((time[idx] ?? startT) - startT))
+			: idx;
+
+		let vVal: number | null = null;
+		if (vel !== undefined) {
+			const rawV = vel[idx];
+			if (typeof rawV === "number" && Number.isFinite(rawV) && rawV >= 0) {
+				vVal = rawV;
+			}
+		} else if (dist !== undefined && time !== undefined && idx > 0) {
+			const dt = (time[idx] ?? 0) - (time[idx - 1] ?? 0);
+			const dd = (dist[idx] ?? 0) - (dist[idx - 1] ?? 0);
+			if (dt > 0 && dd >= 0) {
+				vVal = dd / dt;
+			}
+		}
+
+		const isMoving =
+			mov !== undefined
+				? mov[idx] === true
+				: vVal !== null
+					? vVal >= 0.4
+					: true;
+
+		const paceSec =
+			vVal !== null && vVal >= 0.42
+				? Math.min(2400, Math.max(0, Math.round(METERS_PER_KM / vVal)))
+				: null;
+
+		const rawGrade = grade ? grade[idx] : null;
+		const gradePct =
+			typeof rawGrade === "number" && Number.isFinite(rawGrade)
+				? round1(rawGrade)
+				: null;
+
+		const gapSec = computeGapPaceSPerKm(vVal, gradePct, isFoot);
+
+		const rawHr = hr ? hr[idx] : null;
+		const hrVal =
+			typeof rawHr === "number" && Number.isFinite(rawHr) && rawHr > 0
+				? Math.round(rawHr)
+				: null;
+
+		const rawAlt = alt ? alt[idx] : null;
+		const elevVal =
+			typeof rawAlt === "number" && Number.isFinite(rawAlt)
+				? round1(rawAlt)
+				: null;
+
+		const cadVal = cad
+			? normalizeDisplayCadence(cad[idx], params.sportType)
+			: null;
+		const strideVal = computeStrideLengthM(vVal, cadVal, isFoot);
+
+		const rawWatts = watts ? watts[idx] : null;
+		const wattsVal =
+			typeof rawWatts === "number" && Number.isFinite(rawWatts) && rawWatts >= 0
+				? Math.round(rawWatts)
+				: null;
+
+		const rawTemp = temp ? temp[idx] : null;
+		const tempVal =
+			typeof rawTemp === "number" && Number.isFinite(rawTemp)
+				? round1(rawTemp)
+				: null;
+
+		let lat: number | null = null;
+		let lng: number | null = null;
+		let svgX: number | null = null;
+		let svgY: number | null = null;
+		const cPair = coords?.[idx];
+		if (cPair) {
+			const cLat = cPair[0];
+			const cLng = cPair[1];
+			if (
+				Number.isFinite(cLat) &&
+				Number.isFinite(cLng) &&
+				cLat >= -90 &&
+				cLat <= 90 &&
+				cLng >= -180 &&
+				cLng <= 180
+			) {
+				lat = round5(cLat);
+				lng = round5(cLng);
+				if (projector) {
+					const proj = projector.project(cLat, cLng);
+					svgX = proj.x;
+					svgY = proj.y;
+				}
+			}
+		}
+
+		samples.push({
+			d: dRel,
+			t: tRel,
+			pace_s_per_km: paceSec,
+			gap_s_per_km: gapSec,
+			hr: hrVal,
+			elev_m: elevVal,
+			grade_pct: gradePct,
+			cadence: cadVal,
+			stride_m: strideVal,
+			watts: wattsVal,
+			temp_c: tempVal,
+			moving: isMoving,
+			lat,
+			lng,
+			svg_x: svgX,
+			svg_y: svgY,
+		});
+	}
+
+	return { samples, kmMarkers };
+}
+
+/**
+ * Xây dựng chuỗi `km_series` theo từng km từ các luồng `distance`, `time`, `velocity_smooth`,
+ * `heartrate`, `altitude`, `cadence`, `watts`, `grade_smooth`.
+ */
+export function buildKmSeriesFromStreams(params: {
+	readonly sportType?: string;
+	readonly distance?: readonly number[];
+	readonly time?: readonly number[];
+	readonly velocitySmooth?: readonly number[];
+	readonly heartrate?: readonly (number | null)[];
+	readonly altitude?: readonly number[];
+	readonly cadence?: readonly (number | null)[];
+	readonly watts?: readonly (number | null)[];
+	readonly gradeSmooth?: readonly (number | null)[];
 }): StreamKmPoint[] {
 	const dist = params.distance;
 	if (!dist || dist.length < 2) {
 		return [];
 	}
 
+	const sportType = params.sportType ?? "Run";
+	const isFoot = isFootSportType(sportType);
 	const n = dist.length;
 	const startDist = dist[0] ?? 0;
 	const endDist = dist[n - 1] ?? 0;
@@ -814,6 +1503,10 @@ export function buildKmSeriesFromStreams(params: {
 		params.velocitySmooth?.length === n ? params.velocitySmooth : undefined;
 	const hr = params.heartrate?.length === n ? params.heartrate : undefined;
 	const alt = params.altitude?.length === n ? params.altitude : undefined;
+	const cad = params.cadence?.length === n ? params.cadence : undefined;
+	const watts = params.watts?.length === n ? params.watts : undefined;
+	const grade =
+		params.gradeSmooth?.length === n ? params.gradeSmooth : undefined;
 
 	const series: StreamKmPoint[] = [];
 	const maxBuckets = Math.max(1, Math.ceil(totalDistM / METERS_PER_KM));
@@ -834,8 +1527,16 @@ export function buildKmSeriesFromStreams(params: {
 		let hrCount = 0;
 		let altSum = 0;
 		let altCount = 0;
+		let firstAlt: number | null = null;
+		let lastAlt: number | null = null;
 		let velSum = 0;
 		let velCount = 0;
+		let cadSum = 0;
+		let cadCount = 0;
+		let wattsSum = 0;
+		let wattsCount = 0;
+		let gradeSum = 0;
+		let gradeCount = 0;
 
 		for (let i = 0; i < n; i++) {
 			const dVal = dist[i] ?? 0;
@@ -853,6 +1554,8 @@ export function buildKmSeriesFromStreams(params: {
 				if (typeof altVal === "number" && Number.isFinite(altVal)) {
 					altSum += altVal;
 					altCount += 1;
+					if (firstAlt === null) firstAlt = altVal;
+					lastAlt = altVal;
 				}
 			}
 			if (vel !== undefined) {
@@ -862,26 +1565,65 @@ export function buildKmSeriesFromStreams(params: {
 					velCount += 1;
 				}
 			}
+			if (cad !== undefined) {
+				const cNorm = normalizeDisplayCadence(cad[i], sportType);
+				if (cNorm !== null) {
+					cadSum += cNorm;
+					cadCount += 1;
+				}
+			}
+			if (watts !== undefined) {
+				const wVal = watts[i];
+				if (typeof wVal === "number" && Number.isFinite(wVal) && wVal >= 0) {
+					wattsSum += wVal;
+					wattsCount += 1;
+				}
+			}
+			if (grade !== undefined) {
+				const gVal = grade[i];
+				if (typeof gVal === "number" && Number.isFinite(gVal)) {
+					gradeSum += gVal;
+					gradeCount += 1;
+				}
+			}
 		}
 
 		let paceSPerKm: number | null = null;
+		let segSpeedMs: number | null = null;
 		if (time !== undefined && segDistM > 0) {
 			const t0 = interpolateTimeAtDistance(dist, time, absLow);
 			const t1 = interpolateTimeAtDistance(dist, time, absHigh);
 			const dt = Math.max(0, t1 - t0);
 			paceSPerKm = Math.max(0, Math.round(dt / (segDistM / METERS_PER_KM)));
+			if (dt > 0) segSpeedMs = segDistM / dt;
 		} else if (velCount > 0) {
 			const avgVel = velSum / velCount;
 			if (avgVel > 0) {
 				paceSPerKm = Math.max(0, Math.round(METERS_PER_KM / avgVel));
+				segSpeedMs = avgVel;
 			}
 		}
+
+		const elevDiffM =
+			firstAlt !== null && lastAlt !== null ? round1(lastAlt - firstAlt) : null;
+		const avgGradePct =
+			gradeCount > 0
+				? round1(gradeSum / gradeCount)
+				: elevDiffM !== null && segDistM >= 100
+					? round1((elevDiffM / segDistM) * 100)
+					: null;
+		const gapSPerKm = computeGapPaceSPerKm(segSpeedMs, avgGradePct, isFoot);
 
 		series.push({
 			km: k,
 			pace_s_per_km: paceSPerKm,
+			gap_s_per_km: gapSPerKm,
 			hr: hrCount > 0 ? Math.max(0, Math.round(hrSum / hrCount)) : null,
 			elev_m: altCount > 0 ? round1(altSum / altCount) : null,
+			elev_diff_m: elevDiffM,
+			grade_pct: avgGradePct,
+			cadence: cadCount > 0 ? Math.round(cadSum / cadCount) : null,
+			watts: wattsCount > 0 ? Math.round(wattsSum / wattsCount) : null,
 		});
 	}
 
@@ -1145,7 +1887,7 @@ export function createActivitiesRoutes(
 					moving_time_s: memberRow.moving_time_s,
 					avg_pace_s_per_km: avgPace,
 					...(selectedRules.activity_log.visibility === "full"
-						? { splits: parseSplitsJson(memberRow.splits_json) }
+						? { splits: parseMemberSplitsJson(memberRow.splits_json) }
 						: {}),
 					result:
 						selectedResult && memberStatus
@@ -1202,6 +1944,8 @@ export function createActivitiesRoutes(
 					eventId: selectedEvent?.id ?? null,
 				});
 
+				const ownerExtra = computeOwnerTelemetryFields(ownerRow);
+
 				const payload: ActivityOwnerDetail = {
 					tier: "owner",
 					id: activityId,
@@ -1220,11 +1964,24 @@ export function createActivitiesRoutes(
 					moving_time_s: ownerRow.moving_time_s,
 					elapsed_time_s: ownerRow.elapsed_time_s,
 					avg_pace_s_per_km: avgPace,
+					max_pace_s_per_km: ownerExtra.max_pace_s_per_km,
+					elapsed_pace_s_per_km: ownerExtra.elapsed_pace_s_per_km,
 					elev_gain_m: ownerRow.elev_gain_m ?? null,
+					elev_high_m: ownerExtra.elev_high_m,
+					elev_low_m: ownerExtra.elev_low_m,
 					avg_hr: ownerRow.avg_hr ?? null,
 					max_hr: ownerRow.max_hr ?? null,
-					avg_cadence: ownerRow.avg_cadence ?? null,
-					splits: parseSplitsJson(ownerRow.splits_json),
+					avg_cadence: ownerExtra.avg_cadence,
+					avg_stride_m: ownerExtra.avg_stride_m,
+					avg_watts: ownerExtra.avg_watts,
+					max_watts: ownerExtra.max_watts,
+					weighted_avg_watts: ownerExtra.weighted_avg_watts,
+					device_watts: ownerExtra.device_watts,
+					kilojoules: ownerExtra.kilojoules,
+					calories: ownerExtra.calories,
+					splits: ownerExtra.splits,
+					laps: ownerExtra.laps,
+					best_efforts: ownerExtra.best_efforts,
 					strava_url: `https://www.strava.com/activities/${activityId}`,
 					result:
 						selectedResult && selectedRules
@@ -1272,7 +2029,9 @@ export function createActivitiesRoutes(
 			const hasPrivateOwnerData =
 				baseRow.visibility === "only_me" ||
 				adminRow.avg_hr !== null ||
-				adminRow.splits_json !== null;
+				adminRow.splits_json !== null ||
+				adminRow.laps_json !== null ||
+				adminRow.best_efforts_json !== null;
 
 			if (user.id !== baseRow.user_id && hasPrivateOwnerData) {
 				await prepareAuditInsert(db, {
@@ -1308,6 +2067,8 @@ export function createActivitiesRoutes(
 					selectedEvent?.timezone ?? c.env.DEFAULT_TZ,
 				);
 
+			const adminExtra = computeOwnerTelemetryFields(adminRow);
+
 			const payload: ActivityAdminDetail = {
 				tier: "admin",
 				id: activityId,
@@ -1331,11 +2092,24 @@ export function createActivitiesRoutes(
 					adminRow.elapsed_time_s - adminRow.moving_time_s,
 				),
 				avg_pace_s_per_km: avgPace,
+				max_pace_s_per_km: adminExtra.max_pace_s_per_km,
+				elapsed_pace_s_per_km: adminExtra.elapsed_pace_s_per_km,
 				elev_gain_m: adminRow.elev_gain_m ?? null,
+				elev_high_m: adminExtra.elev_high_m,
+				elev_low_m: adminExtra.elev_low_m,
 				avg_hr: adminRow.avg_hr ?? null,
 				max_hr: adminRow.max_hr ?? null,
-				avg_cadence: adminRow.avg_cadence ?? null,
-				splits: parseSplitsJson(adminRow.splits_json),
+				avg_cadence: adminExtra.avg_cadence,
+				avg_stride_m: adminExtra.avg_stride_m,
+				avg_watts: adminExtra.avg_watts,
+				max_watts: adminExtra.max_watts,
+				weighted_avg_watts: adminExtra.weighted_avg_watts,
+				device_watts: adminExtra.device_watts,
+				kilojoules: adminExtra.kilojoules,
+				calories: adminExtra.calories,
+				splits: adminExtra.splits,
+				laps: adminExtra.laps,
+				best_efforts: adminExtra.best_efforts,
 				strava_url: `https://www.strava.com/activities/${activityId}`,
 				risk_score: selectedResult?.risk_score ?? 0,
 				metrics: parseMetricsJson(adminRow.metrics_json),
@@ -1514,19 +2288,55 @@ export function createActivitiesRoutes(
 			);
 		}
 
+		const track = downsampleLatLngTrack(parsedStreams.latlng?.data);
 		const points = normalizeLatLngToSvgPoints(parsedStreams.latlng?.data);
 		const kmSeries = buildKmSeriesFromStreams({
+			sportType: baseRow.sport_type,
 			distance: parsedStreams.distance?.data,
 			time: parsedStreams.time?.data,
 			velocitySmooth: parsedStreams.velocity_smooth?.data,
 			heartrate: parsedStreams.heartrate?.data,
 			altitude: parsedStreams.altitude?.data,
+			cadence: parsedStreams.cadence?.data,
+			watts: parsedStreams.watts?.data,
+			gradeSmooth: parsedStreams.grade_smooth?.data,
+		});
+		const { samples, kmMarkers } = buildTelemetrySamplesAndMarkers({
+			sportType: baseRow.sport_type,
+			distance: parsedStreams.distance?.data,
+			time: parsedStreams.time?.data,
+			velocitySmooth: parsedStreams.velocity_smooth?.data,
+			heartrate: parsedStreams.heartrate?.data,
+			altitude: parsedStreams.altitude?.data,
+			cadence: parsedStreams.cadence?.data,
+			watts: parsedStreams.watts?.data,
+			gradeSmooth: parsedStreams.grade_smooth?.data,
+			temp: parsedStreams.temp?.data,
+			moving: parsedStreams.moving?.data,
+			latlng: parsedStreams.latlng?.data,
+		});
+		const hrZones = buildHrZonesFromStreams({
+			time: parsedStreams.time?.data,
+			heartrate: parsedStreams.heartrate?.data,
+			maxHrHint: baseRow.max_hr,
+		});
+		const paceZones = buildPaceZonesFromStreams({
+			time: parsedStreams.time?.data,
+			velocitySmooth: parsedStreams.velocity_smooth?.data,
+			moving: parsedStreams.moving?.data,
+			avgSpeedHint: baseRow.average_speed,
+			isFootSport: isFootSportType(baseRow.sport_type),
 		});
 
 		const baseData: Omit<ActivityStreamsResponse, "cached"> = {
 			activity_id: activityId,
+			track,
 			points,
+			km_markers: kmMarkers,
 			km_series: kmSeries,
+			samples,
+			hr_zones: hrZones,
+			pace_zones: paceZones,
 		};
 
 		setCachedStreams(activityId, baseData, now, cacheTtlSec);
