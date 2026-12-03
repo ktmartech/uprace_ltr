@@ -1,6 +1,9 @@
-import { adminParticipantStatusSchema } from "@shared/members";
+import {
+	type AdminUserBlock,
+	adminParticipantStatusSchema,
+} from "@shared/members";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, UserMinus } from "lucide-react";
+import { Ban, LockOpen, UserMinus } from "lucide-react";
 import { useId, useState } from "react";
 import { BlockUserDialog } from "@/components/admin/BlockUserDialog";
 import { DecisionDialog } from "@/components/admin/DecisionDialog";
@@ -14,6 +17,7 @@ import {
 	adminKeys,
 	fetchEventParticipants,
 	type ParticipantFilters,
+	unblockAdminBlock,
 	updateAdminParticipant,
 } from "@/lib/admin-api";
 
@@ -42,6 +46,10 @@ export function MembersTab({
 	const [pendingTeam, setPendingTeam] = useState<PendingTeam | null>(null);
 	const [pendingRemove, setPendingRemove] = useState<Target | null>(null);
 	const [pendingBlock, setPendingBlock] = useState<Target | null>(null);
+	const [pendingUnblock, setPendingUnblock] = useState<
+		(Target & { block: AdminUserBlock }) | null
+	>(null);
+	const isGlobalUnblock = pendingUnblock?.block.event_id === null;
 
 	const query = useInfiniteQuery({
 		queryKey: adminKeys.participants(eventId, filters),
@@ -233,15 +241,41 @@ export function MembersTab({
 										</td>
 										<td className="px-3 py-2.5">
 											<div className="flex gap-1.5">
-												<Button
-													variant="outline"
-													size="sm"
-													disabled={locked || row.status === "blocked"}
-													onClick={() => setPendingBlock(target)}
-												>
-													<Ban aria-hidden />
-													<span>{copy.block}</span>
-												</Button>
+												{row.blocks.length === 0 ? (
+													<Button
+														variant="outline"
+														size="sm"
+														disabled={locked}
+														onClick={() => setPendingBlock(target)}
+													>
+														<Ban aria-hidden />
+														<span>{copy.block}</span>
+													</Button>
+												) : (
+													row.blocks.map((block) => (
+														<Button
+															key={block.id}
+															variant="outline"
+															size="sm"
+															disabled={!block.liftable}
+															title={
+																block.liftable
+																	? block.reason_public
+																	: membersCopy.users.finalizedBlock
+															}
+															onClick={() =>
+																setPendingUnblock({ ...target, block })
+															}
+														>
+															<LockOpen aria-hidden />
+															<span>
+																{block.event_id === null
+																	? copy.unblockGlobal
+																	: copy.unblock}
+															</span>
+														</Button>
+													))
+												)}
 												<Button
 													variant="outline"
 													size="sm"
@@ -310,6 +344,28 @@ export function MembersTab({
 					});
 					await refresh();
 					notifyAdminToast(copy.removeToast);
+				}}
+			/>
+			<DecisionDialog
+				open={pendingUnblock !== null}
+				onOpenChange={(open) => !open && setPendingUnblock(null)}
+				title={membersCopy.users.unblockTitle}
+				objectSummary={
+					pendingUnblock
+						? `${pendingUnblock.name} · ${pendingUnblock.block.reason_public}`
+						: undefined
+				}
+				consequences={
+					isGlobalUnblock
+						? copy.unblockGlobalConsequences
+						: membersCopy.users.unblockConsequences
+				}
+				confirmLabel={isGlobalUnblock ? copy.unblockGlobal : copy.unblock}
+				onConfirm={async (reason) => {
+					if (!pendingUnblock) return;
+					await unblockAdminBlock(pendingUnblock.block.id, { note: reason });
+					await queryClient.invalidateQueries({ queryKey: adminKeys.all });
+					notifyAdminToast(membersCopy.users.unblockToast(pendingUnblock.name));
 				}}
 			/>
 			<BlockUserDialog

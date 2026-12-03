@@ -93,6 +93,7 @@ describe("mời qua link/QR & thành viên (docs/24)", () => {
 							finished: false,
 							status: "normal",
 							override_count: 0,
+							blocks: [],
 						},
 					],
 					next_cursor: null,
@@ -110,6 +111,54 @@ describe("mời qua link/QR & thành viên (docs/24)", () => {
 		);
 		expect(screen.getByRole("alert")).toBeInTheDocument();
 		expect(api.calls.some((c) => c.method === "PUT")).toBe(false);
+	});
+
+	it("[BR-18] members tab offers unblock for a blocked athlete", async () => {
+		server.use(
+			http.get("*/api/admin/events/5/participants", () =>
+				HttpResponse.json({
+					items: [
+						{
+							user_id: 9,
+							display_name: "Lan",
+							avatar_url: null,
+							sex: "F",
+							team_id: null,
+							team_name: null,
+							joined_at: 1_796_100_000,
+							points_km: 0,
+							valid_days: 0,
+							finished: false,
+							status: "blocked",
+							override_count: 0,
+							blocks: [
+								{
+									id: 3,
+									event_id: null,
+									event_name: null,
+									reason_public: "Vi phạm thể lệ",
+									expires_at: null,
+									liftable: true,
+								},
+							],
+						},
+					],
+					next_cursor: null,
+					total: 1,
+					teams: [],
+				}),
+			),
+		);
+		renderAt(<MembersTab eventId={5} timezone="Asia/Ho_Chi_Minh" />);
+		await userEvent.click(
+			await screen.findByRole("button", {
+				name: membersCopy.members.unblockGlobal,
+			}),
+		);
+		expect(screen.getByRole("dialog")).toHaveTextContent("Vi phạm thể lệ");
+		expect(
+			screen.queryByRole("button", { name: membersCopy.members.block }),
+		).not.toBeInTheDocument();
 	});
 
 	it("[BR-18][BR-38] users page offers global block; non-owners see no role controls", async () => {

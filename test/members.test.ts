@@ -211,6 +211,24 @@ describe("tab Thành viên", () => {
 		);
 		expect(found.items.map((i) => i.user_id)).toEqual([a.id]);
 
+		const blocked = await call(`/api/admin/users/${b.id}/block`, {
+			method: "POST",
+			cookie: admin.cookie,
+			body: {
+				event_id: null,
+				reason_code: "RULE_VIOLATION",
+				reason_internal: "Ghi chú nội bộ tuyệt mật",
+			},
+		});
+		expect(blocked.status).toBe(201);
+		const after = await (
+			await call(`${base}?status=blocked`, { cookie: admin.cookie })
+		).text();
+		expect(after).not.toContain("tuyệt mật");
+		expect(
+			adminParticipantsResponseSchema.parse(JSON.parse(after)).items[0]?.blocks,
+		).toMatchObject([{ event_id: null, liftable: true }]);
+
 		const member = await call(base, { cookie: a.cookie });
 		expect(member.status).toBe(403);
 	});

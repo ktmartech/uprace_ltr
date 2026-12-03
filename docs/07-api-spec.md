@@ -158,7 +158,7 @@ Client → server (`wsClientMessageSchema`): `{ "type": "ping" }` (DO dùng `set
 |--------|------|-------|
 | GET | `/auth/strava?next=` | `next` chỉ nhận `/events/<slug>` hoặc `/events/<slug>/join`; giá trị khác bị bỏ qua. Đăng nhập xong quay về `next`, mặc định `/`. |
 | GET | `/api/public/events/:slug/preview` | Không cần đăng nhập. `eventPreviewSchema`; sự kiện nháp/khoá/chưa xuất bản → `404`. |
-| GET | `/api/admin/events/:id/participants` | Query `team` (id hoặc `none`), `status` (`normal`, `blocked`, `disconnected`, `left`), `q`, `cursor`, `limit` ≤ 100 → `adminParticipantsResponseSchema`. |
+| GET | `/api/admin/events/:id/participants` | Query `team` (id hoặc `none`), `status` (`normal`, `blocked`, `disconnected`, `left`), `q`, `cursor`, `limit` ≤ 100 → `adminParticipantsResponseSchema` (mỗi VĐV kèm `blocks[]` đang hiệu lực áp vào giải, chỉ lý do công khai). |
 | PUT | `/api/admin/events/:id/participants/:userId` | Thêm lỗi `409 HAS_OVERRIDES` khi gỡ VĐV có override trong sự kiện đã bắt đầu (BR-39). |
 | GET | `/api/admin/users` | Danh sách người dùng. Query `q`, `role`, `status` (`normal`, `blocked`, `disconnected`, `left`), `offset`, `limit` ≤ 100 → `adminUsersResponseSchema` (kèm các lệnh chặn đang hiệu lực, chỉ lý do công khai; `viewer_is_owner`). |
 | POST | `/api/admin/users/:id/role` | Chỉ Chủ hệ thống. `{ role, reason }`; audit `grant_admin` / `revoke_admin`. Lỗi `403 OWNER_PROTECTED`, `409 LAST_ADMIN`, `409 ROLE_UNCHANGED`. BR-42: bổ nhiệm người đang bị chặn → `409 TARGET_BLOCKED`. |

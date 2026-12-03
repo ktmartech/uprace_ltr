@@ -67,6 +67,20 @@ export type AdminParticipantsQuery = z.infer<
 	typeof adminParticipantsQuerySchema
 >;
 
+export const adminUserBlockSchema = z
+	.object({
+		id: z.number().int().positive(),
+		/** `null` = chặn toàn CLB. */
+		event_id: z.number().int().positive().nullable(),
+		event_name: z.string().nullable(),
+		reason_public: z.string(),
+		expires_at: z.number().int().nullable(),
+		/** `false` = chặn trong giải đã chốt, không gỡ được (BR-15). */
+		liftable: z.boolean(),
+	})
+	.strict();
+export type AdminUserBlock = z.infer<typeof adminUserBlockSchema>;
+
 export const adminParticipantRowSchema = z
 	.object({
 		user_id: z.number().int().positive(),
@@ -81,6 +95,8 @@ export const adminParticipantRowSchema = z
 		finished: z.boolean(),
 		status: adminParticipantStatusSchema,
 		override_count: z.number().int().nonnegative(),
+		/** Lệnh chặn đang hiệu lực áp vào giải này (theo giải hoặc toàn CLB). */
+		blocks: z.array(adminUserBlockSchema),
 	})
 	.strict();
 export type AdminParticipantRow = z.infer<typeof adminParticipantRowSchema>;
@@ -127,20 +143,6 @@ export const adminUsersQuerySchema = z
 	})
 	.strict();
 export type AdminUsersQuery = z.infer<typeof adminUsersQuerySchema>;
-
-export const adminUserBlockSchema = z
-	.object({
-		id: z.number().int().positive(),
-		/** `null` = chặn toàn CLB. */
-		event_id: z.number().int().positive().nullable(),
-		event_name: z.string().nullable(),
-		reason_public: z.string(),
-		expires_at: z.number().int().nullable(),
-		/** `false` = chặn trong giải đã chốt, không gỡ được (BR-15). */
-		liftable: z.boolean(),
-	})
-	.strict();
-export type AdminUserBlock = z.infer<typeof adminUserBlockSchema>;
 
 export const adminUserRowSchema = z
 	.object({

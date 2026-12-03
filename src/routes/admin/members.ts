@@ -36,7 +36,6 @@ interface ParticipantDbRow {
 	points_km: number | null;
 	valid_days: number | null;
 	finished: number | null;
-	blocked: number;
 	override_count: number;
 }
 
@@ -67,11 +66,23 @@ function userStatus(
 	return "normal";
 }
 
+function groupBlocks(
+	rows: readonly UserBlockDbRow[],
+): Map<number, AdminUserBlock[]> {
+	const byUser = new Map<number, AdminUserBlock[]>();
+	for (const { user_id, liftable, ...block } of rows) {
+		const list = byUser.get(user_id) ?? [];
+		list.push({ ...block, liftable: liftable === 1 });
+		byUser.set(user_id, list);
+	}
+	return byUser;
+}
+
 function participantStatus(
-	row: ParticipantDbRow,
+	row: ParticipantDbRow & { blocks: readonly AdminUserBlock[] },
 ): AdminParticipantRow["status"] {
 	if (row.anonymized === 1) return "left";
-	if (row.blocked === 1) return "blocked";
+	if (row.blocks.length > 0) return "blocked";
 	if (row.user_status === "revoked") return "disconnected";
 	return "normal";
 }
@@ -110,19 +121,13 @@ export function createAdminMembersRoutes(options: AdminRouteOptions = {}) {
 				parsePositiveIntId(c.req.param("id"), "id"),
 			);
 
-			const [partRes, teamRes] = await db.batch([
+			const [partRes, teamRes, partBlockRes] = await db.batch([
 				db
 					.prepare(
 						`SELECT ep.user_id, ep.team_id, t.name AS team_name, ep.joined_at,
 							u.display_name, u.avatar_url, u.sex, u.status AS user_status,
 							CASE WHEN u.strava_athlete_id < 0 THEN 1 ELSE 0 END AS anonymized,
 							s.points_km, s.valid_days, s.finished,
-							EXISTS (
-								SELECT 1 FROM user_blocks b
-								WHERE b.user_id = ep.user_id AND b.status = 'active'
-								  AND (b.event_id IS NULL OR b.event_id = ep.event_id)
-								  AND (b.expires_at IS NULL OR b.expires_at > ?2)
-							) AS blocked,
 							(SELECT COUNT(*) FROM activity_results ar
 							 WHERE ar.event_id = ep.event_id AND ar.user_id = ep.user_id
 							   AND ar.override_status IS NOT NULL) AS override_count
@@ -133,7 +138,7 @@ export function createAdminMembersRoutes(options: AdminRouteOptions = {}) {
 						 WHERE ep.event_id = ?1
 						 ORDER BY ep.joined_at DESC, ep.user_id DESC`,
 					)
-					.bind(ev.id, now),
+					.bind(ev.id),
 				db
 					.prepare(
 						`SELECT t.id, t.name,
@@ -142,9 +147,28 @@ export function createAdminMembersRoutes(options: AdminRouteOptions = {}) {
 						 FROM teams t WHERE t.event_id = ?1 ORDER BY t.id`,
 					)
 					.bind(ev.id),
+				db
+					.prepare(
+						`SELECT b.id, b.user_id, b.event_id, e.name AS event_name,
+							b.reason_public, b.expires_at,
+							COALESCE(e.status != 'finalized', 1) AS liftable
+						 FROM user_blocks b
+						 JOIN event_participants ep ON ep.user_id = b.user_id AND ep.event_id = ?1
+						 LEFT JOIN events e ON e.id = b.event_id
+						 WHERE b.status = 'active'
+						   AND (b.event_id IS NULL OR b.event_id = ?1)
+						   AND (b.expires_at IS NULL OR b.expires_at > ?2)
+						 ORDER BY b.event_id IS NOT NULL, b.id`,
+					)
+					.bind(ev.id, now),
 			]);
 
-			const all = (partRes?.results ?? []) as ParticipantDbRow[];
+			const blocksByUser = groupBlocks(
+				(partBlockRes?.results ?? []) as UserBlockDbRow[],
+			);
+			const all = ((partRes?.results ?? []) as ParticipantDbRow[]).map(
+				(row) => ({ ...row, blocks: blocksByUser.get(row.user_id) ?? [] }),
+			);
 			const filtered = all.filter(
 				(row) =>
 					(query.team === undefined ||
@@ -184,6 +208,7 @@ export function createAdminMembersRoutes(options: AdminRouteOptions = {}) {
 						finished: row.finished === 1,
 						status: participantStatus(row),
 						override_count: Number(row.override_count),
+						blocks: row.blocks,
 					})),
 					next_cursor:
 						last && start + page.length < filtered.length
@@ -224,13 +249,9 @@ export function createAdminMembersRoutes(options: AdminRouteOptions = {}) {
 					.bind(nowFn()),
 			]);
 
-			const blocksByUser = new Map<number, AdminUserBlock[]>();
-			for (const { user_id, ...block } of (blockRes?.results ??
-				[]) as UserBlockDbRow[]) {
-				const list = blocksByUser.get(user_id) ?? [];
-				list.push({ ...block, liftable: block.liftable === 1 });
-				blocksByUser.set(user_id, list);
-			}
+			const blocksByUser = groupBlocks(
+				(blockRes?.results ?? []) as UserBlockDbRow[],
+			);
 
 			const rows = ((userRes?.results ?? []) as UserDbRow[])
 				.map((row): AdminUserRow => {

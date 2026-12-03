@@ -52,6 +52,12 @@ export const membersCopy = {
 		finished: "Hoàn thành",
 		changeTeamAria: (name: string) => `Đổi đội cho ${name}`,
 		block: "Chặn",
+		unblock: "Gỡ chặn",
+		unblockGlobal: "Gỡ chặn toàn CLB",
+		unblockGlobalConsequences: [
+			"Lệnh chặn này áp dụng cho cả CLB: gỡ ở đây sẽ gỡ ở mọi giải.",
+			"Quyết định được ghi vào nhật ký.",
+		],
 		remove: "Gỡ",
 		hasOverrides: (n: number) => `${n} quyết định duyệt tay`,
 		changeTeamTitle: "Đổi đội cho vận động viên",
