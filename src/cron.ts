@@ -17,7 +17,9 @@ import { prepareAuditInsert } from "./services/audit";
 import { notifyLeaderboard } from "./services/notify-leaderboard";
 import type { ActivitySource } from "./sources/activity-source";
 import { resumePendingBackfills } from "./strava/backfill";
+import { isNearLimit } from "./strava/client";
 import { type ReconcileSummary, runReconcile } from "./strava/reconcile";
+import { listGpsPendingActivities, verifyActivityGps } from "./strava/streams";
 import {
 	type ProcessWebhookResult,
 	processWebhookEvent,
@@ -31,6 +33,8 @@ export const MAX_WEBHOOK_RETRY_ATTEMPTS = 5;
 export const MAX_WEBHOOK_RETRY_BATCH = 20;
 export const DEFAULT_CRON_MAX_DURATION_MS = 25_000;
 export const DEFAULT_CRON_MAX_STRAVA_CALLS = 25;
+/** Số hoạt động `NO_GPS` tối đa xác minh qua streams mỗi lượt cron 5 phút. */
+export const MAX_GPS_VERIFY_BATCH = 5;
 /** Giữ `webhook_events` đã xong/bỏ qua/hết lượt thử trong 30 ngày rồi xoá (review P2). */
 export const WEBHOOK_RETENTION_SECONDS = 30 * 24 * 60 * 60;
 /** Giữ `backfill_jobs` đã hoàn tất (`status = 'done'`) trong 30 ngày rồi xoá (T4.12). */
@@ -378,6 +382,61 @@ async function purgeStaleRateLimits(
 	return res.meta.changes ?? 0;
 }
 
+async function verifyPendingGps(
+	env: Env,
+	opts: {
+		readonly stravaFetch: typeof fetch;
+		readonly now: () => number;
+		readonly nearLimitRatio?: number;
+		readonly shouldStop: () => boolean;
+		readonly logSink?: (line: string) => void;
+	},
+): Promise<void> {
+	const pending = await listGpsPendingActivities(env.DB, MAX_GPS_VERIFY_BATCH);
+	const changedEventIds = new Set<number>();
+	const affectedUserIds = new Set<number>();
+
+	for (const item of pending) {
+		if (opts.shouldStop()) break;
+		try {
+			const res = await verifyActivityGps({
+				env,
+				userId: item.user_id,
+				activityId: item.id,
+				stravaFetch: opts.stravaFetch,
+				now: opts.now,
+			});
+			if (res.evalSummary) {
+				affectedUserIds.add(item.user_id);
+				for (const evId of res.evalSummary.evaluatedEventIds) {
+					changedEventIds.add(evId);
+				}
+			}
+			if (
+				res.skippedReason === "rate_limited" ||
+				isNearLimit(res.rateLimit, opts.nearLimitRatio)
+			) {
+				break;
+			}
+		} catch {
+			// Lỗi tạm thời (mạng, 5xx, token) → giữ nguyên để lượt sau thử lại, không chặn VĐV khác
+			(opts.logSink ?? console.warn)(
+				JSON.stringify({
+					level: "warn",
+					event: "gps_verify_failed",
+					activityId: item.id,
+				}),
+			);
+		}
+	}
+
+	if (changedEventIds.size > 0) {
+		await notifyLeaderboard(env, [...changedEventIds], [...affectedUserIds], {
+			logSink: opts.logSink,
+		});
+	}
+}
+
 async function runFiveMinuteQueueCron(
 	env: Env,
 	options: CronRunOptions,
@@ -477,6 +536,17 @@ async function runFiveMinuteQueueCron(
 		) {
 			stoppedByBudget = true;
 		}
+	}
+
+	// 4. Xác minh qua streams các hoạt động đang bị `NO_GPS` (backfill, đối soát, dữ liệu cũ — BR-06)
+	if (!stoppedByBudget && !isOverTimeBudget() && !isOverCallBudget()) {
+		await verifyPendingGps(env, {
+			stravaFetch: countingStravaFetch,
+			now: nowFn,
+			nearLimitRatio: options.nearLimitRatio,
+			shouldStop: () => isOverTimeBudget() || isOverCallBudget(),
+			logSink: options.cronLogSink,
+		});
 	}
 
 	return {

@@ -135,6 +135,28 @@ describe("src/strava/mapper.ts — mapActivity, mapSummaryActivity & diffActivit
 		expect(row.visibility).toBe("only_me");
 	});
 
+	it("BR-06: has_gps = 1 khi summary_polyline rỗng nhưng còn map.polyline hoặc start_latlng", async () => {
+		const opts = { userId: 7, firstSeenAt: FIRST_SEEN, now: NOW };
+		const fromPolyline = await mapActivity(
+			{
+				...WATCH_RUN_DETAIL,
+				map: { summary_polyline: "", polyline: WATCH_RUN_FULL_POLYLINE },
+				start_latlng: [],
+			},
+			opts,
+		);
+		const fromStart = await mapActivity(
+			{ ...WATCH_RUN_DETAIL, map: { summary_polyline: null } },
+			opts,
+		);
+
+		for (const row of [fromPolyline, fromStart]) {
+			expect(row.has_gps).toBe(1);
+			expect(row.polyline_hash).toBeNull();
+			expect(JSON.stringify(row)).not.toContain(WATCH_RUN_FULL_POLYLINE);
+		}
+	});
+
 	it("4) maps Ride with bike gear_id ('b...') and device_watts = 1", async () => {
 		const row = await mapActivity(RIDE_DETAIL, {
 			userId: 7,

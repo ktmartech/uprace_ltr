@@ -50,7 +50,11 @@ ON CONFLICT(id) DO UPDATE SET
   start_date_local = excluded.start_date_local,
   manual           = excluded.manual,
   trainer          = excluded.trainer,
-  has_gps          = excluded.has_gps,
+  has_gps          = CASE
+    WHEN excluded.has_gps = 1 THEN 1
+    WHEN activities.has_gps = 1 AND activities.stream_hash IS NOT NULL AND activities.polyline_hash IS excluded.polyline_hash AND abs(excluded.distance_m - activities.distance_m) <= 1e-6 THEN 1
+    ELSE excluded.has_gps
+  END,
   device_name      = COALESCE(excluded.device_name, activities.device_name),
   average_speed    = excluded.average_speed,
   max_speed        = excluded.max_speed,
@@ -267,7 +271,8 @@ export function prepareUpdateActivityStreams(
 	return db
 		.prepare(
 			`UPDATE activities
-			 SET stream_hash        = ?1,
+			 SET has_gps            = CASE WHEN ?1 IS NOT NULL THEN 1 ELSE has_gps END,
+				     stream_hash        = ?1,
 			     metrics_json       = ?2,
 			     hr_coverage        = ?3,
 			     hr_speed_corr      = ?4,

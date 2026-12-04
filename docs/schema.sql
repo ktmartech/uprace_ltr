@@ -158,6 +158,9 @@ CREATE TABLE activities (
 CREATE INDEX idx_activities_user_start ON activities(user_id, start_at);
 CREATE INDEX idx_activities_stream_hash ON activities(stream_hash) WHERE stream_hash IS NOT NULL;
 CREATE INDEX idx_activities_polyline_hash ON activities(polyline_hash) WHERE polyline_hash IS NOT NULL;
+CREATE INDEX idx_activities_gps_pending ON activities(start_at)
+  WHERE has_gps = 0 AND manual = 0 AND trainer = 0
+    AND distance_m > 0 AND streams_checked_at IS NULL AND deleted_at IS NULL;
 
 -- Lịch sử thay đổi quan trọng của hoạt động (phát hiện đổi môn Ride → Run...)
 CREATE TABLE activity_changes (

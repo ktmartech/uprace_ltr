@@ -35,7 +35,10 @@ import {
 	StravaReauthRequiredError,
 } from "../strava/client";
 import { diffActivity } from "../strava/mapper";
-import { maybeEnrichActivityWithStreams } from "../strava/streams";
+import {
+	maybeEnrichActivityWithStreams,
+	verifyActivityGps,
+} from "../strava/streams";
 
 const SAFE_ERROR_CODE_RE = /^[A-Za-z0-9_:-]{1,64}$/;
 
@@ -510,12 +513,20 @@ export async function processWebhookEvent(
 		]);
 
 		const evalSummary = await evaluateUserAllEvents(db, user.id, now);
+		// Bị `NO_GPS` vì Strava không trả tuyến đường → hỏi streams trước khi kết luận (BR-06)
+		const gpsRes = await verifyActivityGps({
+			env,
+			userId: user.id,
+			activityId: activity.row.id,
+			stravaFetch: options.stravaFetch,
+			now: nowFn,
+		});
 		const streamRes = await maybeEnrichActivityWithStreams({
 			env,
 			userId: user.id,
 			activityId: activity.row.id,
 			evalSummary,
-			lastRateLimit: rateLimit,
+			lastRateLimit: gpsRes.rateLimit ?? rateLimit,
 			stravaFetch: options.stravaFetch,
 			now: nowFn,
 		});
@@ -523,6 +534,9 @@ export async function processWebhookEvent(
 
 		const changedEventIds = [
 			...changedEventIdsFromEvaluation(evalSummary),
+			...(gpsRes.evalSummary
+				? changedEventIdsFromEvaluation(gpsRes.evalSummary)
+				: []),
 			...(streamRes.evalSummary
 				? changedEventIdsFromEvaluation(streamRes.evalSummary)
 				: []),
@@ -573,6 +587,16 @@ export async function processWebhookEvent(
 		}
 
 		const safeCode = toSafeWebhookErrorCode(err);
+		if (err instanceof StravaApiError && err.invalidFields.length > 0) {
+			(options.logSink ?? console.warn)(
+				JSON.stringify({
+					level: "warn",
+					event: "strava_malformed_response",
+					webhookEventId: webhookRow.id,
+					fields: err.invalidFields,
+				}),
+			);
+		}
 		await markWebhookFailed(db, webhookRow.id, safeCode);
 		return {
 			webhookEventId,

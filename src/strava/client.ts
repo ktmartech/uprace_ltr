@@ -97,16 +97,20 @@ export class StravaApiError extends AppError {
 	/** HTTP status Strava trả về; `0` = lỗi mạng hoặc phản hồi không hợp lệ. */
 	readonly upstreamStatus: number;
 	readonly rateLimit: RateLimitInfo | null;
+	/** Tên các trường không đúng định dạng (chỉ tên, không bao giờ kèm giá trị). */
+	readonly invalidFields: readonly string[];
 
 	constructor(
 		upstreamStatus: number,
 		message: string,
 		rateLimit: RateLimitInfo | null = null,
+		invalidFields: readonly string[] = [],
 	) {
 		super("UPSTREAM_ERROR", 502, message);
 		this.name = "StravaApiError";
 		this.upstreamStatus = upstreamStatus;
 		this.rateLimit = rateLimit;
+		this.invalidFields = invalidFields;
 	}
 }
 

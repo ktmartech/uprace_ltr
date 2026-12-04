@@ -16,6 +16,7 @@ Xem bảng điểm tại `docs/09` §6. Ngưỡng: <25 OK, 25-49 review, ≥50 r
 
 ## Streams
 - Gọi `GET /activities/{id}/streams` cho hoạt động qua luật cứng.
+- Ngoại lệ duy nhất: hoạt động bị `NO_GPS` được gọi streams một lần để xác minh GPS (`docs/09` §4).
 - Tính chỉ số dẫn xuất (peak_speed_60s, pct_time_over_x, speed_cv, cadence_zero_pct, hr_speed_corr, hr_warmup_rise, gps_jump_count, polyline_hash, stream_hash...).
 - **Bỏ luồng thô**, chỉ lưu `metrics_json`.
 - Khi sát quota (>80%): chỉ gọi streams nếu risk ≥ 15 hoặc top 20 BXH hoặc >15km.

@@ -843,3 +843,162 @@ export async function maybeEnrichActivityWithStreams(
 		evalSummary: rescoredSummary,
 	};
 }
+
+// ───────────── Xác minh GPS khi Strava không trả tuyến đường (BR-06, docs/09 §4) ─────────────
+
+/** Điều kiện phải khớp `WHERE` của `idx_activities_gps_pending` để truy vấn dùng chỉ mục. */
+const GPS_PENDING_SQL = `SELECT a.id, a.user_id
+FROM activities a
+WHERE a.has_gps = 0 AND a.manual = 0 AND a.trainer = 0
+  AND a.distance_m > 0 AND a.streams_checked_at IS NULL AND a.deleted_at IS NULL
+  AND (?1 IS NULL OR a.id = ?1)
+  AND EXISTS (SELECT 1 FROM strava_tokens t WHERE t.user_id = a.user_id)
+  AND EXISTS (
+    SELECT 1 FROM events e
+    JOIN activity_results ar ON ar.event_id = e.id AND ar.activity_id = a.id
+    WHERE e.status IN ('upcoming', 'running', 'grace', 'awaiting_finalize')
+      AND e.blocked_at IS NULL
+      AND ar.reasons_json LIKE '%"NO_GPS"%'
+  )
+ORDER BY a.start_at DESC
+LIMIT ?2`;
+
+export interface GpsPendingActivity {
+	readonly id: number;
+	readonly user_id: number;
+}
+
+/** Hoạt động đang bị `NO_GPS` ở giải chưa chốt mà chưa từng hỏi streams (mới nhất trước). */
+export async function listGpsPendingActivities(
+	db: D1Database,
+	limit: number,
+	activityId: number | null = null,
+): Promise<GpsPendingActivity[]> {
+	const { results } = await db
+		.prepare(GPS_PENDING_SQL)
+		.bind(activityId, limit)
+		.all<GpsPendingActivity>();
+	return results;
+}
+
+export interface VerifyActivityGpsParams {
+	readonly env: Env;
+	readonly userId: number;
+	readonly activityId: number;
+	readonly stravaFetch?: typeof fetch;
+	readonly now?: () => number;
+}
+
+export interface VerifyActivityGpsResult {
+	readonly fetched: boolean;
+	readonly rateLimit: RateLimitInfo | null;
+	readonly evalSummary?: EvaluateUserAllEventsResult;
+	readonly skippedReason?: "not_needed" | "rate_limited";
+}
+
+/** Chỉ lưu chỉ số dẫn xuất khi một sự kiện của VĐV đã bật streams; nếu không thì chỉ giữ cờ GPS + hash. */
+async function findStreamMetricRules(
+	db: D1Database,
+	activityId: number,
+): Promise<Rules | null> {
+	const { results } = await db
+		.prepare(
+			`SELECT e.rules_json
+			 FROM activity_results ar
+			 JOIN events e ON e.id = ar.event_id
+			 WHERE ar.activity_id = ?1`,
+		)
+		.bind(activityId)
+		.all<{ rules_json: string }>();
+	for (const row of results) {
+		const rules = parseRules(row.rules_json);
+		if (rules.anti_cheat.enabled && rules.anti_cheat.fetch_streams !== "off") {
+			return rules;
+		}
+	}
+	return null;
+}
+
+/**
+ * Gọi `/streams` cho hoạt động đang bị `NO_GPS`: có luồng `latlng` thì đặt `has_gps = 1`,
+ * không có thì đánh dấu đã kiểm tra (không hỏi lại), rồi chấm lại VĐV. Toạ độ thô không được lưu.
+ */
+export async function verifyActivityGps(
+	params: VerifyActivityGpsParams,
+): Promise<VerifyActivityGpsResult> {
+	const db = params.env.DB;
+	const nowFn = params.now ?? (() => Math.floor(Date.now() / 1000));
+	const pending = await listGpsPendingActivities(db, 1, params.activityId);
+	if (pending[0]?.user_id !== params.userId) {
+		return { fetched: false, rateLimit: null, skippedReason: "not_needed" };
+	}
+
+	const client = new StravaClient({
+		db,
+		clientId: params.env.STRAVA_CLIENT_ID,
+		clientSecret: params.env.STRAVA_CLIENT_SECRET,
+		tokenEncKey: params.env.TOKEN_ENC_KEY,
+		fetch: params.stravaFetch,
+		now: nowFn,
+	});
+	const metricRules = await findStreamMetricRules(db, params.activityId);
+
+	let rateLimit: RateLimitInfo | null = null;
+	let computed: ComputedStreamSummary = {
+		streamHash: null,
+		metrics: null,
+		hrCoverage: null,
+		hrSpeedCorr: null,
+		hrWarmupRise: null,
+	};
+	try {
+		const res = await client.request(
+			params.userId,
+			`/activities/${params.activityId}/streams`,
+			{ query: { keys: STRAVA_STREAM_KEYS, key_by_type: true } },
+		);
+		rateLimit = res.rateLimit;
+		computed = await computeStreamMetrics(res.data, {
+			speedShareThresholdMs:
+				metricRules?.anti_cheat.soft.speed_share_threshold_ms,
+			gpsJumpSpeedMs: metricRules?.anti_cheat.soft.gps_jump_speed_ms,
+		});
+	} catch (err) {
+		if (err instanceof RateLimitedError) {
+			return {
+				fetched: false,
+				rateLimit: err.rateLimit,
+				skippedReason: "rate_limited",
+			};
+		}
+		if (
+			!(err instanceof StravaApiError) ||
+			(err.upstreamStatus !== 404 && err.upstreamStatus !== 403)
+		) {
+			throw err;
+		}
+		rateLimit = err.rateLimit;
+	}
+
+	const keep = metricRules !== null;
+	const now = nowFn();
+	await prepareUpdateActivityStreams(db, {
+		activityId: params.activityId,
+		userId: params.userId,
+		streamHash: computed.streamHash,
+		metricsJson:
+			keep && computed.metrics !== null
+				? JSON.stringify(computed.metrics)
+				: null,
+		hrCoverage: keep ? computed.hrCoverage : null,
+		hrSpeedCorr: keep ? computed.hrSpeedCorr : null,
+		hrWarmupRise: keep ? computed.hrWarmupRise : null,
+		streamsCheckedAt: now,
+	}).run();
+
+	return {
+		fetched: true,
+		rateLimit,
+		evalSummary: await evaluateUserAllEvents(db, params.userId, now),
+	};
+}

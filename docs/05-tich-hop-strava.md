@@ -122,7 +122,7 @@ Mapping sang bảng `activities`:
 | `moving_time`, `elapsed_time` | `moving_time_s`, `elapsed_time_s` | Pace UpRace-style dựa trên **moving_time** (cấu hình được dùng elapsed). |
 | `start_date` (ISO UTC) | `start_at` | |
 | `manual`, `trainer` | `manual`, `trainer` | |
-| `map.summary_polyline` khác rỗng | `has_gps` | Không lưu polyline. |
+| `map.summary_polyline` hoặc `map.polyline` khác rỗng, hoặc có `start_latlng` | `has_gps` | Không lưu polyline. Cả ba đều trống mà bị `NO_GPS` → xác minh qua streams ([09 §4](09-chong-gian-lan-va-truong-du-lieu.md)). |
 | `device_name` | `device_name` | "Garmin Forerunner 255", "Strava App"… dùng ưu tiên dedupe. |
 | `splits_metric[]` | `splits_json` | Rút gọn `[{d, t, et?, elev?, hr?, gap_s_per_km?, zone?}]` (member `visibility='full'` chỉ chiếu `{d, t}`). |
 | `laps[]` | `laps_json` | Vòng bấm đồng hồ rút gọn (chỉ `owner` & `admin`). |

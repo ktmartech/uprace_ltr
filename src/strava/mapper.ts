@@ -1,8 +1,8 @@
 /**
  * Mapper phản hồi Strava API v3 → hàng bảng `activities` & `activity_changes` (T2.4 — docs/05 §4, docs/09 §2).
  * Quy tắc bảo mật & riêng tư (rule 04, 07, 08):
- * - Zod chỉ giữ các trường cần thiết (bỏ description, photos, segment_efforts, map.polyline…).
- * - `summary_polyline` chỉ dùng để tính `has_gps` và băm SHA-256 (`polyline_hash`), TUYỆT ĐỐI không lưu polyline.
+ * - Zod chỉ giữ các trường cần thiết (bỏ description, photos, segment_efforts…).
+ * - Polyline chỉ dùng để tính `has_gps`, riêng `summary_polyline` băm SHA-256 (`polyline_hash`); TUYỆT ĐỐI không lưu polyline.
  * - `start_lat` / `start_lng` làm tròn 2 chữ số thập phân (~1,1 km) để không lộ địa chỉ nhà.
  * - `name` lọc ký tự điều khiển và giới hạn tối đa 120 ký tự.
  */
@@ -43,6 +43,26 @@ export function normalizeDisplayCadence(
 	return Math.round(adjusted * 10) / 10;
 }
 
+/** Trường phụ (không quyết định chấm điểm hay quyền riêng tư): sai định dạng thì bỏ riêng trường đó. */
+function lenient<T extends z.ZodType>(schema: T) {
+	return schema.optional().catch(undefined);
+}
+
+/** Mảng phụ: chỉ bỏ phần tử hỏng, giữ phần còn lại. */
+function lenientArray<T extends z.ZodType>(item: T) {
+	return lenient(
+		z
+			.array(z.unknown())
+			.transform((arr) =>
+				arr.flatMap((raw): z.output<T>[] => {
+					const parsed = item.safeParse(raw);
+					return parsed.success ? [parsed.data] : [];
+				}),
+			)
+			.nullable(),
+	);
+}
+
 /**
  * Strava trả `start_latlng` là `[lat, lng]`, `[]` (khi không có GPS / nhập tay / vùng ẩn), hoặc `null`.
  */
@@ -69,41 +89,42 @@ const stravaLatLngSchema = z
 const stravaMapSchema = z
 	.object({
 		summary_polyline: z.string().nullable().optional(),
+		polyline: z.string().nullable().optional(),
 	})
 	.nullable()
 	.optional();
 
 const stravaSplitMetricSchema = z.object({
 	distance: z.number().nonnegative(),
-	moving_time: z.number().nonnegative().optional(),
-	elapsed_time: z.number().nonnegative().optional(),
-	elevation_difference: z.number().finite().nullable().optional(),
-	average_heartrate: z.number().nonnegative().nullable().optional(),
-	average_grade_adjusted_speed: z.number().nonnegative().nullable().optional(),
-	pace_zone: z.number().int().nonnegative().nullable().optional(),
+	moving_time: lenient(z.number().nonnegative()),
+	elapsed_time: lenient(z.number().nonnegative()),
+	elevation_difference: lenient(z.number().finite().nullable()),
+	average_heartrate: lenient(z.number().nonnegative().nullable()),
+	average_grade_adjusted_speed: lenient(z.number().nonnegative().nullable()),
+	pace_zone: lenient(z.number().int().nonnegative().nullable()),
 });
 
 const stravaLapSchema = z.object({
-	lap_index: z.number().int().positive().optional(),
-	name: z.string().nullable().optional(),
+	lap_index: lenient(z.number().int().positive()),
+	name: lenient(z.string().nullable()),
 	distance: z.number().nonnegative(),
-	moving_time: z.number().nonnegative().optional(),
-	elapsed_time: z.number().nonnegative().optional(),
-	average_speed: z.number().nonnegative().nullable().optional(),
-	max_speed: z.number().nonnegative().nullable().optional(),
-	total_elevation_gain: z.number().finite().nullable().optional(),
-	average_heartrate: z.number().nonnegative().nullable().optional(),
-	max_heartrate: z.number().nonnegative().nullable().optional(),
-	average_cadence: z.number().nonnegative().nullable().optional(),
-	average_watts: z.number().nonnegative().nullable().optional(),
+	moving_time: lenient(z.number().nonnegative()),
+	elapsed_time: lenient(z.number().nonnegative()),
+	average_speed: lenient(z.number().nonnegative().nullable()),
+	max_speed: lenient(z.number().nonnegative().nullable()),
+	total_elevation_gain: lenient(z.number().finite().nullable()),
+	average_heartrate: lenient(z.number().nonnegative().nullable()),
+	max_heartrate: lenient(z.number().nonnegative().nullable()),
+	average_cadence: lenient(z.number().nonnegative().nullable()),
+	average_watts: lenient(z.number().nonnegative().nullable()),
 });
 
 const stravaBestEffortSchema = z.object({
 	name: z.string().min(1),
 	distance: z.number().nonnegative(),
-	moving_time: z.number().nonnegative().optional(),
-	elapsed_time: z.number().nonnegative().optional(),
-	pr_rank: z.number().int().min(1).max(3).nullable().optional(),
+	moving_time: lenient(z.number().nonnegative()),
+	elapsed_time: lenient(z.number().nonnegative()),
+	pr_rank: lenient(z.number().int().min(1).max(3).nullable()),
 });
 
 const stravaBaseFields = {
@@ -111,42 +132,42 @@ const stravaBaseFields = {
 	athlete: z.object({
 		id: z.number().int().positive(),
 	}),
-	name: z.string().nullable().optional(),
+	name: lenient(z.string().nullable()),
 	sport_type: z.string().optional(),
 	type: z.string().optional(),
 	distance: z.number().nonnegative(),
 	moving_time: z.number().nonnegative(),
 	elapsed_time: z.number().nonnegative(),
-	total_elevation_gain: z.number().nullable().optional(),
-	elev_high: z.number().finite().nullable().optional(),
-	elev_low: z.number().finite().nullable().optional(),
+	total_elevation_gain: lenient(z.number().nullable()),
+	elev_high: lenient(z.number().finite().nullable()),
+	elev_low: lenient(z.number().finite().nullable()),
 	start_date: z.string().min(1),
-	start_date_local: z.string().nullable().optional(),
-	utc_offset: z.number().finite().nullable().optional(),
-	start_latlng: stravaLatLngSchema,
-	end_latlng: stravaLatLngSchema,
-	map: stravaMapSchema,
+	start_date_local: lenient(z.string().nullable()),
+	utc_offset: lenient(z.number().finite().nullable()),
+	start_latlng: stravaLatLngSchema.catch(null),
+	end_latlng: stravaLatLngSchema.catch(null),
+	map: stravaMapSchema.catch(undefined),
 	trainer: z.boolean().optional().default(false),
 	manual: z.boolean().optional().default(false),
 	private: z.boolean().optional(),
 	visibility: z.enum(["everyone", "followers_only", "only_me"]).optional(),
 	flagged: z.boolean().optional().default(false),
 	gear_id: z.string().nullable().optional(),
-	device_name: z.string().nullable().optional(),
-	external_id: z.string().nullable().optional(),
-	upload_id: z.number().int().nullable().optional(),
-	average_speed: z.number().nonnegative().nullable().optional(),
-	max_speed: z.number().nonnegative().nullable().optional(),
-	average_cadence: z.number().nonnegative().nullable().optional(),
-	average_watts: z.number().nonnegative().nullable().optional(),
-	max_watts: z.number().nonnegative().nullable().optional(),
-	weighted_average_watts: z.number().nonnegative().nullable().optional(),
+	device_name: lenient(z.string().nullable()),
+	external_id: lenient(z.string().nullable()),
+	upload_id: lenient(z.number().int().nullable()),
+	average_speed: lenient(z.number().nonnegative().nullable()),
+	max_speed: lenient(z.number().nonnegative().nullable()),
+	average_cadence: lenient(z.number().nonnegative().nullable()),
+	average_watts: lenient(z.number().nonnegative().nullable()),
+	max_watts: lenient(z.number().nonnegative().nullable()),
+	weighted_average_watts: lenient(z.number().nonnegative().nullable()),
 	device_watts: z.boolean().nullable().optional(),
-	kilojoules: z.number().nonnegative().nullable().optional(),
-	calories: z.number().nonnegative().nullable().optional(),
+	kilojoules: lenient(z.number().nonnegative().nullable()),
+	calories: lenient(z.number().nonnegative().nullable()),
 	has_heartrate: z.boolean().optional().default(false),
-	average_heartrate: z.number().positive().nullable().optional(),
-	max_heartrate: z.number().positive().nullable().optional(),
+	average_heartrate: lenient(z.number().positive().nullable()),
+	max_heartrate: lenient(z.number().positive().nullable()),
 };
 
 function hasResolvableSportType(data: {
@@ -168,9 +189,9 @@ function isValidIsoTimestamp(raw: string): boolean {
 export const stravaActivityDetailSchema = z
 	.object({
 		...stravaBaseFields,
-		splits_metric: z.array(stravaSplitMetricSchema).nullable().optional(),
-		laps: z.array(stravaLapSchema).nullable().optional(),
-		best_efforts: z.array(stravaBestEffortSchema).nullable().optional(),
+		splits_metric: lenientArray(stravaSplitMetricSchema),
+		laps: lenientArray(stravaLapSchema),
+		best_efforts: lenientArray(stravaBestEffortSchema),
 	})
 	.refine(hasResolvableSportType, {
 		error: "Either sport_type or type must be present",
@@ -522,11 +543,17 @@ async function buildBaseColumns(
 	const startAt = Math.floor(Date.parse(act.start_date) / 1000);
 
 	const rawSummaryPolyline = act.map?.summary_polyline?.trim() ?? "";
-	const hasGps: 0 | 1 = rawSummaryPolyline.length > 0 ? 1 : 0;
 	const polylineHash =
-		hasGps === 1 ? await sha256Hex(rawSummaryPolyline) : null;
+		rawSummaryPolyline.length > 0 ? await sha256Hex(rawSummaryPolyline) : null;
 
 	const startCoords = act.start_latlng ?? null;
+	// Strava có thể trả `summary_polyline` rỗng dù hoạt động có GPS; nếu cả ba đều trống thì xác minh qua streams
+	const hasGps: 0 | 1 =
+		rawSummaryPolyline.length > 0 ||
+		(act.map?.polyline?.trim().length ?? 0) > 0 ||
+		startCoords !== null
+			? 1
+			: 0;
 	const startLat =
 		startCoords !== null ? roundCoordApprox1Km(startCoords[0]) : null;
 	const startLng =

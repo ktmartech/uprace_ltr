@@ -65,6 +65,7 @@ Chỉ tính ra các số dẫn xuất rồi bỏ luồng thô:
 Ngân sách: 100 VĐV × ~1,5 hoạt động/ngày ≈ 150 hoạt động. Detail 150 + streams 150 = ~300 call/ngày, còn dư so với 2.000/ngày ([03 §5](03-kien-truc-ky-thuat.md#5-ngân-sách-quota)).
 
 - **Mặc định:** gọi streams cho mọi hoạt động *sắp được tính* (qua luật cứng), vì đây là hàng rào chính.
+- **Ngoại lệ — xác minh GPS (BR-06):** hoạt động bị `NO_GPS` (không nhập tay, không chạy máy, cự ly > 0) được gọi streams một lần, kể cả khi `fetch_streams: "off"`. Có luồng `latlng` → `has_gps = 1` + `stream_hash`, rồi chấm lại; không có → đánh dấu đã kiểm tra. Khi tắt streams thì không lưu chỉ số dẫn xuất. Webhook xác minh ngay; backfill, đối soát và dữ liệu cũ được cron 5 phút xử lý tối đa 5 hoạt động/lượt, dừng ở 80% quota.
 - **Khi sát quota** (> 80% dùng): chỉ gọi streams nếu điểm rủi ro từ dữ liệu detail ≥ 15, hoặc VĐV nằm trong top 20 BXH, hoặc hoạt động dài hơn 15 km.
 - Backfill khi mới kết nối: gọi streams chậm dần qua cron; trong lúc chờ, hoạt động mang mã thông tin `PENDING_CHECKS` trong `reasons_json` (không thêm giá trị `auto_status` mới — được tính tạm và có thể bị rút lại, nên hiển thị rõ cho VĐV).
 - **Mặc định `fetch_streams: "off"` trên prod** cho tới khi rà xong điều khoản Strava về lưu chỉ số dẫn xuất (§9). Khi tắt: không có đỉnh 60s nên `SPEED_IMPOSSIBLE` không phát sinh, `max_speed` (> 12 m/s) từ detail chỉ đưa vào `review` (`MAX_SPEED`); `COPIED_ROUTE` chỉ có `polyline_hash` → `review`, không loại (chốt 2026-12-01).

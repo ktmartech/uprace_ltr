@@ -6,6 +6,7 @@
  */
 
 import { AppError } from "@shared/errors";
+import type { z } from "zod";
 import type {
 	ActivitySource,
 	GetActivityOptions,
@@ -26,6 +27,8 @@ import {
 	mapSummaryActivity,
 	parseStravaActivityDetail,
 	parseStravaActivitySummary,
+	stravaActivityDetailSchema,
+	stravaActivitySummarySchema,
 } from "./mapper";
 
 export const DEFAULT_PER_PAGE = 100;
@@ -36,6 +39,14 @@ const POSITIVE_ID_RE = /^[1-9]\d*$/;
 export interface StravaActivitySourceOptions {
 	readonly client: StravaClient;
 	readonly now?: () => number;
+}
+
+const MAX_REPORTED_FIELDS = 5;
+
+function invalidFieldPaths(schema: z.ZodType, raw: unknown): string[] {
+	const issues = schema.safeParse(raw).error?.issues ?? [];
+	const paths = issues.map((i) => i.path.map(String).join(".") || "(root)");
+	return [...new Set(paths)].sort().slice(0, MAX_REPORTED_FIELDS);
 }
 
 function parsePositiveActivityId(externalId: string): number {
@@ -101,6 +112,7 @@ export class StravaActivitySource implements ActivitySource {
 				res.status,
 				"Strava returned a malformed activity detail payload",
 				res.rateLimit,
+				invalidFieldPaths(stravaActivityDetailSchema, res.data),
 			);
 		}
 
@@ -196,6 +208,7 @@ export class StravaActivitySource implements ActivitySource {
 					res.status,
 					"Strava returned a malformed summary activity item",
 					res.rateLimit,
+					invalidFieldPaths(stravaActivitySummarySchema, rawItem),
 				);
 			}
 
