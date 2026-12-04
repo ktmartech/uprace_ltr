@@ -10,6 +10,8 @@ const EXPECTED_TABLES = [
 	"backfill_jobs",
 	"block_appeals",
 	"event_boards",
+	"event_cover_chunks",
+	"event_covers",
 	"event_participants",
 	"events",
 	"rate_limits",
@@ -24,7 +26,7 @@ const EXPECTED_TABLES = [
 ];
 
 describe("D1 migration 0001_init, constraints, triggers, and dev seed", () => {
-	it("creates all 18 domain tables, partial unique index, and audit_logs triggers", async () => {
+	it("creates all 20 domain tables, partial unique index, and audit_logs triggers", async () => {
 		const { results: tableRows } = await env.DB.prepare(
 			"SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name != 'd1_migrations' ORDER BY name",
 		).all<{ name: string }>();

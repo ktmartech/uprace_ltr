@@ -1,3 +1,4 @@
+import { eventCoverUrl } from "@shared/event-cover";
 import type { EventDetail } from "@shared/events";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -19,6 +20,7 @@ import {
 	formatEventStatusLabel,
 	mapEventStatusToPill,
 } from "@/components/events/EventCard";
+import { EventCover } from "@/components/events/EventCover";
 import { GuestEventPreview } from "@/components/events/GuestEventPreview";
 import { OverviewTab } from "@/components/events/OverviewTab";
 import { ShareEventDialog } from "@/components/events/ShareEventDialog";
@@ -210,9 +212,20 @@ export function EventDetailPage({
 
 	return (
 		<div>
-			<div className="h-44 w-full overflow-hidden rounded-2xl border border-border bg-tint md:h-56">
-				<EventHeroArtwork />
-			</div>
+			{detail.cover_version ? (
+				// Ảnh BTC tải lên giữ đúng khung 16:9, không kéo dãn theo banner rộng
+				<div className="mx-auto aspect-[16/9] w-full max-w-3xl overflow-hidden rounded-2xl border border-border bg-tint">
+					<EventCover
+						src={eventCoverUrl(detail.slug, detail.cover_version)}
+						category={detail.category}
+						title={detail.name}
+					/>
+				</div>
+			) : (
+				<div className="h-44 w-full overflow-hidden rounded-2xl border border-border bg-tint md:h-56">
+					<EventHeroArtwork />
+				</div>
+			)}
 
 			<div className="relative z-10 -mt-9 rounded-2xl border border-border bg-surface p-5 shadow-md md:-mt-12 md:p-8">
 				{blockedInfo !== null && (

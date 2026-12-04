@@ -1,3 +1,4 @@
+import { adminEventCoverUrl } from "@shared/event-cover";
 import { DEFAULT_RULES, type Rules } from "@shared/rules";
 import { epochToZonedIsoDate } from "@shared/time";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,6 +22,7 @@ import {
 	isDefaultSingleOpenBoard,
 	validateAndBuildBoardsPayload,
 } from "@/components/admin/BoardsTeamsTab";
+import { EventCoverCard } from "@/components/admin/EventCoverCard";
 import {
 	type EventInfoDraft,
 	type EventInfoErrors,
@@ -63,9 +65,12 @@ import {
 	fetchAdminEventDetail,
 	publishAdminEvent,
 	putAdminEventBoards,
+	removeAdminEventCover,
 	type UpdateEventRequest,
 	updateAdminEvent,
+	uploadAdminEventCover,
 } from "@/lib/admin-api";
+import { blobToDataUrl } from "@/lib/cover-crop";
 import { mapAdminDisplayStatusToPill } from "@/pages/admin/ManageEventsPage";
 
 type AdminEventTabKey =
@@ -230,6 +235,10 @@ export function AdminEventPage() {
 		useState<BoardsValidationResult | null>(null);
 	const [rulesErrors, setRulesErrors] = useState<string[]>([]);
 	const [saveApiError, setSaveApiError] = useState<string | null>(null);
+	const [pendingCover, setPendingCover] = useState<{
+		blob: Blob;
+		url: string;
+	} | null>(null);
 	const [isSaving, setIsSaving] = useState(false);
 
 	useEffect(() => {
@@ -301,6 +310,42 @@ export function AdminEventPage() {
 			notifyAdminToast(resolveAdminApiError(err), "error");
 		},
 	});
+
+	// Sự kiện đã có: lưu ảnh ngay, chỉ cập nhật `cover_version` để không đè bản nháp đang sửa
+	const coverMutation = useMutation({
+		mutationFn: async (image: Blob | null) => {
+			if (!detail) return null;
+			return image
+				? uploadAdminEventCover(detail.id, image)
+				: removeAdminEventCover(detail.id);
+		},
+		onSuccess: async (result, image) => {
+			if (!result || !detail) return;
+			queryClient.setQueryData<AdminEventDetail>(
+				adminKeys.eventDetail(detail.id),
+				(prev) =>
+					prev ? { ...prev, cover_version: result.cover_version } : prev,
+			);
+			await queryClient.invalidateQueries({ queryKey: ["events"] });
+			notifyAdminToast(image ? adminCopy.cover.saved : adminCopy.cover.removed);
+		},
+		onError: (err) => {
+			notifyAdminToast(resolveAdminApiError(err), "error");
+		},
+	});
+
+	const handleCoverPick = async (blob: Blob) => {
+		if (isCreateMode) {
+			setPendingCover({ blob, url: await blobToDataUrl(blob) });
+			return;
+		}
+		coverMutation.mutate(blob);
+	};
+
+	const handleCoverRemove = () => {
+		if (isCreateMode) setPendingCover(null);
+		else coverMutation.mutate(null);
+	};
 
 	const handleInfoChange = (nextInfo: EventInfoDraft) => {
 		const sportsChanged =
@@ -413,6 +458,18 @@ export function AdminEventPage() {
 
 				if (!isDefaultSingleOpenBoard(boardsDraft)) {
 					await putAdminEventBoards(created.id, boardsPayload);
+				}
+
+				if (pendingCover) {
+					await uploadAdminEventCover(created.id, pendingCover.blob).catch(
+						() => {
+							notifyAdminToast(
+								adminCopy.cover.uploadAfterCreateFailed,
+								"error",
+							);
+						},
+					);
+					setPendingCover(null);
 				}
 
 				await queryClient.invalidateQueries({ queryKey: adminKeys.all });
@@ -669,6 +726,22 @@ export function AdminEventPage() {
 						isCreateMode={isCreateMode}
 						publishToggleDisabled={isPublishToggleDisabled}
 						readOnly={Boolean(isFinalized)}
+						coverSlot={
+							<EventCoverCard
+								previewUrl={
+									isCreateMode
+										? (pendingCover?.url ?? null)
+										: detail?.cover_version
+											? adminEventCoverUrl(detail.id, detail.cover_version)
+											: null
+								}
+								pendingCreate={isCreateMode}
+								busy={coverMutation.isPending || isSaving}
+								readOnly={Boolean(isFinalized)}
+								onPick={(blob) => void handleCoverPick(blob)}
+								onRemove={handleCoverRemove}
+							/>
+						}
 					/>
 				</TabsContent>
 

@@ -1,8 +1,9 @@
+import { eventCoverUrl } from "@shared/event-cover";
 import type { EventStatus, EventSummary } from "@shared/events";
 import { Calendar, Footprints, Mountain, Users } from "lucide-react";
 import { type KeyboardEvent, useId } from "react";
 import { Link, useNavigate } from "react-router";
-import { EventArtwork } from "@/components/events/EventArtwork";
+import { EventCover } from "@/components/events/EventCover";
 import {
 	Badge,
 	StatusPill,
@@ -241,7 +242,12 @@ export function EventCard({ event, className }: EventCardProps) {
 						{hasTrail && <Mountain aria-hidden className="size-4" />}
 					</span>
 
-					<EventArtwork
+					<EventCover
+						src={
+							event.cover_version
+								? eventCoverUrl(event.slug, event.cover_version)
+								: null
+						}
 						category={event.category}
 						title={event.name}
 						code={deriveEventCode(event.slug)}

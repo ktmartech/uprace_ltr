@@ -440,6 +440,7 @@ export const adminEventDetailSchema = z
 		boards: z.array(adminBoardRowSchema),
 		teams: z.array(adminTeamRowSchema),
 		counts: adminEventTabCountsSchema,
+		cover_version: z.number().int().positive().nullable().optional(),
 	})
 	.strict();
 export type AdminEventDetail = z.infer<typeof adminEventDetailSchema>;

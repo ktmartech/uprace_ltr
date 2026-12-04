@@ -90,6 +90,10 @@ import {
 } from "@shared/audit";
 import { errorResponseSchema } from "@shared/errors";
 import {
+	type EventCoverResponse,
+	eventCoverResponseSchema,
+} from "@shared/event-cover";
+import {
 	type AdminParticipantStatus,
 	type AdminParticipantsResponse,
 	type AdminUsersResponse,
@@ -286,6 +290,27 @@ export async function updateAdminEvent(
 		body: JSON.stringify(payload),
 	});
 	return adminEventDetailSchema.parse(await res.json());
+}
+
+export async function uploadAdminEventCover(
+	id: number,
+	image: Blob,
+): Promise<EventCoverResponse> {
+	const res = await adminRequest(`/api/admin/events/${id}/cover`, {
+		method: "PUT",
+		headers: { "Content-Type": image.type },
+		body: image,
+	});
+	return eventCoverResponseSchema.parse(await res.json());
+}
+
+export async function removeAdminEventCover(
+	id: number,
+): Promise<EventCoverResponse> {
+	const res = await adminRequest(`/api/admin/events/${id}/cover/remove`, {
+		method: "POST",
+	});
+	return eventCoverResponseSchema.parse(await res.json());
 }
 
 export async function putAdminEventBoards(

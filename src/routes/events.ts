@@ -26,6 +26,11 @@ import {
 	findActiveUserBlock,
 	loadVisibleEvent,
 } from "../services/event-access";
+import {
+	COVER_VERSION_COLUMN,
+	coverResponse,
+	loadCoverVersion,
+} from "../services/event-cover";
 import { prepareEnqueueBackfill, runUserBackfill } from "../strava/backfill";
 import { computeEventStatsFromD1 } from "./stats";
 
@@ -64,6 +69,7 @@ const changeTeamResponseSchema = z
 	.strict();
 
 interface EventListDbRow {
+	cover_version: number | null;
 	id: number;
 	slug: string;
 	name: string;
@@ -120,6 +126,7 @@ SELECT
 	e.team_lock_at,
 	e.featured,
 	e.rules_json,
+	${COVER_VERSION_COLUMN},
 	CASE WHEN me_ep.user_id IS NOT NULL THEN 1 ELSE 0 END AS joined,
 	me_ep.team_id AS my_team_id,
 	(
@@ -416,6 +423,7 @@ export function createEventsRoutes(options: EventsRouteOptions = {}) {
 				my_team_id: row.my_team_id ?? null,
 				featured: Boolean(row.featured),
 				sports: extractEnabledSports(rules),
+				cover_version: row.cover_version,
 			};
 		});
 
@@ -472,6 +480,7 @@ export function createEventsRoutes(options: EventsRouteOptions = {}) {
 			my_team_id: partRow?.my_team_id ?? null,
 			featured: Boolean(event.featured),
 			sports: extractEnabledSports(rules),
+			cover_version: await loadCoverVersion(db, event.id),
 			teams,
 			rules_readable: rulesReadable(rules),
 			rules_summary: buildRulesSummary(rules),
@@ -481,6 +490,16 @@ export function createEventsRoutes(options: EventsRouteOptions = {}) {
 		};
 
 		return respondProjectedJson(c, eventDetailSchema, detail);
+	});
+
+	routes.get("/:slug/cover", requireAuth, requireConsent, async (c) => {
+		const event = await loadVisibleEvent(
+			c.env.DB,
+			c.req.param("slug"),
+			currentUser(c),
+		);
+		// URL kèm `?v=` đổi theo từng lần tải ảnh nên trình duyệt được giữ lâu
+		return coverResponse(c.env.DB, event.id, "private, max-age=86400");
 	});
 
 	routes.get("/:slug/stats", ...eventGuard, async (c) => {

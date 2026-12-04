@@ -1,3 +1,4 @@
+import { eventCoverUrl } from "@shared/event-cover";
 import type { EventDetail, EventTeamSummary } from "@shared/events";
 import {
 	type BackfillStatus as BackfillStatusValue,
@@ -32,7 +33,6 @@ import { Link, useParams } from "react-router";
 import { toast } from "sonner";
 import { useConsentDialog } from "@/components/ConsentContext";
 import { AuthGate } from "@/components/events/AuthGate";
-import { EventArtwork } from "@/components/events/EventArtwork";
 import {
 	deriveEventCode,
 	formatDateTimeShort,
@@ -41,6 +41,7 @@ import {
 	formatInt,
 	mapEventStatusToPill,
 } from "@/components/events/EventCard";
+import { EventCover } from "@/components/events/EventCover";
 import { GuestEventPreview } from "@/components/events/GuestEventPreview";
 import { ChangeTeamDialog } from "@/components/me/ChangeTeamDialog";
 import { LoadError } from "@/components/Status";
@@ -376,7 +377,12 @@ function JoinSidebar({ detail }: { detail: EventDetail }) {
 					>
 						{formatEventStatusLabel(detail.status, detail.grace_hours)}
 					</StatusPill>
-					<EventArtwork
+					<EventCover
+						src={
+							detail.cover_version
+								? eventCoverUrl(detail.slug, detail.cover_version)
+								: null
+						}
 						category={detail.category}
 						title={detail.name}
 						code={deriveEventCode(detail.slug)}

@@ -1,9 +1,11 @@
+import { eventCoverUrl } from "@shared/event-cover";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import {
 	formatEventFullRange,
 	formatEventSports,
 } from "@/components/events/EventCard";
+import { EventCover } from "@/components/events/EventCover";
 import { ConnectWithStravaButton } from "@/components/StravaBrand";
 import { Badge } from "@/components/ui/badge";
 import { eventsCopy } from "@/copy/events";
@@ -37,6 +39,15 @@ export function GuestEventPreview({
 
 	return (
 		<section className="mx-auto max-w-[40rem] rounded-xl border border-border bg-surface p-6 shadow-xs sm:p-7">
+			{ev.cover_version && (
+				<div className="mb-4 aspect-[16/9] overflow-hidden rounded-lg bg-tint">
+					<EventCover
+						src={eventCoverUrl(ev.slug, ev.cover_version, "public")}
+						category={ev.category}
+						title={ev.name}
+					/>
+				</div>
+			)}
 			<Badge variant="blue" className="mb-2.5">
 				{eventsCopy.categories[ev.category]}
 			</Badge>
