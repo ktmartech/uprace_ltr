@@ -8,6 +8,7 @@ import {
 	createAdminEventAuditRoutes,
 	createAdminSystemAuditRoutes,
 } from "./audit";
+import { createAdminCoverRoutes } from "./cover";
 import { createAdminEventsRoutes } from "./events";
 import { createAdminHealthRoutes } from "./health";
 import { createAdminMembersRoutes } from "./members";
@@ -49,6 +50,7 @@ export function createAdminRoutes(options: AdminRouteOptions = {}) {
 	admin.route("/audit", createAdminSystemAuditRoutes(options));
 	admin.route("/events", createAdminReconciliationRoutes(options));
 	admin.route("/events", createAdminEventsRoutes(options));
+	admin.route("/events", createAdminCoverRoutes(options));
 	admin.route("/events", createAdminReviewRoutes(options));
 	admin.route("/events", createAdminEventAuditRoutes(options));
 	admin.route("/", createAdminMembersRoutes(options));

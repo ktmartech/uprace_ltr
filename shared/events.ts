@@ -47,6 +47,7 @@ const eventSummaryShape = {
 	my_team_id: z.number().int().positive().nullable(),
 	featured: z.boolean().optional(),
 	sports: z.array(z.string()).optional(),
+	cover_version: z.number().int().positive().nullable().optional(),
 } as const;
 
 export const eventSummarySchema = z.object(eventSummaryShape).strict();

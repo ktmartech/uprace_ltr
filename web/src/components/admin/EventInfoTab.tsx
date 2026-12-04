@@ -2,7 +2,7 @@ import type { EventCategory } from "@shared/events";
 import { isoDateSchema } from "@shared/primitives";
 import { ianaTimeZoneSchema } from "@shared/time";
 import { Check, CircleAlert, Lock } from "lucide-react";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { Badge } from "@/components/ui/badge";
 import { adminCopy } from "@/copy/admin";
 import { cn } from "@/lib/utils";
@@ -97,6 +97,7 @@ export interface EventInfoTabProps {
 	isCreateMode: boolean;
 	publishToggleDisabled?: boolean;
 	readOnly?: boolean;
+	coverSlot?: ReactNode;
 }
 
 /**
@@ -110,6 +111,7 @@ export function EventInfoTab({
 	isCreateMode,
 	publishToggleDisabled = false,
 	readOnly = false,
+	coverSlot,
 }: EventInfoTabProps) {
 	const nameId = useId();
 	const catId = useId();
@@ -250,6 +252,8 @@ export function EventInfoTab({
 						</div>
 					</div>
 				</section>
+
+				{coverSlot}
 
 				{/* Thẻ 2: Thời gian & bộ môn */}
 				<section className="rounded-xl border border-border bg-surface p-5 shadow-xs">

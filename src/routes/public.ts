@@ -4,6 +4,7 @@ import { rulesSchema } from "@shared/rules";
 import { Hono } from "hono";
 import type { AppEnvConfig } from "../middleware/common";
 import { MAX_EVENT_SLUG_LENGTH } from "../services/event-access";
+import { COVER_VERSION_COLUMN, coverResponse } from "../services/event-cover";
 
 interface PreviewRow {
 	id: number;
@@ -18,6 +19,7 @@ interface PreviewRow {
 	has_teams: number;
 	rules_json: string;
 	participant_count: number;
+	cover_version: number | null;
 }
 
 function enabledSports(rulesJson: string): string[] {
@@ -45,6 +47,7 @@ export function createPublicRoutes() {
 		const row = await c.env.DB.prepare(
 			`SELECT e.id, e.slug, e.name, e.description, e.category, e.status,
 				e.start_at, e.end_at, e.timezone, e.has_teams, e.rules_json,
+				${COVER_VERSION_COLUMN},
 				(SELECT COUNT(*) FROM event_participants ep
 				 JOIN users u ON u.id = ep.user_id
 				 WHERE ep.event_id = e.id
@@ -84,8 +87,25 @@ export function createPublicRoutes() {
 				team_names: teams,
 				sports: enabledSports(row.rules_json),
 				participant_count: Number(row.participant_count ?? 0),
+				cover_version: row.cover_version,
 			}),
 		);
+	});
+
+	routes.get("/events/:slug/cover", async (c) => {
+		const slug = c.req.param("slug");
+		const row =
+			slug.length > MAX_EVENT_SLUG_LENGTH
+				? null
+				: await c.env.DB.prepare(
+						"SELECT id FROM events WHERE slug = ?1 AND published = 1 AND blocked_at IS NULL AND status != 'draft'",
+					)
+						.bind(slug)
+						.first<{ id: number }>();
+		if (!row) {
+			throw new AppError("NOT_FOUND", 404, "Event not found");
+		}
+		return coverResponse(c.env.DB, row.id, "public, max-age=300");
 	});
 
 	return routes;

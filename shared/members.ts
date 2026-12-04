@@ -20,6 +20,7 @@ export const eventPreviewSchema = z
 		team_names: z.array(z.string()),
 		sports: z.array(z.string()),
 		participant_count: z.number().int().nonnegative(),
+		cover_version: z.number().int().positive().nullable().optional(),
 	})
 	.strict();
 export type EventPreview = z.infer<typeof eventPreviewSchema>;

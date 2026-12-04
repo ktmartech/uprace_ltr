@@ -312,6 +312,23 @@ CREATE TABLE block_appeals (
 -- Mỗi bản ghi chặn chỉ có tối đa 1 kháng nghị đang mở
 CREATE UNIQUE INDEX uq_appeal_open ON block_appeals(block_id) WHERE status = 'open';
 
+-- Ảnh bìa sự kiện (do admin tải lên, đã cắt 16:9 ở trình duyệt). Dữ liệu base64 chia mảnh ≤ 40.000 ký tự
+-- để `d1 export` (bản backup) không sinh câu lệnh vượt giới hạn ~100 KB khi khôi phục.
+CREATE TABLE event_covers (
+  event_id     INTEGER PRIMARY KEY REFERENCES events(id),
+  content_type TEXT NOT NULL CHECK (content_type IN ('image/jpeg','image/webp')),
+  byte_size    INTEGER NOT NULL,
+  version      INTEGER NOT NULL,   -- đổi mỗi lần tải ảnh mới, dùng phá cache
+  updated_by   INTEGER REFERENCES users(id)
+);
+
+CREATE TABLE event_cover_chunks (
+  event_id INTEGER NOT NULL REFERENCES events(id),
+  seq      INTEGER NOT NULL,
+  data     TEXT NOT NULL,
+  PRIMARY KEY (event_id, seq)
+);
+
 CREATE TABLE audit_logs (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
   event_id       INTEGER REFERENCES events(id),   -- sự kiện liên quan; NULL = toàn hệ thống (docs/15)

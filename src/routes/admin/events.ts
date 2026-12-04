@@ -38,6 +38,7 @@ import {
 	parsePositiveIntId,
 } from "../../services/admin-event";
 import { prepareAuditInsert } from "../../services/audit";
+import { loadCoverVersion } from "../../services/event-cover";
 import {
 	INDIVIDUAL_LEADERBOARD_SQL,
 	matchesSearchQuery,
@@ -529,6 +530,7 @@ async function buildAdminEventDetail(
 		participant_count: boardsAndTeams.participantCount,
 		total_km: Math.max(0, roundKm(Number(kmRow?.total_km ?? 0))),
 		rules,
+		cover_version: await loadCoverVersion(db, ev.id),
 		boards: boardsAndTeams.boards,
 		teams: boardsAndTeams.teams,
 		counts: {
